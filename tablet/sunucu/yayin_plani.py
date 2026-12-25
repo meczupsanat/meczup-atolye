@@ -246,8 +246,23 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
     if not entries:
         refusal = ('Bunu paylaşıma vermedim: ' + ', '.join(f'{DATIVE.get(p, p)} {why}' for p, why in skipped)
                    + f'; elimdeki {KIND_WORDS.get(kind, "bir iş")}.')
-    return {'kind': kind, 'entries': entries, 'skipped': skipped, 'refusal': refusal, 'metin': found['text'],
+    return {'kind': kind, 'entries': entries, 'skipped': skipped, 'refusal': refusal, 'metin': found['text'], 'altyazi': _ekrandaki_soz(db, run_id),
             'eksik': [e['platform'] for e in entries if e['body'] is None]}
+
+
+def _ekrandaki_soz(db, run):
+    """C10b: videoya basılan sözler (satır satır); kitap kapısı paylaşımda bunları da sayar."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='kendi_kurgu'").fetchone():
+        return ''
+    row = db.execute('SELECT board,work FROM kendi_kurgu WHERE run=? ORDER BY updated DESC LIMIT 1', (run,)).fetchone()
+    if not row:
+        return ''
+    import cinecode_studio
+    import kelime_altyazi
+    try:
+        return kelime_altyazi.tum_metin(cinecode_studio.get_storyboard(db, row['work'], row['board']))
+    except ValueError:
+        return ''
 
 
 def kind_word(kind):

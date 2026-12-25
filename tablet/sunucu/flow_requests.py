@@ -636,7 +636,7 @@ def _split(db, root, work, job, rows, olds, degisen=frozenset()):
             scenes.insert(idx, slot)
             touched = [t + 1 if t >= idx else t for t in touched]
         else:
-            keep = {k: scenes[idx][k] for k in ('camera', 'transition', 'atmosphere', 'start_ms', 'end_ms')
+            keep = {k: scenes[idx][k] for k in ('camera', 'transition', 'atmosphere', 'start_ms', 'end_ms', 'lyric', 'show_caption', 'soz')
                     if k in scenes[idx]}
             scenes[idx] = {**slot, **keep}
         touched.append(idx)

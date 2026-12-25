@@ -2146,8 +2146,14 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
             opened = flow_requests.from_stage(db, root, work_id, job_row['id'], stage_text,
                                               soz=(said['last_feedback'] if said else '') or contract.get('goal', ''))
             product_jobs += ['Flow'] * len(opened or [])
+            if not opened:  # C10a: düzeltme yalnız kişinin tarifini değiştirdi; klipler hâlâ bekleniyor, plan sonuç diye gelmez
+                product_jobs += ['Flow'] * db.execute("SELECT COUNT(*) FROM flow_requests WHERE job=? AND state IN ('bekliyor','uyumsuz')", (job_row['id'],)).fetchone()[0]
             if opened:
                 tool_bridge_notes.append(f"Flow’da üretilecek {len(opened)} sahne: istemler Bugün’de kart olarak hazır.")
+                import kelime_altyazi  # C10b: "altyazılı bir klip hazırla"
+                captions = kelime_altyazi.ile_istendi(db, root, work_id, contract.get('goal', ''))
+                if captions:
+                    tool_bridge_notes.append(captions)
         except (ValueError, sqlite3.Error) as exc:
             tool_bridge_notes.append(f'Flow sahne istekleri açılamadı: {exc}')
 
@@ -2648,7 +2654,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                 now_iso = studio.stamp()
                 for entry in share['entries']:
                     p, pub_body, asset = entry['platform'], entry['body'][:3800], entry['asset']
-                    leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body, kaynak=share['metin'])
+                    leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body, kaynak=share['metin'] + '\n' + share.get('altyazi', ''))
                     if leak['blocked']:
                         raise ValueError(leak['reason'])
                     is_video = bool(asset) and yayin_plani._media_kind(

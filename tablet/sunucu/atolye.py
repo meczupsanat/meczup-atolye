@@ -54,6 +54,7 @@ import tek_kart  # Yol haritası 20: aynı olay tek kartta
 import onay_sayisi  # L7 (K3): tek onay sayısı
 import ajan_birlesimi  # ADR-030, madde 6
 import ajan_isleri  # L7 (K9): ajan kartında ajana verilen iş
+import kelime_altyazi  # C10b: söylenen kelime parlar
 import sahne_kisi  # C10a: sahneler arasında aynı kişi
 import kart_sohbet  # ADR-043: paylaşım kartı sohbetten de yönetilir
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
@@ -384,6 +385,7 @@ ASSETS = {
     '/masa.js': ('masa.js', 'text/javascript; charset=utf-8'),
     '/chat-workspace.js': ('chat-workspace.js', 'text/javascript; charset=utf-8'),
     '/personal-studio.js': ('personal-studio.js', 'text/javascript; charset=utf-8'),
+    '/altyazi.js': ('altyazi.js', 'text/javascript; charset=utf-8'),  # C10b
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/flow.js': ('flow.js', 'text/javascript; charset=utf-8'),
     '/kendi-kurgu.js': ('kendi-kurgu.js', 'text/javascript; charset=utf-8'),
@@ -3940,7 +3942,7 @@ class Handler(BaseHTTPRequestHandler):
             title = act.get('etiket', '')
             share = yayin_plani.plan(db, asset_root(), run, turn, requested=asked, title=title)
             lessons = defterler.istem(db, act['work'], platform_metni.ODA, platform_metni.AJAN)
-            leak = autonomy_policy.check_sealed_book_leak(db, act['work'], '', kaynak=share.get('metin', ''))
+            leak = autonomy_policy.check_sealed_book_leak(db, act['work'], '', kaynak=share.get('metin', '') + '\n' + share.get('altyazi', ''))
         share['modelsiz'] = False
         if not share['entries']:
             return f'{name}: ' + share['refusal'], share, ''
@@ -4044,6 +4046,10 @@ class Handler(BaseHTTPRequestHandler):
                 model_call_by_tier=tier_fn,
                 root=asset_root(),
             )
+        if not preview and not cmd_reply and context[1] == 'Kurgu':  # C10b
+            cmd_reply = kelime_altyazi.sohbet(database, asset_root(), data.get('message', ''),
+                                              meczup_intent.room_key(context[0] or '', context[1] or '', context[2] or ''),
+                                              work=context[0] or '', kayit=actions)
         if not preview and not cmd_reply:  # M17-d: form işi sohbetten (0 token komut)
             with database() as db:
                 cmd_reply = sohbet_eylem.handle(db, data.get('message', ''), work=context[0] or '',
@@ -5417,6 +5423,8 @@ class Handler(BaseHTTPRequestHandler):
                     model_call_by_tier=tier_fn,
                     root=asset_root(),
                 )
+                if not cmd_reply:  # C10b: "üçüncü sahnede söz yarım saniye geç gelsin" (0 token)
+                    cmd_reply = kelime_altyazi.sohbet(database, asset_root(), data.get('message', ''), 'meczup', kayit=actions)
                 if not cmd_reply:  # M17-d: form işi Meczup'a söylenerek (0 token komut, bağlam eseri)
                     with database() as db:
                         cmd_reply = sohbet_eylem.handle(db, data.get('message', ''),

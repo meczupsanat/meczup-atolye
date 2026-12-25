@@ -243,6 +243,16 @@ def _finish(database, root, board, jury):
         _set(db, now, 'bitti')
 
 
+def _altyazi_notu(board):
+    """C10b: kelime zamanı tahminiyse öyle söylenir; bu cihazın FFmpeg'i altyazı basamadıysa gizlenmez."""
+    import kelime_altyazi
+    if not kelime_altyazi._altyazili(board):
+        return ''
+    if board.get('rendered_mp4_asset') and cinecode_studio.ffmpeg_available() and not cinecode_studio.has_space(board) and not kelime_altyazi.basilabilir():
+        return ' Altyazı bu videoda yok: buradaki FFmpeg yazı basamıyor.'
+    return ' Altyazıda kelimelerin zamanı tahmini; kayan sahneyi söyle, düzeltirim.' if kelime_altyazi.tahmini(board) else ''
+
+
 def _deliver(db, board, jury_line):
     import chain_keeper
     import chain_voice
@@ -250,7 +260,7 @@ def _deliver(db, board, jury_line):
     asset = video_of(board)
     name = db.execute('SELECT name FROM assets WHERE id=?', (asset,)).fetchone()['name']
     seconds, count = round(board['scenes'][-1]['end_ms'] / 1000), len(board['scenes'])
-    text = f'“{title}” klibi hazır: {seconds} sn, {count} sahne.' + (' ' + jury_line if jury_line else '')
+    text = f'“{title}” klibi hazır: {seconds} sn, {count} sahne.' + (' ' + jury_line if jury_line else '') + _altyazi_notu(board)
     run = _run(db, board)
     chain = db.execute('SELECT state,revision_round FROM hierarchy_chains WHERE run=?', (run,)).fetchone() if run else None
     if chain and chain['state'] in ('product', *AWAITING):

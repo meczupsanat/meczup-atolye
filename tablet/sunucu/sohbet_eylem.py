@@ -702,6 +702,9 @@ def _undo(db, undo, root=None):
         import cinecode_studio
         cinecode_studio.update_scenes(db, root, {'work': undo['work'], 'storyboard': undo['board'],
                                                  'scenes': undo['scenes']})
+    elif kind == 'altyazi':  # C10b
+        import kelime_altyazi
+        return kelime_altyazi.geri(db, root, undo)
     elif kind == 'work_update':
         row = studio.work_row(db, undo['work'])
         studio.project(db, {'id': undo['work'], 'title': row['title'], 'kind': undo['work_kind'], 'rooms': undo['rooms']})

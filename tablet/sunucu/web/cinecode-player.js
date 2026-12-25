@@ -116,16 +116,10 @@ function drawCinecodeScene(ctx, canvas, spec, scene, mediaEl, localT, alpha, ms)
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  if (scene.lyric) {
-    // GEL-026-C5: altyazı yeri sunucudan (9:16'da platform yazılarının üstünde, güvenli alanda).
+  if (scene.altyazi && scene.altyazi.length) {
+    // GEL-026-C5: altyazı yeri sunucudan (9:16'da platform yazılarının üstünde, güvenli alanda). C10b: söylenen kelime parlar.
     const cap = spec.caption || {box: [0.08, 0.84, 0.92, 0.94], baseline: 0.905, max_width: 0.80, size: 0.038};
-    const [x0, y0, x1, y1] = cap.box;
-    ctx.fillStyle = 'rgba(8,12,22,0.62)';
-    ctx.fillRect(canvas.width * x0, canvas.height * y0, canvas.width * (x1 - x0), canvas.height * (y1 - y0));
-    ctx.fillStyle = '#f7ebd2';
-    ctx.font = Math.round(canvas.height * cap.size) + 'px Georgia,serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(scene.lyric, canvas.width * (x0 + x1) / 2, canvas.height * cap.baseline, canvas.width * cap.max_width);
+    altyaziCiz(ctx, canvas.width, canvas.height, cap, scene.altyazi, ms - scene.start_ms);
   }
   ctx.restore();
   return env;
@@ -568,6 +562,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated, auto = null
     controls.append(playBtn, rewindBtn, scrub, clock, envBadge, recBtn, closeBtn);
     wrap.append(canvas, controls);
     for (const w of [...mediaWarnings, ...spaceNotes]) wrap.append(element('p', w, 'sub'));
+    if (spec.soz_tahmini) wrap.append(element('p', 'Altyazıda kelimelerin zamanı tahmini. Kayan yeri Meczup’a söyle, düzeltir.', 'sub'));
     wrap.append(perfLine);
     paintPerf();
     wrap.append(recStatus, sheetHost);

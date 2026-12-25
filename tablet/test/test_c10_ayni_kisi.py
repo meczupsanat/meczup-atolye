@@ -98,7 +98,7 @@ class AyniKisi(unittest.TestCase):
             self.assertIn(TARIF, simdi['Sahne 3']['prompt'])
             self.assertEqual((simdi['Sahne 1']['state'], simdi['Sahne 2']['state']), ('yerlesti', 'yerlesti'))
             a.gemini.metin = lambda istem: baska.replace('an old fisherman with a beard and a raincoat', GENC)
-            a.bekle(lambda: a.oku('SELECT state FROM hierarchy_chains') == [('product',)])
+            self.assertTrue(a.bekle(lambda: a.oku('SELECT state FROM hierarchy_chains') == [('product',)]))  # klipler beklenirken plan sonuç diye gelmez
             print(a.soyle('Nuri daha genç ve sakalsız olsun').get('reply'))
             self.assertTrue(a.bekle(lambda: GENC in istekler(a)['Sahne 3']['prompt'], 60))
             simdi = istekler(a)

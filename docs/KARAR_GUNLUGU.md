@@ -576,6 +576,33 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** ADR-035, ADR-041; PR #56; `karakter.py`; `test_c9_karakter.py`.
 **İlgili sonraki iş:** C10; kurulumdan sonra gerçek cevaplara bakmak.
 
+## ADR-049 — 2026-12-25 — Sahneler arasında aynı kişi: tek tarif, önceki klibin karesi
+**Durum:** Kodda (C10a, ES-04). Gerçek Flow'la ve tablette denenmedi.
+**Kararı veren:** Sahip (25 Aralık 2026: aynı kişi birden çok sahnedeyse her sahnenin istemine aynı tarif girsin, yerleşen klibin karesi sonraki sahneye örnek olsun).
+**Bağlam / sorun:** Flow her klibi ayrı üretir. Her sahnenin istemi kişiyi kendi sözüyle anlatıyordu, `scene_registry`'nin "önceki kare" alanını kimse doldurmuyor, kimse okumuyordu.
+**Karar:**
+1. **Tarif.** Kurgu kişiyi bir kez anlatır (`KARAKTER → ad · görünüş: …`), göründüğü sahneyi `kişi: ad` ile işaretler. Tarif esere kaydolur ve o sahnelerin istemine kod tarafından aynen eklenir (0 token).
+2. **Öncelik.** Sahibin kaydettiği karakter görseli ve kişiyi adıyla anan görünüş kararı tarifin önüne geçer. Aynı serinin öteki eserinde de kişi aynıdır.
+3. **Örnek kare.** Klip yerleşince ortasından bir JPEG alınır: FFmpeg varsa onunla, tablette açık ekranla. Bekleyen sahne kendinden önceki en yakın kareyi alır; kart onu gösterir, istem kopyalanınca kare bir kez cihaza iner. Yeni düğme yok.
+4. **Değişiklik.** Model tarifi başka sözlerle yeniden yazsa da eldeki kalır. Sahip kişiyi ya da görünüşünü söylerse tarif değişir, kişinin yerleşmiş klipleri de yeniden istenir; eski görünüşü taşıyan kare örnek verilmez.
+5. **Klip beklerken düzeltme.** "Klibi düzelt", "üçüncü sahne gece olsun", "Nuri daha genç olsun" artık yeni iş açmaz, bekleyen planı düzeltir.
+**Risk ve bedeli:** Kişi `kişi:` ile işaretlenmez ve adı da geçmezse tarif eklenmez. Flow örnek kareye ne kadar uyar, görülmedi. Kare klibin ortasındandır; kişi o an görünmüyor olabilir.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-026 (C2), ADR-046; PR #56; `sahne_kisi.py`, `flow_requests.py`, `anlama.karar`; `test_c10_ayni_kisi.py`, `s18_ayni_kisi_browser.cjs`.
+**İlgili sonraki iş:** Kurulumdan sonra gerçek Flow klipleriyle bakmak.
+
+## ADR-050 — 2026-12-25 — Kelime düzeyinde altyazı: satır baştan görünür, söylenen kelime parlar
+**Durum:** Kodda (C10b, ES-05). Gerçek şarkıyla ve tablette denenmedi.
+**Kararı veren:** Sahip (25 Aralık 2026: "baştan görünsün, söylenen kelime parlasın"; zaman tahminiyse öyle yazsın, sohbetten düzeltilsin).
+**Bağlam / sorun:** Altyazı sahne boyunca duran tek satırdı. Kelime zamanı yoktu. FFmpeg'le üretilen MP4'te altyazı hiç yoktu.
+**Karar:**
+1. **Zaman.** Satırın aralığı sahibin SRT'sinden, yoksa hece sayısından gelir; kelimeler aralığın içine heceyle dağılır, sesteki vuruşların başına oturur. Model yok. Sonuçta, oynatıcıda ve önizlemede "tahmini" yazar.
+2. **Sohbet.** "Klibe sözleri ekle", "altyazılı bir klip hazırla", "üçüncü sahnede söz yarım saniye geç gelsin", "sözler geç kalıyor", "“deniz” kelimesi 2. saniyede parlasın", "altyazıyı kaldır", "geri al" (0 token). Hangi klip ya da hangi yön belli değilse sorar. Klip yeniden kurgulanır, tarz onayı düşmez.
+3. **Çizim.** Oynatıcı ve önizleme `web/altyazi.js`'i, MP4 aynı satırlardan üretilen ASS'i kullanır. Kelime söylenmezken görünüş eskisinin aynısıdır. Bilgisayar istasyonuna zamanlar hesaplanmış gider.
+4. **Kapılar.** Korunan eserin sözü jüri istemine girmez. Videoya basılan sözler paylaşımda kitap kapısının dize sayımına girer. Yapıştırılan şiir yine sorulur.
+**Risk ve bedeli:** Şarkıyı tanıyan bir şey yok; uzun ara ya da nakarat olan şarkıda tahmin kayar, SRT verilirse satırlar tutar. FFmpeg'inde libass olmayan bilgisayarda MP4 altyazısız çıkar ve bu söylenir.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-026 (C5), ADR-049; PR #56; `kelime_altyazi.py`, `web/altyazi.js`, `cinecode_studio.py`; `test_c10_kelime_altyazi.py`, `s19_kelime_altyazi_browser.cjs`.
+**İlgili sonraki iş:** Kapanış (D3, D4, D6, D7; 0.87-test.2).
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

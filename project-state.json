@@ -21,14 +21,14 @@
     },
     "tests": {
       "counts": {
-        "python": 2137,
-        "browser": 61,
+        "python": 2152,
+        "browser": 63,
         "ekran": 603,
         "pencere": 46,
         "form": 94
       },
-      "python": "2137 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
-      "browser": "61 senaryo, gerçek Chrome + Playwright (run_browser.py)",
+      "python": "2152 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
+      "browser": "63 senaryo, gerçek Chrome + Playwright (run_browser.py)",
       "migration": "0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel, CI'da; temiz kurulumda 351 tablo (22 Aralık ölçümü)",
       "android": "İmzasız APK her push'ta CI'da (android-unsigned.yml); kurulacak APK 0.87-test.1, bu dalın son yeşil koşusundaki meczup-unsigned-build",
       "source_checks": "check_project_memory (sayılar, tarih ve kurulu sürüm dahil), check_personal_coverage, node --check, ekran_envanteri"
