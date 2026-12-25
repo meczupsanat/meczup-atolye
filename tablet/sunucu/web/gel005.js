@@ -8,36 +8,16 @@ function auditText(text) {
 
 async function showGuide() {
   const data = await api('/api/rehber-durum');
-  const panel = studioSection('Meczup · Benim Atölyem');
-  if (typeof renderMemorySection === 'function') panel.append(renderMemorySection({untitled: true}));
-  const principlesBox = companyDetails('Çalışma ilkelerim ve atölye özeti');
-  principlesBox.append(auditText(data.policy), auditText(data.provenance));
+  const panel = studioSection('Meczup’un Hafızası');
+  const principlesBox = element('section', '', 'studio-list');
   const stats = data.summary;
   // Yol haritası 9: onaylı kararlar da sayılır, sıfır olanlar sıralanmaz.
   const known = [[stats.work_count, 'eser'], [stats.decision_count || 0, 'geçerli karar'], [stats.record_count, 'hafıza kaydı'],
     [stats.job_count, 'uzman işi'], [stats.task_count, 'Meczup görevi']].filter(([n]) => n).map(([n, label]) => n + ' ' + label);
-  principlesBox.append(element('h3','Bildiğim çalışma alanın'),
+  principlesBox.append(element('h3','Bildiklerim'),
     auditText(known.length ? known.join(' · ') : 'Bu cihazda henüz kayıt yok.'));
-  const works = companyDetails('Mevcut eserlerin ve odaların · ' + data.works.length);
-  if (!data.works.length) works.append(auditText('Bu cihazda henüz kayıtlı eser bulunmuyor. Yeni eser açmanı zorunlu tutmuyorum.'));
-  for (const item of data.works) works.append(auditText(item.title +
-      ' · ' + item.kind + ' · ' + item.rooms.map(r => (typeof roomNames !== 'undefined' && roomNames[r]) || r).join(', ')));
-  principlesBox.append(works);
-  const remembered = companyDetails('Atölye içinde kayıtlı karar ve yöntem izleri');
-  if (!data.memories.length) remembered.append(auditText('Bu cihazdaki ilgili kayıtlar henüz bulunamadı.'));
-  for (const note of data.memories) remembered.append(auditText(note.kind + ' · ' +
-       (data.works.find(item => item.id === note.work)?.title || 'Genel') +
-       ' · ' + note.note));
-  principlesBox.append(remembered);
-  const jobs = companyDetails('Uzman işleri ve açık Meczup görevleri');
-  for (const task of data.jobs) jobs.append(auditText(task.title + ' · ' + task.agent + ' · ' + task.state));
-  for (const task of data.pending_tasks) jobs.append(auditText(task.title + ' · Meczup · ' + task.state));
-  if (!data.jobs.length && !data.pending_tasks.length) jobs.append(auditText('Kayıtlı iş yok.'));
-  principlesBox.append(jobs);
   const profile = data.current;
-  principlesBox.append(element('h3','Benim onaylı çalışma ilkelerim' + (profile.version ? ' · sürüm ' + profile.version : '')),
-    auditText('Meczup bunları tahmin etmez. Mevcut kayıtlarla karşılaştırarak gerektiğinde düzeltirsin. '
-      + 'Bu ekran yeni odalar oluşturmaz, kişisel bilgilerini GitHub’a göndermez.'));
+  principlesBox.append(element('h3','Çalışma ilkelerin' + (profile.version ? ' · sürüm ' + profile.version : '')));
   const mission = studioControl('textarea',{rows:3,maxLength:1200,value:profile.mission,
        placeholder:'Atölye ile ulaşmak istediğim esas sonuç'});
   const principles = studioControl('textarea',{rows:4,maxLength:1600,value:profile.principles,
@@ -59,43 +39,68 @@ async function showGuide() {
     studioField('Önceliklerim',priorities),
     studioField('Değişmemesi gereken sınırlar',boundaries),
     studioField('Bu metni ben onaylıyorum',confirmed),form.action);
-  const formNote = auditText('Kayıtlı eserler, odalar, görevler ve dosyalar değişmez. '
-    + 'Harici modele kişisel profil gönderilmesi ayrıca sohbet/görev önizlemesinde seçilir.');
   const emptyProfile = !profile.version && ![profile.mission, profile.principles, profile.priorities, profile.boundaries].some(v => String(v || '').trim());
   if (emptyProfile) {
     // Yol haritası 9: boş ilke formu ekranın ortasında durmaz; Meczup onaylı kararlarla çalışır, form isteğe bağlı.
     principlesBox.append(auditText(stats.decision_count
       ? 'Ayrı bir ilke metni yazmadın; Meczup onayladığın ' + stats.decision_count + ' kararla çalışıyor.'
       : 'Ayrı bir ilke metni yazmadın; Meczup kararlarını konuşmalardan öğrenip sana onaylatıyor.'));
-    const elle = elleSecenekler(form.form, formNote);
+    const elle = elleSecenekler(form.form);
     principlesBox.append(elle);
   } else {
-    principlesBox.append(form.form, formNote);
+    principlesBox.append(form.form);
   }
-  panel.append(principlesBox);
+  // L20 (Ö28): bölümler sekmede; ilkeler son sekme.
+  panel.append(renderMemorySection({untitled: true, extra: ['İlkeler', principlesBox]}));
 }
 
+// L20 (Ö30, soru 4): Atlas kendiliğinden dolar; Araştırmacı bulur, Meczup süzer. Elle kaynak ve fikir kartı "elle yap"ta.
 async function showInspirationAtlas(selected = '') {
-  const library = await api('/api/eserler');
+  const [found, library] = await Promise.all([api('/api/esin-taramasi'), api('/api/eserler')]);
+  const panel = studioSection('Esin Atlası');
+  if (!found.findings.length) panel.append(element('p','Henüz bulgu yok. Araştırmacı taradıkça Atölye’ye yarayacak araçlar, yöntemler ve fikirler burada birikir.','sub'));
+  for (const item of found.findings) {
+    const card = element('article','','studio-record');
+    card.append(element('strong',item.title),
+      element('p',[item.use,item.rooms.map(r=>roomNames[r]||r).join(', '),item.publisher].filter(Boolean).join(' · '),'sub'),
+      element('p',item.note));
+    if (item.deep) card.append(element('p',item.deep));
+    card.append(studioLink('Kaynağı aç',item.url));
+    panel.append(card);
+  }
+  const watched = companyDetails('İzlenen açık projeler · '+found.watched.length);
+  for (const item of found.watched) {const row=element('p');row.append(studioLink(item.name,item.url),document.createTextNode(' · '+item.why));watched.append(row);}
+  const host = element('div'), manual = elleSecenekler(host);
+  panel.append(watched, manual);
+  let drawn = false;
+  const draw = async work => {drawn = true;host.replaceChildren();await inspirationManual(host,library,work,draw);};
+  manual.addEventListener('toggle',()=>{if(manual.open&&!drawn)draw(selected).catch(error=>host.replaceChildren(element('p',error.message,'studio-error')));});
+  if (selected) manual.open = true;
+}
+
+async function inspirationManual(panel, library, selected, reload) {
   const permitted = library.works.filter(w => {
     try {return JSON.parse(w.rooms).includes('Tasarı');} catch {return Array.isArray(w.rooms)&&w.rooms.includes('Tasarı');}
   });
-  const panel = studioSection('Tasarı · Esin Atlası');
   if (!permitted.length) {
-    panel.append(auditText('Önce Eserler üzerinden Tasarı odası açık bir Araştırma eseri oluştur.'),
-      studioButton('Eserler',()=>showWorks()));
+    panel.append(auditText('Elle kaynak eklemek için Tasarı Odası açık bir eser gerekir.'));
     return;
   }
-  const picker = studioSelect(permitted.map(w=>[w.id,w.title]));
-  picker.value = permitted.some(w=>w.id===selected) ? selected : permitted[0].id;
-  picker.addEventListener('change',()=>studioAction(picker,()=>showInspirationAtlas(picker.value)));
+  // L6 (Ö30): son eser hazır seçili gelmez; seçilen → odak → tek eser, yoksa sahip seçer.
+  const focus = window.activeFocusWork || '';
+  const initial = permitted.some(w=>w.id===selected) ? selected
+    : permitted.some(w=>w.id===focus) ? focus : permitted.length === 1 ? permitted[0].id : '';
+  const picker = studioSelect([...(initial ? [] : [['', 'Hangi eser için? Seç']]), ...permitted.map(w=>[w.id,w.title])]);
+  picker.value = initial;
+  picker.addEventListener('change',()=>studioAction(picker,()=>reload(picker.value)));
   const work = picker.value;
+  panel.append(studioField('Eser',picker));
+  if (!work) return;
   const data = await api(queryPath('/api/esin-atlasi',{work}));
-  panel.append(studioField('Araştırma eseri / Tasarı kapsamı',picker),auditText(data.policy));
 
   // Existing public Crossref search is opt-in; the result is metadata, never
   // evidence that the article or full content was opened and checked.
-  const discover=companyDetails('Açık akademik kaynak ara · Crossref');
+  const discover=companyDetails('Akademik kaynak ara');
   const query=studioControl('input',{type:'search',maxLength:200,required:true,
     placeholder:'Yazar, eser, araştırma yöntemi veya anahtar kelime'});
   const matches=element('div','', 'studio-list');
@@ -122,7 +127,7 @@ async function showInspirationAtlas(selected = '') {
           access_state:'link_only',evidence:''});
         if(saved.duplicate) notify('Bağlantı zaten kayıtlı; kopya oluşturulmadı.');
         else notify('Kaynağın bağlantısı kaydedildi; içerik incelenmiş sayılmaz.');
-        await showInspirationAtlas(work);
+        await reload(work);
       }));
       matches.append(card);
     }
@@ -132,20 +137,18 @@ async function showInspirationAtlas(selected = '') {
   discover.append(auditText('Arama yalnız verdiğin terimi kamuya açık Crossref hizmetine gönderir. '+
     'Özel eserler, oda kayıtları ve diğer Atölye dosyaları gönderilmez.'),
     searchForm.form,matches);
-  // M17-e: kaynak arama ve elle kayıt formları tek kapalı "Elle seçenekler" altında; okunan kaynaklar
-  // (Fed/gündem) Meczup'un döngüsünde kendiliğinden atlasa düşer (M17-c5).
-  const elle=elleSecenekler(discover);
+  const elle=element('div');elle.append(discover);
 
   const sourceTitle=studioControl('input',{maxLength:180,required:true});
   const url=studioControl('input',{type:'url',required:true,maxLength:1500,placeholder:'https://...'});
   const kind=studioSelect([['github','GitHub'],['youtube','YouTube'],['video','Video'],['article','Makale'],['social','Sosyal'],['documentation','Dokümantasyon'],['other','Diğer']]);
-  const access=studioSelect([['link_only','Yalnız bağlantı; içerik görülmedi'],['user_excerpt','Benim aktardığım içerik'],['source_checked_by_user','Ben inceledim; gözlemim kaydedilecek']]);
+  const access=studioSelect([['link_only','Yalnız bağlantı'],['user_excerpt','Benim aktardığım metin'],['source_checked_by_user','Kendim okudum']]);
   const sourceEvidence=studioControl('textarea',{rows:3,maxLength:2000,placeholder:'Yalnız gerçekten gördüğün kesit; erişim yoksa boş bırak.'});
   const createSource=studioForm('Kaynağı kaydet',async()=>{
     const result=await api('/api/esin-kaynak',{work,title:sourceTitle.value,
       url:url.value,kind:kind.value,access_state:access.value,evidence:sourceEvidence.value});
     if (result.duplicate) notify('Bu kaynak zaten kayıtlı; kopya oluşturulmadı.');
-    await showInspirationAtlas(work);
+    await reload(work);
   });
   createSource.form.append(studioField('Kaynak başlığı',sourceTitle),
     studioField('HTTPS kaynak bağlantısı',url),studioField('Tür',kind),
@@ -155,7 +158,7 @@ async function showInspirationAtlas(selected = '') {
   sourceSection.append(createSource.form);elle.append(sourceSection);
   const ideaSection=companyDetails('Kaynağın içinden bağımsız fikir çıkar');
   if (data.sources.length) {
-    const pickSource=studioSelect(data.sources.map(s=>[s.id,s.title+' · '+s.access_state]));
+    const pickSource=studioSelect(data.sources.map(s=>[s.id,s.title]));
     const locator=studioControl('input',{maxLength:250,placeholder:'Video 03:10, README 48. satır, bölüm...'});
     const observation=studioControl('textarea',{rows:3,maxLength:1800,required:true});
     const idea=studioControl('textarea',{rows:2,maxLength:450,required:true});
@@ -168,7 +171,7 @@ async function showInspirationAtlas(selected = '') {
         risk:risk.value,proposed_test:experiment.value});
       if (result.duplicate) notify('Aynı kaynak ve konumda bu fikir zaten kayıtlı.');
       if (result.similar_atoms?.length) notify('Benzer fikir bulundu; otomatik birleştirilmedi.');
-      await showInspirationAtlas(work);
+      await reload(work);
     });
     form.form.append(studioField('Gerçek kaynak',pickSource),studioField('Konum/alıntı izi',locator),
       studioField('Kaynakta gördüğüm olgu',observation),studioField('Çıkarılan küçük fikir',idea),
@@ -179,10 +182,9 @@ async function showInspirationAtlas(selected = '') {
   elle.append(ideaSection);
   panel.append(elle,element('h3','Kaynaklar ('+data.sources.length+')'));
   for (const source of data.sources) {
-    const details=companyDetails(source.title+' · '+source.access_state);
+    const details=companyDetails(source.title);
     details.append(studioLink('Kaynağı aç',source.url),
-      auditText(source.evidence || 'İçeriği inceleme kanıtı yok; yalnız bağlantı.'),
-      auditText('Kaynak id: '+source.id));
+      auditText(source.evidence || 'İçeriği inceleme kanıtı yok; yalnız bağlantı.'));
     panel.append(details);
   }
   panel.append(element('h3','Esin kartları ('+data.atoms.length+')'));
@@ -203,10 +205,10 @@ async function showInspirationAtlas(selected = '') {
         if (!confirmed.checked) throw new Error('Kararı açıkça onaylamalısın.');
         await api('/api/esin-karar',{work,atom:atom.id,request_id:newRequestId(),
           action,evidence:reasons.value,confirmed:true});
-        await showInspirationAtlas(work);
+        await reload(work);
       }));
     }
-    card.append(studioButton('🚀 Tasarı paketine çevir ve Meczup’la sun',async()=>{
+    card.append(studioButton('Tasarı Odası’na iş olarak ver',async()=>{
       await api('/api/hiyerarsi-islem',{
         action:'launch',work,route:'meczup',rooms:['Tasarı'],
         title:'Esin Tasarısı · '+String(atom.idea||'').slice(0,72),
@@ -218,7 +220,6 @@ async function showInspirationAtlas(selected = '') {
     }));
     panel.append(card);
   }
-  panel.append(auditText('Deney onayı kendiliğinden kod yazmaz, para harcamaz veya eser yayımlamaz.'));
 }
 
 async function showDevelopmentAudit() {
@@ -226,10 +227,10 @@ async function showDevelopmentAudit() {
   const panel = studioSection('Atölye gelişimi');
   panel.append(element('p', data.weekly_line, 'sub'));
   const items = Array.isArray(data.items) ? data.items : [];
-  const ladder = companyDetails('Öğrenilmiş model ve şablon basamakları' + (items.length ? ' · ' + items.length : ''));
+  const ladder = companyDetails('Hafif modele inen işler' + (items.length ? ' · ' + items.length : ''));
   if (!items.length) {
     ladder.append(element('p',
-      'Onayladığın tekrarlı işler biriktikçe oda denetimi ve mekanik işler kendiliğinden daha hafif modele ve yerel şablona iner.',
+      'Onayladığın tekrarlı işler biriktikçe oda denetimi ve mekanik işler kendiliğinden daha hafif modele iner.',
       'sub'));
   } else {
     for (const item of items) {

@@ -31,11 +31,15 @@ Haricî platformlar / modeller
 | `tablet/sunucu/company_ops.py`, `delivery_review.py`, `delivery_lineage.py`, `phone_deliveries.py` | Ekip devirleri, sürümlü teslim incelemesi, telefonun kısıtlı onay yolu | Eski v1 / güncel v2 |
 | `tablet/sunucu/durable_files.py`, `backup_archive.py`, `archive_crypto.py`, `yedekle.py` | Yerel depolama, ZIP, manifest, kriptografik özel yedek | Boş hedefte restore |
 | `tablet/sunucu/kurgu_audio.py`, `kurgu_media.py`, `kurgu_subtitles.py`, `kurgu_roughcut.py` | PCM ses ölçümü, sahne/altyazı, A/B/C sesli kaba kurgu | Gerçek WAV + örnek |
+| `tablet/sunucu/flow_requests.py`, `flow_sound.py`, `cinecode_studio.py`, `kendi_kurgu.py`, `mp4_station.py`, `web/kendi-kurgu.js` | Flow sahneleri, klip sesi, sahne planı, kendiliğinden kurgu ve jüri, bilgisayar istasyonu | FFmpeg'li ve FFmpeg'siz (tablet) yol |
+| `tablet/sunucu/episode_translation.py`, `dubbing_studio.py`, `bolum_dublaj.py` | Bölüm çevirisi, dublaj ayarı ve sesi, onaylı çeviriden kendiliğinden dublaj | Bütçe, kota, ses kimliği |
+| `tablet/sunucu/bilgi_kasasi.py`, `acik_veri.py`, `is_siniflari.py` | Klasör içeriğinin kalıcı aranabilir dizini (oda işe başlarken bakar), açık veri kapıları ve istek sınırları, benzer işlerden belirginleşen iş sınıfı | Kapsam ve kitap koruması, gerçek ağa çıkmayan test |
+| `tablet/sunucu/esin_kaynaklari.py`, `oda_karti.py`, `rutin_listesi.py` | İzlenen açık projelerin sürümleri (Araştırmacı'nın turunda, Esin Atlası'na kendiliğinden), oda ve ajan kartının bilgisi, kendiliğinden çalışan işlerin listesi | L20 (Ö25, Ö27, Ö30) |
 | `tablet/sunucu/document_word.py` | DOCX içe aktarma / biçim koruma ve metin dışa aktarımı | Şiir dizesi, italik |
 | `tablet/sunucu/agent_specialization.py`, `agent_evaluation.py`, `workspace_tools.py` | Ajan yöntemleri ve değerlendirme, oda/iş bağlamı | Örnekler ve kullanıcı onayı |
 | `tablet/sunucu/production.py`, `production_results.py`, `paid_requests.py`, `model_usage.py`, `media_adapters.py` | Model/üretim önizlemesi, izin/kota/maliyet, sonuç kurtarma | Dış çağrı tekilleştirmesi |
 | `tablet/sunucu/opportunities.py`, `opportunity_campaigns.py`, `studio_automation.py`, `marketing.py` | Fırsat, kampanya, rutin/olay, görev çevrimi | Yerel örnek kaynak |
-| `tablet/sunucu/finance_audit.py`, `paper_portfolio.py`, `work_reporting.py` | Kaynaklı finans, sanal portföy, muhasebe ve ölçüm | Taklit sonuç / kanıt |
+| `tablet/sunucu/finance_desk.py`, `sanal_portfoy.py`, `finance_audit.py`, `work_reporting.py` | Kaynaklı finans, sanal portföy, muhasebe ve ölçüm | Taklit sonuç / kanıt |
 | `tablet/sunucu/web/index.html`, `stil.css` | Ana ekran ve stil | Tablet yatay/dar ekran |
 | `tablet/sunucu/web/atolye.js`, `calisma.js`, `project-center.js`, `kurgu.js`, `telefon-teslim.js`, `masa.js` | Arayüz, üretim/kurgu, eser, teslim, masa | Tarayıcı ve WebView |
 | `tablet/test/` | Python regresyon, medya fixtürleri, tarayıcı senaryoları | Gerçek cihaz kanıtı yerine geçmez |
@@ -43,14 +47,14 @@ Haricî platformlar / modeller
 
 ## Çalışma verisi ve cihaz sınırı
 - SQLite ve eser dosyaları yerel saklanır; Android uygulamasının özel `Meczup` veri alanı ve masaüstündeki `veri` dizini kaynak koddan ayrıdır.
-- Güncel 0.64 yedekleme; yerel arşiv/manifest/şifreli yedek ve boş hedefe geri yükleme davranışına yöneliktir. Sırlar/eşleştirme belirteçleri taşınmaz.
+- Yedek her gece kendiliğinden, sahibin parolasıyla şifreli alınır; yeni cihazda aynı parolayla bulunur ve boş kuruluma yerinde açılır. Şifresiz yedek yoktur. Sırlar/eşleştirme belirteçleri taşınmaz.
 - Telefon ana sunucuyla aynı ağa bağlanır ve daha sınırlı bir yönetim yüzeyi kullanır. Telefonun canlı mali/özel veri alanlarına erişimi olmadığını gerçek cihazda da sınamak gerekir.
 - Bir dosyanın adı kimlik değildir: sürüm, kaynak özetleri, görev/teslim ID'si ve hak kaydı korunur.
 
 ## Teknik yetenek / garanti ayrımı
 - **Teknik olarak kodlanmış:** yerel PCM, SRT/VTT, A/B/C önizleme, DOCX dönüşümü, eser ve dosya kayıtları, onay çizgisi, rutinler ve paketler.
 - **Testte geçmiş:** önceki sürüm raporları ve seçili regresyonlar — test edilen SHA ve veri türüyle sınırlıdır.
-- **İlk fiziksel kabul:** 0.64 tablete kuruldu; açıldı ve önceki kayıtlar kullanıcıya göre yerindedir.
+- **Fiziksel kabul:** kurulu sürüm ve kabul durumu [project-state.json](../project-state.json) `current.installed_on_device` ve `current.user_device_acceptance` alanlarındadır. (İlk cihaz açılışı 0.64'tü.)
 - **Açık:** gerçek Eşik yaratıcı kesiti ve güfte senkronu, telefonun yeni sürüm akışı, gerçek kitap/ekip kabulü, Android şifreli restore, final video renderı, gerçek hesap/sağlayıcı doğrulaması.
 
 ## Değişiklik disiplinleri

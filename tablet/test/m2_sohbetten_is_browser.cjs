@@ -11,6 +11,7 @@ import json,sys
 sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
 import atolye,personal_runtime
+import atelier_hierarchy;atelier_hierarchy.TEST_STAND_IN=True  # L4: zincir mekaniği sahte modelle (üretimde kapalı)
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 # Cihazda Eşik seri kararı #6'da adıyla geçtiği için Ses ve Yankı'ya bağlı (S24); burada da öyle.
 with atolye.database() as db:
@@ -66,7 +67,7 @@ finally:fx.doCleanups()
   assert.equal(await chat.getByText(/teslimi geldi/).count(),0,'ara teslimler ayrı haber olmaz');
   // Sahip doğal dille cevap verir: "Teşekkürler" → iş kapanır (onaylı, öğrenmeye girer).
   await input.fill('Teşekkürler');await input.press('Control+Enter');
-  await chat.getByText('Rica ederim.',{exact:true}).waitFor();
+  await chat.getByText(/^Rica ederim\. “Eşik[^”]*” işini kapattım\./).waitFor();
   await chat.locator('.chat-launch.is-approved').waitFor({timeout:20000});
   assert.equal(await chat.getByText(/onaylandı; teslimler esere işlendi/).count(),0,'cevap o turda; ayrıca haber yok');
   const text=await chat.textContent();

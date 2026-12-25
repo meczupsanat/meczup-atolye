@@ -79,7 +79,7 @@ class SurumEtiketiTest(unittest.TestCase):
     def test_ci_isi_yalniz_main_pushunda_ve_yesilden_sonra(self):
         yml = WORKFLOW.read_text(encoding='utf-8')
         job = yml[yml.index('\n  surum-etiketi:'):]
-        self.assertIn('needs: [validation, android]', job)
+        self.assertIn('needs: [validation, tarayici, android]', job)
         self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", job)
         self.assertIn('contents: write', job)
         self.assertIn('zaten var; dokunulmadı', job)

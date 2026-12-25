@@ -86,14 +86,15 @@ def live_status(db, tasks=()):
 
 
 def live_label(status, approvals=0):
-    """"2 oda · 3 ajan · 1 iş çalışıyor" ya da "Sakin · 10 oda hazır"."""
+    """"2 oda · 3 ajan · 1 iş çalışıyor" ya da "Sakin · 10 oda hazır". L7 (Ö1): duran iş varken "Sakin" yazılmaz."""
+    stopped = f"{status['stopped']} iş durdu" if status.get('stopped') else ''
     if status['jobs'] or status['active_rooms']:
         text = (f"{len(status['active_rooms'])} oda · {status['agents']} ajan · "
                 f"{max(status['jobs'], 1 if status['active_rooms'] else 0)} iş çalışıyor")
+        if stopped:
+            text += ' · ' + stopped
     else:
-        text = f"Sakin · {status['room_count']} oda hazır"
-    if status.get('stopped'):
-        text += f" · {status['stopped']} iş durdu"
+        text = stopped or f"Sakin · {status['room_count']} oda hazır"
     if approvals:
         text += f' · {approvals} onay'
     return text
@@ -110,7 +111,7 @@ def model_status(db, *, gemini=False, gemini_paid=False, gateways=()):
         label, level = names.get(connected[0]['provider'], connected[0]['provider']) + ' bağlı', 'ok'
     else:
         label, level = 'Model bağlı değil · yerel çalışma', 'off'
-    detail = 'Modeller Ayarlar → Model ve platform bağlantıları’ndan bağlanır.'
+    detail = 'Modeller Ayarlar → Bağlantılar’dan bağlanır.'
     try:
         import autonomy_policy
         budget = autonomy_policy.budget_status(db)
@@ -149,13 +150,25 @@ def daily_brief(db, now=None):
             error = row['last_error']
             wait = row['last_wait'] if 'last_wait' in row.keys() else ''
             if error and nightly_backup.needs_owner(error):
-                lines.append(head + f" ({error.rstrip('.')}): Ayarlar → Kurallar ve kurulum → Gece yedeği.")
+                # L9 (Ö3): Ayarlar'a yönlendirme yok; Meczup sohbette ve Onay'da soruyor (yedek_sorusu).
+                lines.append(head + f" ({error.rstrip('.')}); Meczup soruyor.")
             elif error:
                 lines.append(head + f" ({error.rstrip('.')}); Atölye saatte bir kendisi yeniden deniyor.")
             elif wait:
                 lines.append(head + f" ({wait}); koşullar uyunca Atölye kendisi alacak.")
             elif row['last_ok']:
                 lines.append(head + '; Atölye bu gece kendisi yeniden deneyecek.')
+        elif row and '"fallback": true' in (row['last_summary'] or ''):
+            # L2: Google yokken tablet içine geçici yedek alındı; asıl hedef için tek satır.
+            lines.append('Gece yedeği şimdilik tablet içinde; Drive’a gitmesi için Google hesabı bağlanmalı.')
+    if _has(db, 'update_checks'):
+        try:  # L13 (Ö55): sürüm denetimi susmasın — sahibin yapacağı bir şey varsa ya da bir gündür yapılamıyorsa tek satır
+            import guncelleme
+            update = guncelleme.status(db, now)
+            if update['attention']:
+                lines.append(update['line'])
+        except Exception:  # noqa: BLE001 — özet satırı Bugün'ü düşürmez
+            pass
     notices = []
     try:
         # S27: yeni modelin fiyatı doğrulanmadı / rolü belirsiz (tek satır); kapanan model taşındı (geri al).
@@ -223,6 +236,13 @@ def daily_brief(db, now=None):
             lines.append(f'Bu ay model harcaması {spent} $ / {cap} $.')
     except Exception:
         pass
+    try:  # L5: ücretsiz anahtar faturalı projedeyse "ücretsiz" çağrılar ücretlenir (bağlanırken denetlendi)
+        row = db.execute("SELECT value FROM atelier_prefs WHERE key='free_key_billing'").fetchone()
+        if row and row[0] and json.loads(row[0]).get('state') == 'billed':
+            lines.append('Ücretsiz Gemini anahtarının projesinde faturalama açık: o anahtarla yapılan çağrılar da '
+                         'ücretlenip bütçeye yazılıyor. Ücretsiz anahtarı faturalamasız ayrı bir projeden almak gerekir.')
+    except Exception:
+        pass
     try:
         import studio_automation  # M6: kaynak başına kart yerine tek satır (Meczup okudu, K'si işine yarar)
         line = studio_automation.sources_line(db, now.isoformat())
@@ -235,7 +255,8 @@ def daily_brief(db, now=None):
         line = model_learning.weekly_line(db, now)
         if line:
             lines.append(line)
-        notices = model_learning.notices(db) + notices
+        import is_siniflari  # L23: benzer işler birikince belirginleşen iş sınıfı (Geri al)
+        notices = model_learning.notices(db) + is_siniflari.notices(db) + notices
         import owner_actions  # M4: uygulanan otomasyon önerisi (Geri al / Tamam)
         notices = owner_actions.notices(db) + notices
         import meczup_self  # M2c: karakter önerileri (Ekle / Hayır)
@@ -247,6 +268,10 @@ def daily_brief(db, now=None):
         flow = flow_requests.brief(db)
         import flow_sound  # S26-b: ses yenilendi / efekt bekliyor satırları, ElevenLabs önerisi
         flow.update(flow_sound.brief(db))
+        import kendi_kurgu  # L17: tablette klibi açık ekran kaydeder
+        making = kendi_kurgu.waiting_record(db)
+        if making:
+            lines.append(f"“{making['title']}” klibini kurguluyorum ({making['seconds']} sn); bu ekran açık kaldıkça sürer, bitince sohbete getiririm.")
     except Exception:
         flow = {'requests': [], 'unmatched': [], 'sound': [], 'offer': None}
     try:

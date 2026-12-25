@@ -7,7 +7,7 @@ import scope_brake
 import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
 
-ROUTE = {'agent': 'Gündem Editörü', 'domain': 'sanat', 'room': 'analysis'}
+ROUTE = {'agent': 'Araştırmacı', 'domain': 'sanat', 'room': 'Tasarı'}
 URL = 'https://news.google.com/rss/articles/' + 'x' * 250
 
 
@@ -24,8 +24,10 @@ class PitchTextTests(unittest.TestCase):
 
     def test_commentary_uses_turkish_room_name_not_internal_key(self):
         pitch = character_engine._compose_research_pitch('Sergi açıldı', '', URL, ROUTE)
-        self.assertIn('Analiz Masası odasında', pitch['commentary'])
-        self.assertNotIn('analysis', pitch['commentary'])
+        self.assertIn('Tasarı Odası’nda', pitch['commentary'])
+        other = character_engine._compose_research_pitch('Sergi açıldı', '', URL, {**ROUTE, 'room': 'analysis'})
+        self.assertIn('Analiz Masası odasında', other['commentary'])
+        self.assertNotIn('analysis', other['commentary'])
 
     def test_title_is_not_cut_mid_word(self):
         head = 'Imagine Dragons ve Lil Baby yeni teklisini duyurdu ve dünya turnesinin tarihlerini açıkladı bugün'
@@ -45,7 +47,7 @@ class PostRevisionTests(unittest.TestCase):
         self.addCleanup(self.fx.doCleanups)
 
     def test_revision_without_model_keeps_body_and_stores_note_separately(self):
-        post = self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': 'Regaip Kandili', 'platform': 'x'})['post']
+        post = self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': 'Regaip Kandili', 'body': 'Kısa not.', 'platform': 'x'})['post']
         with atolye.database() as db:
             revised = character_engine.decide_post(db, {'id': post['id'], 'decision': 'revise', 'note': 'metin nerede'})
         self.assertEqual(revised['body'], post['body'])

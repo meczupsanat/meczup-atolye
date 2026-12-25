@@ -10,6 +10,8 @@ import hmac
 import json
 import re
 
+import anlama
+import chain_voice
 import sohbet_eylem
 import workspace_tools as studio
 
@@ -46,11 +48,13 @@ def initialize(db):
 
 
 def listing(db):
-    turns=[dict(row) for row in db.execute("""SELECT id,message,answer,mode,model,created
+    turns=[dict(row) for row in db.execute("""SELECT id,request_id,message,answer,mode,model,created
       FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT ?""",(MAX_TURNS,))]
     import meczup_self  # M9: eski kayıtlarda kaçmış iç anahtar ve kimlikler de ekrana insan diliyle gelir.
     for turn in turns:
         turn['answer'] = meczup_self.screen_text(turn['answer']) if turn['answer'] else turn['answer']
+        if turn['answer'] and turn['mode'] == 'bildirim':  # L8 (Ö32): eski kayıtlarda kalmış ham Suno/Flow satırı
+            turn['answer'] = meczup_self.hide_production_lines(turn['answer'])
     k4_direct = False
     try:
         import autonomy_policy
@@ -66,14 +70,27 @@ def listing(db):
         intent_state = meczup_intent.intent_state(db)
     else:
         intent_state = {'ask_first': False, 'suggestion': None}
+    owner_asks={}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='run_needs'").fetchone():
+        import meczup_ihtiyac  # L9: gizli kutu / bağlantı isteyen soruların cevap yeri sohbette sorunun altında
+        notices={r['id']:r['notice'] for r in db.execute(
+            "SELECT id,notice FROM run_needs WHERE state='waiting' AND kind IN ('backup_password','backup_google')")}
+        for item in meczup_ihtiyac.items(db):
+            if item['id'] in notices and notices[item['id']]:
+                owner_asks[notices[item['id']]]={k:item[k] for k in ('id','need_kind','apply_label','tablet_only')}
+    import kendi_kurgu  # L17: kurgulanan klip sonuç mesajının altında izlenir
+    import cizim  # C8: çizilen kapak sonuç mesajının altında görünür
     return {"intent_state":intent_state,
+            "videos":kendi_kurgu.videos(db,[t['request_id'] for t in turns if t.get('request_id')]),
+            "resimler":cizim.gorselleri(db,[t['request_id'] for t in turns if t.get('request_id')]),
+            "owner_asks":owner_asks,
             "turns":list(reversed(turns)),
             "work_count":db.execute('SELECT COUNT(*) FROM works').fetchone()[0],
             "pending_tasks":db.execute("""SELECT COUNT(*) FROM tasks
               WHERE state IN ('Kuyrukta','Çalışıyor','Onay bekliyor')""").fetchone()[0],
             "k4_direct_enabled":k4_direct,
-            "policy":"Sohbet kendiliğinden görev açmaz; yalnız 2. kişi emir kipindeki bir iş talimatını (ya da Talimata çevir) Meczup başlatır ve tek dokunuşla geri alınır; talimata benzeyen öneri ve ricalarda önce sorar. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
-            "local_only":"Yerel kip metni ve kayıtları saklar; yapay zekâ yanıtı veya bir uzman işi üretmez.",
+            "policy":"Sohbet kendiliğinden görev açmaz; yalnız 2. kişi emir kipindeki ya da bir ajanın adıyla verilen (\"Yazar yazsın\") iş talimatını (ya da Talimata çevir) Meczup başlatır ve tek dokunuşla geri alınır; talimata benzeyen öneri ve ricalarda önce sorar. K4 Katman 1 açıkken bağlı modelle doğrudan konuşulabilir; istersen önizleme kipi her zaman açıktır.",
+            "local_only":"Model yokken Meczup kendi kaydından, kasasından ve açık kaynaktan cevap verir; bulamazsa söyler.",
             "unresolved_requests":[dict(row) for row in db.execute(
               """SELECT request_id,state,created,message,error FROM meczup_conversation_requests
                  WHERE state IN ('pending','uncertain')
@@ -153,21 +170,53 @@ def _request(data):
     return identity
 
 
-def _turns(db, limit=8, max_answer_chars=900):
+def _turns(db, limit=8, max_answer_chars=900, kayit=False):
+    """``kayit``: Meczup'un kayıttan verdiği cevaplar da metniyle (konuşma işe çevrilirken)."""
     # S9 (4 Aralık kullanıcı kararı): bildirim turları ekranda kalır ama modele giden geçmişe girmez;
     # gerçek sohbetin yerini kaplamasınlar (0 token, Meczup'un hafızası sohbetin kendisi).
-    turns=[dict(row) for row in db.execute("""SELECT message,answer,created FROM meczup_conversation
-       WHERE mode!='bildirim' ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
+    # B9: "bakıp döneceğim" denen sorunun sonradan gelen cevabı da konuşmadır.
+    import tekrar
+    turns=[dict(row) for row in db.execute("""SELECT message,answer,created,model FROM meczup_conversation
+       WHERE mode!='bildirim' OR model='donus' ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
     cleaned=[]
-    for row in reversed(turns):
+    for at,row in enumerate(reversed(turns),1):
         ans=str(row.get('answer') or '')
+        if not kayit and row['model']==tekrar.KAYITTAN and at<len(turns) and len(ans)>40:
+            ans='(Bunu kayıttan sen cevapladın.)'  # ADR-047: sorulan kayıt (gider, dosya, haber) sonraki sözlerle modele taşınmaz
+        if row['model']==chain_voice.RESULT:  # A7: gösterilen metin geçmişle gitmez; bilinecekse aşağıda, korumasıyla
+            ans=ans.split('\n',1)[0].rstrip(':')+' (metnini gösterdin).'
         if len(ans)>max_answer_chars:
             ans=ans[:max_answer_chars]+'…'
         cleaned.append({'message':str(row.get('message') or '')[:600],'answer':ans,'created':row['created']})
     return cleaned
 
 
-def context(db, data, root=None, env=None):
+def _hafiza(db, message):
+    """Kararlar, dersler, gündem. B4: sözde adı geçen eserin kararları da girer; konuşulan eserin kararıyla çelişen söz,
+    eserin adı söylenmese de belli olur."""
+    import meczup_intent
+    import meczup_routing
+    import memory_layers
+    import work_context
+    block=work_context.layers(db,query=message)
+    if not block:
+        return block
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='defter'").fetchone():  # ADR-032: Meczup kendi defterini bilir
+        rules=[r[0] for r in db.execute("SELECT ders FROM defter WHERE kimin='meczup' AND durum='gecerli' ORDER BY updated DESC LIMIT 20")]
+        if rules:
+            block['her_yerde_geçerli_kurallar']=rules
+    named=list(dict.fromkeys(i['work'] for i in anlama.adiyla(db,message,meczup_intent.works_for(db))['eserler']))[:3]
+    bound='' if named else meczup_routing.chat_binding(db)['context_work']
+    for work in named or [bound]*bool(bound):
+        own=work_context.layers(db,work=work,query=message)
+        for key in ('kararlar','çelişkiler') if named else ('çelişkiler',):
+            have=[json.dumps(r,sort_keys=True,ensure_ascii=False) for r in block[key]]
+            block[key]=[r for r in own[key] if json.dumps(r,sort_keys=True,ensure_ascii=False) not in have]+block[key]
+    return block
+
+
+def context(db, data, root=None, env=None, kural=''):
+    """``kural`` (B9): "bakıp döneceğim" denen soruya dönülürken istemin sonuna eklenen kural."""
     env=env or {}
     message=studio.field(data,'message',4000)
     shared=_checked_bool(data,'include_shared',False)
@@ -200,12 +249,13 @@ def context(db, data, root=None, env=None):
            ORDER BY created DESC,id DESC LIMIT ?""",(item_limit,))]
         import guide_workspace
         shared_data={'eserler':works,'güncel_kararlar':notes,
-                     'hafıza_katmanları':work_context.layers(db,query=message),
+                     'hafıza_katmanları':_hafiza(db,message),
                      'uzman_işleri':jobs,'meczup_görevleri':tasks,
                      'kullanıcı_onaylı_ilkeler':guide_workspace.profile_context(db)}
         import episode_status
         shared_data['bolum_durumlari']=[episode_status.summary(db,row['id'],root) for row in works
             if work_context.folded(row['eser']) in folded_msg][:3]
+    brought=anlama.sohbet_metni(db,message)  # A7: Meczup getirdiği işin metnini bilir
     market=None
     try:
         import finance_desk  # S10: finans konusu geçince kayıtlı piyasa verisi + öngörü satırı kuralı
@@ -213,16 +263,26 @@ def context(db, data, root=None, env=None):
             market=finance_desk.chat_context(db)
     except Exception:
         market=None
+    import oda_verisi  # B10: gider, tahsilat, izlenme… sorulunca o odanın kaydı (önizlemeli kipte değişken satır girmez)
+    before=next((t['message'] for t in reversed(history) if t['message']),'')
+    records=oda_verisi.sohbet(db,message,before,sabit=data.get('k4_direct') is not True)
+    import hatirlama  # B5: eski konuşmalar ve bilgi kasası sohbette de
+    import modelsiz
+    past=hatirlama.sohbet(db,message,len(history))
+    vault=hatirlama.kasa_blogu(db,message,dosyalar=shared)
     work_like=False
     try:
         import meczup_intent  # iş isteğine benzeyen mesajda Meczup içeriği kendisi yazmaz, odaya sorar
-        work_like=meczup_intent.classify(message,meczup_intent.works_for(db))['kind']!='chat'
+        work_like=meczup_intent.classify(message,meczup_intent.works_for(db),defter=anlama.defter(db,message))['kind']!='chat'
     except Exception:
         work_like=False
+    niyet='' if work_like else anlama.niyet_kurali(db,message)  # A1–A3, A13: kural emin değilse model söyler
     import meczup_self  # madde 1: Meczup Atölye'yi, kendini ve kendi kaydını tanır (0 token)
     self_block=meczup_self.prompt_block(db,folder=env.get('folder'),
                                         gemini=bool(env.get('gemini')) or data.get('mode')=='gemini',
-                                        model=env.get('model',''),message=message,work_like=work_like)
+                                        model=env.get('model',''),message=message,work_like=work_like,history=history)
+    import karakter  # C9: konunun adı geçmeyen sözde konuyu model gizli satırla söyler (ek çağrı yok)
+    konu='' if work_like else karakter.kural(message,karakter.konusulan(db))
     prompt=(
       "Sen Meczup'sun: Meczup Atölye'nin koordinatörü ve kanalın karakteri. Sahiple Türkçe, "
       "doğal, açık, sürekliliği olan bir SOHBET yürüt. Selamı talimat, proje veya "
@@ -234,6 +294,7 @@ def context(db, data, root=None, env=None):
       "bölümünden bil; eserler, dosyalar ve geçmiş için yalnız sana verilen kayıtlara dayan. "
       "Eksik dosya, proje ayrıntısı ve erişmediğin konuşmalar varmış gibi davranma. "
       "Kaydedilmiş kararları önerilerden ayır. "
+      +(meczup_self.DURUSTLUK+" " if not lean else "")+  # B4
       "Atölye'nin kendisine yeni bir özellik önerirsen cümleye 'Sonraki tur önerisi:' "
       "diye başla; özelliği kendin başlatma, son hal listesi yalnız kullanıcı kararıyla değişir. "
       "Sahip sözlerinde kendi değerine, üslubuna ya da bakışına dair kalıcı bir şey söylerse ve bu senin "
@@ -244,15 +305,27 @@ def context(db, data, root=None, env=None):
       "JSON değil, doğal Türkçe yaz.\n"
       +sohbet_eylem.prompt_rule()+"\n"  # M17-d2: doğal cümleden kayıt, aynı çağrıda (ek çağrı yok)
       +(finance_desk.chat_rule()+"\n" if market else "")
+      +(oda_verisi.SOHBET_KURALI+"\n" if records else "")
+      +(anlama.SOHBET_KURALI+"\n" if brought else "")
+      +(hatirlama.KURAL+"\n" if past else "")
+      +(hatirlama.KASA_KURALI+"\n" if vault else "")
+      +(niyet+"\n" if niyet else "")
+      +(konu+"\n" if konu else "")
+      +(kural+"\n" if kural else "")
       +json.dumps({'atölye_ve_ben':self_block,'önceki_meczup_sohbeti':history,
                    **({'izinli_ortak_çalışma_bağlamı':shared_data} if shared_data is not None else {}),
                    **({'kullanıcının_seçtiği_onaylı_planın_güncel_kayıtları':plan_data}
                       if plan_data is not None else {}),
                    **({'piyasa_masasi':market} if market else {}),
+                   **({'oda_kayitlari':records} if records else {}),
+                   **({'getirdiğim_sonuç':brought} if brought else {}),
+                   **({'daha_önce_konuştuklarımız':past} if past else {}),
+                   **({'kasa':vault} if vault else {}),
+                   **({'bugün':modelsiz.bugun()} if data.get('k4_direct') is True else {}),
                    'yeni_mesaj':message},ensure_ascii=False,separators=(',',':'))
     )
     return {'message':message,'shared':shared,'with_plan':with_plan,
-            'history':history,'prompt':prompt,
+            'history':history,'prompt':prompt,'niyet':bool(niyet),
             'digest':hashlib.sha256(prompt.encode()).hexdigest(),
             'plan_summary':({'eser':plan_data['eser'],
                              'plan':plan_data['plan'],'aşama':plan_data['doğrulanan_aşama'],
@@ -371,26 +444,36 @@ def mark_uncertain(db,request_id,reason='',failed=False):
          +'Aynı istek otomatik yeniden gönderilmedi.',request_id))
 
 
-def complete(db,claim,answer):
+def complete(db,claim,answer,shown_result=False):
+    """``shown_result`` (A7): cevap, kayıttan gösterilen iş metnidir; Meczup'un sözü gibi taranmaz, geçmişe metniyle
+    girmez."""
     if not isinstance(answer,str) or not answer.strip():
         raise ValueError('Meczup yanıtı boş geldi; yeni mesajla yeniden dene.')
     text=answer[:12000]
+    import finance_desk
     identity=studio.identifier()
+    if not shown_result:
+        finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
+    shown=text if shown_result else finance_desk.plain(text,db)  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
     ctx=claim['context']
+    import yedek_sorusu  # L9: sohbete yazılan yedek parolası sohbet kaydına düşmez
+    hidden=yedek_sorusu.redact(ctx['message'])
+    if hidden:
+        db.execute('UPDATE meczup_conversation_requests SET message=? WHERE request_id=?',(hidden,claim['request_id']))
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
-               (identity,claim['request_id'],ctx['message'],text,claim['mode'],
-                claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
+               (identity,claim['request_id'],hidden or ctx['message'],shown,claim['mode'],
+                chain_voice.RESULT if shown_result else claim['model'],int(ctx['shared']),ctx['digest'],studio.stamp()))
     db.execute("UPDATE meczup_conversation_requests SET state='done',turn=? WHERE request_id=?",
                (identity,claim['request_id']))
     import meczup_routing
     meczup_routing.note_turn(db,identity)  # serbest sohbet turu eser bağlamı sayılmaz
+    if shown_result:
+        return {'id':identity,'reply':shown,'created_task':False}
     import scope_brake
     scope_brake.capture(db,text,source='Meczup')  # S21: özellik önerileri Sonraki tur kutusuna
     import meczup_self  # M2c: "Karakter önerisi:" satırı sahibe tek satır (Ekle / Hayır)
     meczup_self.capture_character(db,text,source='sohbet, '+meczup_self.tr_time(studio.stamp()))
-    import finance_desk
-    finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
-    return {'id':identity,'reply':text,'created_task':False}
+    return {'id':identity,'reply':shown,'created_task':False}
 
 
 def attach_text(work_title, detected, answer=None):
@@ -410,11 +493,3 @@ def attach_turn(db, work_title, names, detected, answer=None):
     db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
                (identity, studio.identifier(), message, answer[:12000], 'local', 'Yerel', 0, '', studio.stamp()))
     return {'id': identity, 'reply': answer}
-
-
-def local_note(claim):
-    ctx=claim['context']
-    return ("Mesajını Meczup sohbetine kaydettim. Bu yerel kip gerçek bir yapay zekâ "
-            "sohbeti değildir; görev açmadım veya ajan çalıştırmadım. "
-            "Doğal dilde karşılıklı konuşmak için Gemini kipini seçebilirsin. "
-            "Kayıtlı eser ve işlerime Meczup’un Hafızası ekranından bakabilirsin.")

@@ -15,7 +15,6 @@ import unittest
 from unittest.mock import patch
 
 import atolye
-import memory_seed
 import owner_path
 import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
@@ -28,7 +27,7 @@ DEFIANT = {
         {'oda': 'Kurgu', 'ajan': 'Görsel Yönetmen', 'neden': 'bölüm kapağı', 'bekler': []},
         {'oda': 'Müzisyen', 'ajan': 'Müzisyen', 'neden': 'bölüm müziği', 'bekler': []},
         {'oda': 'Redaktör', 'ajan': 'Şair', 'neden': 'şiir metni', 'bekler': ['Müzisyen']},
-        {'oda': 'social', 'ajan': 'Sosyal Medya Yayıncısı', 'neden': 'duyuru', 'bekler': ['Kurgu']},
+        {'oda': 'social', 'ajan': 'Sosyal Medya Koordinatörü', 'neden': 'duyuru', 'bekler': ['Kurgu']},
     ],
     'açılmayanlar': [],
     'özet': 'aykırı plan',
@@ -70,13 +69,10 @@ class OwnerPathBinds(unittest.TestCase):
     def setUp(self):
         _reset_atolye_globals()
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
+        self.fx.seri_bagi = True  # bütün süreç şablonu serinin
         self.fx.setUp()
         self.addCleanup(_reset_atolye_globals)
         self.addCleanup(self.fx.doCleanups)
-        with atolye.database() as db:
-            db.execute('BEGIN IMMEDIATE')
-            if memory_seed.state(db)['state'] == 'pending':
-                memory_seed.load(db, {'confirmed': True})
         self.calls, self.answers, self.models = [], {}, [PRO, HYDROGEN]
         config = patch.object(atolye, 'meczup_planner_config', lambda chosen='': {
             'models': list(self.models), 'ask': self.ask, 'env': {'folder': None, 'gemini': True}})
@@ -120,7 +116,10 @@ class OwnerPathBinds(unittest.TestCase):
         self.assertIn('Açılmayan: Sosyal Medya (sen istemedin)', line)
         self.assertIn("Bölüm kapağı için Görsel ve Kurgu'yu da ekleyeyim mi?", line)
         self.assertTrue(contract['room_plan']['planner']['owner_path'])
-        self.assertIn('Senin yolun', reply['reply'])
+        # L8 (Ö13): sahibin yolu iş satırında görünür; cevapta yalnız sahibe soru (oda önerisi) kalır.
+        self.assertIn('Senin yolun', reply['launch']['summary'])
+        self.assertNotIn('Senin yolun', reply['reply'])
+        self.assertIn("Bölüm kapağı için Görsel ve Kurgu'yu da ekleyeyim mi?", reply['reply'])
         # Malzeme: sahibin talimatı güvenilir, yolu bağlayıcı olarak gider.
         prompt = self.calls[0][1]
         self.assertIn('"sahibin_talimatı"', prompt)

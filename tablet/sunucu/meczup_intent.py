@@ -13,7 +13,10 @@ olur" gibi öneri cümleleri.
     sonra gelen soru, ya da eseri çıkarılamayan emir. Meczup sohbete devam eder ve tek
     satırla "İş olarak başlatayım mı?" diye sorar; "evet" ya da satırdaki "Başlat"
     başlatır, cevap verilmezse hiçbir şey olmaz.
-  - **chat**: geri kalan her şey (selam, soru, fikir). Hiçbir iş açılmaz.
+  - **chat**: geri kalan her şey (selam, soru, fikir). Hiçbir iş açılmaz. ``belirsiz`` işaretliyse (A13) kural emin
+    olamadı: zaten yapılan sohbet çağrısında modele sorulur, "iş" derse Meczup sahibe sorar.
+* A13 (ADR-031): hangi cümlenin emir olduğuna ``anlama.is_emri`` cümlenin kuruluşundan karar verir; aşağıdaki fiiller
+  yalnız başlangıç bilgisidir, sahibin "evet" dediği yeni fiil deftere yazılır.
 * M3-soru (3): emirden sonra gelen **yol cümlecikleri** ("…'yi üret: önce Yazı Atölyesi, sonra Müzik
   Atölyesi; Sosyal Medya açılmasın") emri örtmez; ayıklanıp emre bakılır. Yol tek başına (emirsiz,
   "Yazı Atölyesi yazsın") yine iş başlatmaz.
@@ -93,10 +96,12 @@ def _without_path_tail(sentence):
     return ', '.join(parts)
 
 
-def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False):
+def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False,
+             defter=None):
     """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}.
 
-    Eser (6k): adı geçen → sohbet bağlamı (``context_work``) → odak → tek eser → yoksa yeni."""
+    Eser (6k): adı geçen → sohbet bağlamı (``context_work``) → odak → tek eser → yoksa yeni.
+    ``defter`` (``anlama.defter``): sahibin öğrettiği fiiller ve bu sözün bilinen anlamı."""
     text = str(message or '').strip()
     folded = work_context.folded(text)
     result = {'kind': 'chat', 'work': '', 'reason': ''}
@@ -105,8 +110,13 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
     sentences = [work_context.folded(s) for s in _sentences(text)] or [folded]
     last = sentences[-1]
     asking = _is_question(last)
-    imperative = len(folded.split()) >= 2 and any(_END.search(_without_path_tail(s)) and not _is_question(s)
-                                                  for s in sentences)
+    defter = defter or {'fiiller': (), 'istek': ''}
+    import anlama
+    order = anlama.is_emri(text, defter['fiiller']) or anlama.is_emri(
+        ' '.join(_without_path_tail(s) for s in _sentences(text)), defter['fiiller'])
+    if defter['istek'] == 'sohbet' and order != 'kesin':
+        return result
+    imperative = order == 'kesin'
     polite = bool(_POLITE.search(folded) or _POLITE_SPLIT.search(folded))
     soft = any(_SOFT_END.search(s) and not _is_question(s) for s in sentences)
     want = bool(_WANT.search(last) and (WORK_NOUNS.search(folded) or _STEM_ANYWHERE.search(folded)))
@@ -127,7 +137,7 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         kind = 'ask'
         result['reason'] = 'İstek ya da öneri cümlesi; emir değil.'
     else:
-        return result
+        return {**result, 'belirsiz': order == 'belki'}
     works = list(works or ())
     matched = _match_work(folded, works)
     if matched:
@@ -155,6 +165,9 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         # Yol haritası 8: eser belirsiz → sorulmaz; Atölye yeni eser açıp ona kendisi ad verir.
         result['work'] = ''
         result['work_why'] = meczup_routing.NAMED_WHY
+    if kind == 'instruction' and defter['istek'] == 'sohbet':  # açık emir yutulmaz; "onu demedim" dendiyse sorulur
+        kind = 'ask'
+        result['reason'] = 'Bu sözü daha önce iş saymamı istememiştin.'
     if kind == 'instruction' and ask_first:
         kind = 'ask'
         result['reason'] = 'Ayar: emir kipinde de önce sor.'
@@ -203,6 +216,9 @@ def initialize(db):
     columns = {r[1] for r in db.execute('PRAGMA table_info(meczup_chat_launches)')}
     if 'conversation' not in columns:  # S12 geliştirme veritabanları (cihazda bu tablo hiç yoktu)
         db.execute("ALTER TABLE meczup_chat_launches ADD COLUMN conversation TEXT NOT NULL DEFAULT 'meczup'")
+
+
+QUOTA_LINE = 'Ücretsiz kota doldu; açılınca kendim sürdürürüm.'
 
 
 # intent: instruction (Meczup kendiliğinden başlattı) · ask (sordu, sahip "Başlat" dedi)
@@ -301,9 +317,12 @@ def for_turns(db, turn_ids):
                 item['summary'] = ''
                 item['deferred'] = True
     named = meczup_routing.auto_named(db, [item['work'] for item in result.values()])
+    # L6 (K4): "Adını değiştir" yalnız eseri açıp ona ad veren işin satırında; aynı esere sonradan verilen işte değil.
+    first = {w: db.execute("SELECT turn FROM meczup_chat_launches WHERE work=? AND state!='offered' "
+                           'ORDER BY created,rowid LIMIT 1', (w,)).fetchone() for w in named}
     titles = {}
     for item in result.values():
-        if item['work'] in named:
+        if item['work'] in named and first[item['work']] and first[item['work']][0] == item['turn']:
             # Yol haritası 8: adı Atölye verdi; satırda gösterilir ve tek dokunuşla değişir.
             if item['work'] not in titles:
                 row = db.execute('SELECT title FROM works WHERE id=?', (item['work'],)).fetchone()
@@ -358,12 +377,19 @@ def progress(db, run):
         return {'phase': 'awaiting', 'text': f'Son paket hazır · {who} onayını bekliyor · kararın Bugün’de'}
     if state == 'approved':
         return {'phase': 'approved', 'text': 'Onayladın · teslimler esere işlendi'}
+    if state == 'product':  # L7 (Ö32): iç plan onay beklemez; şarkı/klip gelince kartı gelir
+        return {'phase': 'product', 'text': 'Üretimde · şarkı/klip gelince kartı Bugün’de'}
     if state == 'blocked' or pr['state'] == 'blocked':
         reason = ''
         if has('stopped_runs'):
             sr = db.execute('SELECT reason,state,next_try FROM stopped_runs WHERE run=?', (run,)).fetchone()
             if sr:
                 if sr['state'] == 'waiting':  # M26: sessiz yeniden deneme; ara haber yok, satırda görünür
+                    import stopped_runs
+                    if stopped_runs.model_waiting(sr['reason']):  # L4: tek satır, iş bekler
+                        return {'phase': 'waiting_model', 'text': sr['reason'].rstrip('.') + '.'}
+                    if stopped_runs.transient(sr['reason']):  # L4 (Ö15): teknik kod yok, tek tutum
+                        return {'phase': 'waiting_model', 'text': QUOTA_LINE}
                     return {'phase': 'blocked', 'text': 'Takıldı · ' + sr['reason'] + ' · kendim yeniden deniyorum'}
                 reason = sr['reason']
         return {'phase': 'blocked', 'text': 'Durdu · ' + (reason or 'nedeni Bugün’de')}
@@ -396,22 +422,33 @@ def named_note(work_title):
             'Adı uymadıysa bu satırdan değiştir.')
 
 
-def launched_reply(work_title, summary, why='', waiting=False, deferred=False):
+def _offer_question(summary):
+    """L8: planın içinde sahibe soru varsa (M18-c oda önerisi: "…'yu da ekleyeyim mi?") cevapta kalır; plan ve
+    model durumu kalmaz."""
+    asks = [p.strip() for p in str(summary or '').split(' · ') if p.strip().endswith('?')]
+    return (' '.join(asks) + ' ') if asks else ''
+
+
+def launched_reply(work_title, summary, why='', waiting=False, deferred=False, kitap=False):
+    if kitap:  # başlayamayacağı baştan belli: "başlıyorum, getireceğim" denmez
+        return (f'İşi aldım ama şimdi başlayamam. “{work_title}” senin kitabından metin taşıyor; onu ücretsiz modele göndermem. '
+                'Ücretli Gemini anahtarı ya da yerel model bağlanınca kendim başlar, sonucu buraya getiririm. ' + _offer_question(summary)).strip()
     if why == meczup_routing.NAMED_WHY:
         note = named_note(work_title)
         if deferred:
             return f'Tamam, başlıyorum. {note} Sonucu buraya getireceğim.'
         if waiting:
             return f'{note} {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.'
-        return (f'Tamam, işi başlattım. {note} {_short_summary(summary)}. Teslimleri ben denetleyip '
-                'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
+        return (f'Tamam, işi başlattım. {note} {_offer_question(summary)}Sonucu buraya getireceğim. '
+                'Yanlış anladıysam “Geri al”a dokun.')
     eser = f'{work_title} ({why})' if why else work_title
     if deferred:  # M13: plan arka planda kuruluyor; M26: ara rapor yok, sonuç buraya gelir
         return f'Tamam, başlıyorum. Eser: {eser}. Sonucu buraya getireceğim.'
     if waiting:
         return (f'Eser: {eser}. {str(summary or "").strip()}. Bekleyeni istersen “Geri al” ile iptal et.')
-    return (f'Tamam, işi başlattım. Eser: {eser}. {_short_summary(summary)}. Teslimleri ben denetleyip '
-            'son onay paketini sana getireceğim. Yanlış anladıysam “Geri al”a dokun.')
+    # L8 (Ö13): sohbette plan ve model durumu yok (hangi odalar, Pro'ya ulaşılıp ulaşılamadığı iş satırında durur).
+    return (f'Tamam, işi başlattım. Eser: {eser}. {_offer_question(summary)}Sonucu buraya getireceğim. '
+            'Yanlış anladıysam “Geri al”a dokun.')
 
 
 def ask_reply():
@@ -721,7 +758,8 @@ def relaunch_payload(db, turn, work='', work_choice=''):
         choice = 'new'  # serbest sohbette sahip "Başlat" dedi: eski esere bağlanmaz, Atölye ad verir
     if not target and not choice:
         works = works_for(db)
-        if len(works) == 1:
+        import anlama
+        if len(works) == 1 and anlama.ayni_is(db, row['goal'], works[0]) is not False:  # A5
             target = works[0]['id']
         else:
             choice = 'new'  # yol haritası 8: belirsizse Atölye yeni esere kendisi ad verir

@@ -39,3 +39,7 @@
 
 ## Bağlantılar
 [Kuruluş felsefesi](../KURULUS_FELSEFESI.md) · [Ticari ürün vizyonu](TICARI_ATOLYE_VIZYONU.md) · [GEL-002](../gelistirmeler/GEL-002-065-rehber-oda-taslagi.md) · [GEL-003](../gelistirmeler/GEL-003-ticari-karsilama-pilotu.md) · [Mimari](../MIMARI_HARITASI.md)
+
+
+## 18 Kasım 2026 — doğrulanabilir dış referanslara geçiş
+[Atölye Esin Atlası — ilk dış kaynak taraması](ESIN_ATLASI_ILK_TARAMA_2026-11-18.md) bu görüşmeden türeyen ilkeleri gerçek GitHub kaynakları, resmî teknik dokümanlar, YouTube örnekleri ve topluluk geri bildirimleriyle karşılaştırır. **Araştırma dalında taslaktır; kodlanmış özellik veya geliştirme onayı değildir.**

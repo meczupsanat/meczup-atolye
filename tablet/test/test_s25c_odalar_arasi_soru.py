@@ -2,6 +2,7 @@
 cevap gelmezse iş durmaz, soru ve cevap kartta ve olaylarda tek satır, yerel kipte soru yok."""
 import json
 import unittest
+from unittest.mock import patch
 from unittest import mock
 
 import atelier_hierarchy
@@ -150,8 +151,10 @@ class RoomQuestions(SeparateAgentsAndParallelRooms):
         self.assertFalse(any('_room_question' in o['a'] for o in self.ops(launched['run'])))
 
     def test_local_mode_says_questions_are_not_asked(self):
-        launched = atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
-                                                  {'goal': GOAL, 'route': 'meczup', 'work': self.work})
+        # L4: yerel kip artık yalnız testlerin sahte modeli; not o kipte yazılır.
+        with patch.object(atelier_hierarchy, 'TEST_STAND_IN', True):
+            launched = atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
+                                                      {'goal': GOAL, 'route': 'meczup', 'work': self.work})
         card = self.chain(launched['run'])
         self.assertEqual(card['question_note'], 'Odalar arası soru: yerel kipte sorulmaz (model yok).')
         self.assertEqual(self.events(launched['run'], 'room_question_policy'), [card['question_note']])

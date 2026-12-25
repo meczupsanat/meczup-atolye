@@ -10,10 +10,9 @@ from workspace_tools import field, https_link, identifier, rows, stamp, work_row
 METHODS = {
     'Kampanya Stratejisti': 'Hedef kitle, mesaj, mecra, takvim ve başarı ölçütü içeren kampanya öner. Organik ve ücretli kanallar için ayrı varsayımlar yaz. Marka konumu, içerik, e-posta ve açılış sayfası uyumunu değerlendir.',
     'SEO ve GEO Uzmanı': 'SEO ve üretken arama görünürlüğünü ayrı değerlendir. Başlık, arama niyeti, kaynak kalitesi ve ölçüm öner. Görünürlük garantisi verme.',
-    'ASO ve Mobil Reklam Uzmanı': 'Mağaza adı, açıklaması, görselleri ve dönüşüm deneylerini planla. Mobil edinim kampanyasının hedefini, olaylarını ve ölçümünü öner.',
-    'Reklam ve Bütçe Uzmanı': 'Mecra bütçesi, harcama üst sınırı ve ölçülebilir durdurma eşiği öner. Test varyantı, UTM ve dönüşüm ölçümü öner. Harcama kaydı ya da hesap erişimi uydurma.',
+    'Reklam ve Bütçe Uzmanı': 'Mecra bütçesi, harcama üst sınırı ve ölçülebilir durdurma eşiği öner. Test varyantı, UTM ve dönüşüm ölçümü öner. Harcama kaydı ya da hesap erişimi uydurma. '
+                              'Mobil uygulamada mağaza adını, açıklamasını, görsellerini, dönüşüm deneylerini ve edinim ölçümünü planla.',
     'AdSense ve Gelir Uzmanı': 'Reklam harcamasını yayıncı gelirinden ayır. AdSense ve YouTube gelir verisi için kaynak, dönem ve doğrulama adımı öner.',
-    'Tanıtım İş Birlikleri Uzmanı': 'Potansiyel ortak, karşılıklı katkı, teslim ve duyuru koşullarını değerlendir. Gönderilmeye hazır bir taslak önerebilirsin.',
 }
 AREAS = ('Genel kampanya', 'SEO / GEO', 'ASO', 'Mobil uygulama reklamı', 'Ücretli reklam',
          'AdSense / gelir', 'Tanıtım iş birliği', 'Kitle ve marka', 'E-posta / bülten',
@@ -54,7 +53,7 @@ def save(db, data):
     work = field(data, 'work', 32)
     # Work-level marketing access is explicit for new and existing works.
     if 'marketing' not in json.loads(work_row(db, work)['rooms']):
-        raise ValueError('Önce esere Reklam ve Pazarlama Odası erişimi ver.')
+        raise ValueError('Önce esere Pazarlama odasının erişimini ver.')
     area = field(data, 'area', 40)
     if area not in AREAS:
         raise ValueError('Kampanya alanını seç.')

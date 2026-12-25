@@ -80,7 +80,7 @@ finally:
     await page.getByText(/Değerlendirme bekliyor · KURGU-01/).click();
     await page.getByText('Ses okuma kanıtı ve sahne zaman çizelgesi',{exact:true}).click();
     await page.getByText('Diğer · geliştirici kanıtı',{exact:true}).click();
-    const download=page.waitForEvent('download');await page.getByRole('button',{name:'Kanıtı JSON olarak indir',exact:true}).click();
+    const download=page.waitForEvent('download');await page.getByRole('button',{name:'Ölçüm kaydını indir',exact:true}).click();
     const downloaded=await download;assert.equal((await downloaded.failure()),null);
     const evidence=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'));
     assert.equal(evidence.source.asset,info.asset);assert.equal(evidence.source.version,2);

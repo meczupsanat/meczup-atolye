@@ -176,7 +176,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
   1. **Kalıcı bağlantılar (`social_accounts.py`, `atolye.py`, `TabletActivity.java`, `BootReceiver.java`, `atolye.js`):** Varsayılan `remember=True`, 1-tık OAuth2 PKCE + `/oauth/callback`, otomatik token yenileme + Meta 60 günlük `fb_exchange_token` uzatma, çoklu sosyal hesap + oda eşlemesi (`K10`), Gemini disk katalog önbelleği, Android otomatik servis başlatma + `BootReceiver` ve telefonda HTTP yerel ağ `localStorage` kalıcılığı.
   2. **Hibrit yönetim ve 3-katmanlı K4 otonomi (`autonomy_policy.py`, `model_usage.py`, `atelier_hierarchy.py`, `workspace_tools.py`, `meczup_dialogue.py`):** Tek odalık işler doğrudan `Oda → Sen` (`meczup_cc=True`), başka odaya devirde `escalate_to_meczup` (`K1`). Katman 1 otomatik iç işler ve yalın bağlamlı doğrudan Gemini sohbeti; Katman 2 aylık/eser bütçe sınırları `model_usage.reserve()` içinde çağrı öncesi zorlanır; Katman 3 her zaman sahip onayı + Ek A tek yayın/takvim onayı + `allow_full_text_ai` gizlilik kalkanı (prompt + oda sohbeti) + Mühürlü Kitap Kalkanı (`K4`, `K13`).
   3. **0-Token Kademeli Model Seçimi, %99 Dönem Sıfırlama, Bağımsız JSON Denetçi, Sınırlı Danışman + Yerel Ollama (`K6`), Canlı Üst Durum Çubuğu ve Tablet Sadeleşmesi (`K5`, `K7`):** Meczup her zaman en güçlü canlı Gemini Pro (`gemini-3.1-pro-preview` → `gemini-3-pro-preview` → `gemini-2.5-pro`) ile çalışır; oda/ajan aşamalarının modeli `0 token` yerel kurallarla Pro/Flash/Flash-Lite olarak atanır; `%99` ücretsiz kota yeni gün/ay/saatte otomatik sıfırlanır; `auto_supervise_stage()` bağımsız JSON denetçi kaydı (`ONAY`/`DUZELT`) tutar ve 2 düzeltme turunda çözülemeyen işte sınırlı Danışman (`max 2/iş`, `≤120 kelime`) devreye girer. Canlı katalog adları hem `/api/orkestra-islem` hem arayüz ipuçlarında (`window.liveModelTiers`) kullanılır; üst başlıkta `Atölye` karşısında anlık çalışan oda, ajan, iş ve bekleyen onay sayısı görünür; kullanıcıya açık hiçbir ekranda dış esin kaynağı adları geçmez.
-  4. **Tasarı Aktif Radarı, 10 Odada 1/3/5 Saatlik Alan Araştırması, Konuşarak Yönetim, Tek Tık Beceri Aktivasyonu, Yeni Eserlere Taşınan Uzmanlık ve Görev Anı Canlı Web Araştırması (`character_engine.py`, `learning_loop.py`, `agent_skills.py`, `atelier_hierarchy.py`, `community_sync.py`, `dubbing_studio.py`, `kurgu_roughcut.py`, `atolye.py`, `automation-studio.js`):** `SPECIAL_DAYS` 2026–2027 Diyanet dinî bayram/kandillerini, resmî bayramları, kültürel ve toplumsal günleri tek bir güne sabitlenmeden bütünlüklü kapsar. `research_worker` içinde **Tasarı Aktif Radarı** (`tasari_radar_cycle`, varsayılan 20 dk) sürekli geniş tarama yapıp bulduklarını **Meczup**’a iletir; Meczup gürültüyü eleyip ilgilendiren 1..3 odayı anında o konu üzerine detaylı araştırmaya (`deep_research_for_room`) çıkarır ve tüm hareketler **Radar İz Defteri**’ne (`character_radar_log`) işlenir. Tüm 10 oda ayrıca seçilebilir `1/3/5 saat` periyotlarıyla kendi alanında bağımsız tarama yapar; menü açmadan Meczup’a, Odaya veya Ajana tek cümle yazarak (`handle_research_chat_command`) yönetilebilir. Özetlemede ücretsiz/yerel model (`local_openai`/Ollama) → `%99` frenli Gemini `Flash-Lite` → 0-token yerel sentez önceliği izlenir. Onaylanan beceri gelişimleri (`decide_skill_growth`) tek tıkta aktif olur ve alan araştırma dersleriyle birlikte yeni eserlere (`active_room_skills`, `list_room_lessons`) otomatik taşınır; görev anında güncel bilgi gerektiren aşamalarda `$0` canlı web araması (`live_task_research_brief`) yapılır. Yayın adayları 4 adımlı `Uzman Oda → Meczup Süzgeci → Tasarı & Kurgu → Sosyal Medya` iziyle (`pipeline_trace`) tek onay kartına (`Bugün` + `Telefon`) bırakılır (`K9`). K11 `subtitle_only` vs `dub_and_subtitle`; K12 `1..8` konuşmacı; K14 kalıcı `phone_remote_url` + `/api/telefon-ozet`, `/api/telefon-karar`, `/api/telefon-talimat`.
+  4. **Tasarı Aktif Radarı, 10 Odada 1/3/5 Saatlik Alan Araştırması, Konuşarak Yönetim, Tek Tık Beceri Aktivasyonu, Yeni Eserlere Taşınan Uzmanlık ve Görev Anı Canlı Web Araştırması** *(10 odada 1/3/5 saatlik tarama geçti, bkz. ADR-029 madde 2: tek tarama)* **(`character_engine.py`, `learning_loop.py`, `agent_skills.py`, `atelier_hierarchy.py`, `community_sync.py`, `dubbing_studio.py`, `kurgu_roughcut.py`, `atolye.py`, `automation-studio.js`):** `SPECIAL_DAYS` 2026–2027 Diyanet dinî bayram/kandillerini, resmî bayramları, kültürel ve toplumsal günleri tek bir güne sabitlenmeden bütünlüklü kapsar. `research_worker` içinde **Tasarı Aktif Radarı** (`tasari_radar_cycle`, varsayılan 20 dk) sürekli geniş tarama yapıp bulduklarını **Meczup**’a iletir; Meczup gürültüyü eleyip ilgilendiren 1..3 odayı anında o konu üzerine detaylı araştırmaya (`deep_research_for_room`) çıkarır ve tüm hareketler **Radar İz Defteri**’ne (`character_radar_log`) işlenir. Tüm 10 oda ayrıca seçilebilir `1/3/5 saat` periyotlarıyla kendi alanında bağımsız tarama yapar; menü açmadan Meczup’a, Odaya veya Ajana tek cümle yazarak (`handle_research_chat_command`) yönetilebilir. Özetlemede ücretsiz/yerel model (`local_openai`/Ollama) → `%99` frenli Gemini `Flash-Lite` → 0-token yerel sentez önceliği izlenir. Onaylanan beceri gelişimleri (`decide_skill_growth`) tek tıkta aktif olur ve alan araştırma dersleriyle birlikte yeni eserlere (`active_room_skills`, `list_room_lessons`) otomatik taşınır; görev anında güncel bilgi gerektiren aşamalarda `$0` canlı web araması (`live_task_research_brief`) yapılır. Yayın adayları 4 adımlı `Uzman Oda → Meczup Süzgeci → Tasarı & Kurgu → Sosyal Medya` iziyle (`pipeline_trace`) tek onay kartına (`Bugün` + `Telefon`) bırakılır (`K9`). K11 `subtitle_only` vs `dub_and_subtitle`; K12 `1..8` konuşmacı; K14 kalıcı `phone_remote_url` + `/api/telefon-ozet`, `/api/telefon-karar`, `/api/telefon-talimat`.
 - **Sınır:** Kod hedefi yalnız kişisel Meczup Atölye (`K15`); ticari kod/hesap/ödeme/SaaS eklenmedi. *Telif Takip Ajanı* (`K3`) ilerideki ayrı GEL adayı olarak yol haritasına bırakıldı.
 
 ## ADR-025 — 2026-12-03/05 — Son hal (S1–S31): her şey otomatik, gerekçeli olan elle; 0.83 deneme; kurulum öncesi düzeltmeler
@@ -223,7 +223,7 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 
 ## ADR-028 — 2026-12-13/14 — Yaşayan Hafıza Sarayı, Kendiliğinden Belirginleşen İş Sınıfları ve `0 Token` Yerel Bilgi / Kural Mimarisi (`Alak — Asr — İnşirah`)
 *(Not: `ADR-026` [Depo düzeni] ve `ADR-027` [13 Aralık tek yol haritası] numaraları `chore/depo-duzeni-20261212` ve `PR #50` dallarında tanımlı olduğundan birleşme çakışmasını önlemek üzere bu kayıt `ADR-028` olarak numaralandırılmıştır.)*  
-**Durum:** Öneri / Mimari Yön ve Uygulama Planı (`GEL-027` v2). **14 Aralık:** sahibin "yapalım"ıyla `A-Ek` (5 düzeltme) `PR #50` dalında kodlandı (yol haritası 34–38, [SON_HAL 8h](SON_HAL.md)); belgeler aynı dala birleştirildi. `C-Ek` ve `D` sahibin ayrıca kararını bekler.  
+**Durum:** Öneri / Mimari Yön ve Uygulama Planı (`GEL-027` v2). **14 Aralık:** sahibin "yapalım"ıyla `A-Ek` (5 düzeltme) `PR #50` dalında kodlandı (yol haritası 34–38, [SON_HAL 8h](SON_HAL.md)); belgeler aynı dala birleştirildi. *(Geçti: `C-Ek` kodlandı, bkz. ADR-033–036, ADR-045, ADR-047.)* `D` kurulumdan sonraya kaldı.  
 **Kararı veren:** Sahip + çoklu model mimari denetimi (13–14 Aralık 2026 oturumları).  
 **Bağlam / sorun:** `PR #49` (`0.86-test.2`) ve `PR #50` (`335583e`, `1547` Python testi, `57` tarayıcı senaryosu) güçlü bir otomasyon temeline ulaşmıştır. Bununla birlikte çapraz kod denetiminde: (a) 5 somut çalışma zamanı hatasının (`TabletActivity`/`backup_archive` temiz kurulum yedek geri yükleme kilidi ve `WorkshopService` hata gizlemesi, `gece_ogrenme` SQLite yazma kilidi içinde model ağ çağrısı, `extract_pool_source_excerpts` + `source_research` kırık `pypdf` okuma köprüsü ve `500` karakter kesmesi, `character_engine.py:373` onaylı uzmanın sabit listeyle ezilmesi, `dijital_urun` `"satılabilir"` kelime tuzağı) hâlen açık olduğu; (b) `infer_dna_id` (`else: 'ses_ve_yanki'`) ve `choose_work` (tek eser / son konuşma yapışması) nedeniyle sanat serileri dışındaki yeni çalışmaların zorla `Ses ve Yankı` klip kurallarına veya önceki esere bulaşabildiği; (c) MatePad üzerinde ayrı bir GPU/yerel LLM olmadan dış model bağımlılığını azaltmak için geçici `temp_memory_fts` ve yalnız Türkçe Google News RSS yerine kalıcı bir `SQLite FTS5` yerel bilgi kasasına ve anahtarsız birincil açık veri kapılarına ihtiyaç bulunduğu tespit edilmiştir.  
 **Karar (Mimari İlkeler ve Kapsam Ayrımı):**
@@ -236,6 +236,372 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Risk ve bedeli:** `PR #50` ile tek kurulum kuralı korunur; `Dİ-2` Eşik Bölüm 2 dondurma bağı (`ADR-027` ile kaldırıldığı için) taşınmaz.  
 **Etkilenen GEL, PR, sürüm ve test:** [GEL-027](gelistirmeler/GEL-027-hafiza-sarayi-ve-evrensel-irade-mimarisi.md), [Kuruluş Felsefesi §9](KURULUS_FELSEFESI.md), [Ticari Etki Günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md), [Taslak PR #51](https://github.com/meczupsanat/meczup-atolye/pull/51). Belgenin kendisi üretim kodunu değiştirmez; `A-Ek` kodu yol haritası 34–38 commit'lerindedir.  
 **İlgili sonraki iş:** Çoklu dil modeli incelemesi tamamlandıktan sonra sahibin onayıyla `PR #50` dalı üzerinde önce `A-Ek` (5 çalışma zamanı düzeltmesi), ardından `C-Ek` paketinin sıfır regresyonla kodlanması.
+
+## ADR-029 — 2026-12-16 — Kurulum öncesi inceleme kararları: tek tarama, şablonsuz teslim, model ve bütçe, tek sanal portföy, her platform kendi diliyle
+**Durum:** Kabul (sahip, 15–16 Aralık 2026, konuşarak). 22 Aralık'ta 0.87-test.1 olarak kodlandı; denemede kalan yerleri ADR-030 ve [22 Aralık incelemesi](incelemeler/2026-12-22-butun-ve-eksikler.md) sayar.
+**Kararı veren:** Sahip. Dayanak: [15 Aralık incelemesi](incelemeler/2026-12-15-kurulum-oncesi-inceleme.md) ve sonundaki yedi sorunun cevabı.
+**Bağlam / sorun:** 0.86-test.2 temiz kurulduktan sonraki incelemede iş akışı, tarama, bütçe ve yayın yollarında birbiriyle çelişen davranışlar görüldü. Kararlar yalnız sohbetlerde ve commit mesajlarında kalmıştı.
+**Karar:**
+1. **Her şey bitmeden kurulum yok.** Düzeltme listesi L1–L21 ve L23 kurulumdan önce; kod bakımı (L22) ve önerilerin kendiliğinden kodlatılması (S30-9) sonra.
+2. **Tek tarama.** Odalar sürekli taramaz. Taramayı Tasarı Odası · Araştırmacı üstlenir; hem açık işlere hem genel gündeme bakar. Meczup bulguyu bir kez süzer; ilgili oda bir kez derinleştirir. Bulgu işe, paylaşıma, Atölye'nin gelişimine ya da ajan becerisine gider. *(ADR-024 madde 4'teki "10 odada 1/3/5 saatlik tarama" geçti.)*
+3. **Model yokken şablon teslim yok.** İş bekler, modele ulaşınca kendisi sürer. Modelsiz kalan denetim, arama ve hesaptır; teslim yazmak değildir. *(GEL-026-A4 ve GEL-027'deki "tekrarlı iş modelsiz şablona insin" okuması geçti.)*
+4. **Şablon değil refleks.** Her yeni davranış üç parçayla kurulur: başlangıç davranışı, sonucu ölçme, ölçülen sonuçla kendini ayarlama.
+5. **Model ve bütçe.** Meczup'un iş anları Pro. Serbest sohbet ücretsiz modelde; ücretsiz kota bitince Meczup'un payından ücretliye geçer. Odalar ücretsiz; kota bitince aylık bütçenin %80'ine kadar uygun fiyatlı model. Bütçe bitince Meczup sorar. Eser başı sınır kalktı, yalnız aylık sınır var. *(ADR-024 madde 2'deki eser başı bütçe sınırı ve "Pro'ya kendiliğinden çıkma" geçti.)*
+6. **Her platform kendi diliyle.** Varsayılan bütün platformlar, her birinin kendi yapısında; uymayan ya da konunun konuşulmadığı platform atlanır. Aynı metin kopyalanmaz. *(24 Aralık, ADR-041: Meczup'un kendi paylaşımında yeri Meczup seçer; bu madde sahibin "paylaş" dediği iş içindir.)* *(5 Aralık'taki "X'in metni Threads'e, Instagram'ınki Facebook'a aynen gider" geçti; S30.)*
+7. **Tek sanal portföy.** Esere bağlı değil. Meczup'un önerisi kendiliğinden sanal işleme döner; getirisi "al ve tut" ile ve hiç işlem yapmamakla kıyaslanır. Gerçek para ve emir yok.
+8. **Güncelleme.** İmza parolası cihaz kasasında, "Güncelle" tek dokunuş.
+9. **Kalan ücretsiz kota** araştırmaya verilir; saatini ve sahibe ayrılan payı Atölye ölçerek ayarlar.
+**Alternatifler ve nedenleri:** Platform gündemi ayarını ve motor birleştirmesini de kurulumdan önce bitirmek, gerçek kullanım olmadan tahmine dayanacağı için reddedildi.
+**Risk ve bedeli:** Tek büyük PR (#56). Gerçek hesap, gerçek ağ ve cihaz gerektiren yollar taklitle sınandı.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-025, GEL-026, GEL-027; PR #56; [0.87-test.1](surumler/0.87-test.1.md).
+**İlgili sonraki iş:** ADR-030.
+
+## ADR-030 — 2026-12-22 — Atölye'nin bütünü: önce kotasız yol, modelsiz de cevap veren Meczup, kendi defteri olan ajanlar, tek ortak havuz; "Tamam"ın şartı
+**Durum:** Kabul (sahip, 22 Aralık 2026, konuşarak). **Büyük kısmı henüz kodda yok**; eksikler ve sıra [22 Aralık incelemesinde](incelemeler/2026-12-22-butun-ve-eksikler.md). Sahip sırayı 23 Aralık'ta onayladı.
+**Kararı veren:** Sahip.
+**Bağlam / sorun:** 0.87-test.1 bitince bütün belgeler ve kod birlikte okundu, sohbetten iş verilerek denendi. Testler geçtiği hâlde sahibin tarif ettiği birçok davranışın çalışmadığı görüldü: parça kodda var, işe bağlı değil.
+**Karar:**
+1. **Önce kotasız dene.** Sanat dışı işte (gündem paylaşımı, kart, kapak) önce kendi kaydı, açık kaynak ve kendi aracı; model gerçekten gerekince. Sanat işleri kendi süreciyle yürür; açık arşiv görseli girmez.
+2. **Model yokken de Meczup cevap verir.** Sırasıyla kendi kayıtları, rakamlar, bilgi kasası, açık kaynak; bulamazsa "bilmiyorum" der ve kota açılınca döner.
+3. **Odayı oda yapan model değildir.** Oda ve ajan kendi verisi, aracı ve öğrendikleriyle vardır. Ölçü: modeli çekince o odadan geriye ne kalıyor?
+4. **Her ajan kendi defterini tutar.** İhtiyaçta sıra: kendi aracı ve verisi → defteri → ücretsiz yollar → ücretli yollar. "Ajanda" takvim değil, ajanın not defteridir.
+5. **Tek ortak havuz.** Havuzun içinde her odanın, odanın içinde her ajanın klasörü ve defteri. Asıl dosya tek nüsha. *(ADR-023'ün aslı; 23 Aralık'ta kodlandı, ADR-032.)*
+6. **Ajan birleştirme.** İşi başkasıyla örtüşen ve kendine ait aracı olmayan altı ajan başka ajanlara katılır (36 → 30); kayıt silinmez, taşınır. *(24 Aralık'ta kodlandı, ADR-037.)*
+7. **Harita ana ekran.** Oda haritası ekranda her zaman en büyük yeri kaplar; Meczup sohbeti açılıp taşınan penceredir. *(GEL-023-08'deki altta sabit sohbet alanı geçti.)*
+8. *(24 Aralık'ta kodlandı: kabul ADR-040, Threads ve Facebook ADR-039.)* **Çelişkilerde geçerli okuma:** kabul Eşik Bölüm 2'ye bağlanmaz, küçük ve gerçek başka bir işle yapılır (S17 geçti). Yarım iş birikince yeni **öneri** durur, gündem izleme ve paylaşım sürer. İlkelerin ahlakı Meczup'a geçer, dinî söz kamuya kendiliğinden taşınmaz. Threads ve Facebook kendi metnini alır.
+9. **"Tamam"ın şartı.** Deneme sahibin yaptığı gibi, sohbetten iş vererek kurulur; önce **kaldığı**, sonra **geçtiği** görülür ve çıktısı sahibe gösterilir. Parçanın var olması ya da yalnız kendi testinin geçmesi "Tamam" sayılmaz. Açık not saklanmaz.
+**Alternatifler ve nedenleri:** Hemen kurup eksikleri sonra kapatmak reddedildi: istenmeyen yazının dışarı çıkabildiği yollar var.
+**Risk ve bedeli:** Kurulum ertelendi. SON_HAL'deki eski "Tamam" satırlarının bir kısmı geri alındı (D5).
+**Etkilenen GEL, PR, sürüm ve test:** GEL-006, GEL-023, GEL-024, GEL-026, GEL-027; PR #56; bir sonraki aday 0.87-test.2.
+**İlgili sonraki iş:** A16 ve A15 → A14, A1–A13, C6 → B13 ve havuz → kalanlar → 0.87-test.2, kurulum, S29 kabulü.
+
+## ADR-031 — 2026-12-23 — Meczup'un anlaması: önce hangi iş, sonra ne isteniyor; emin değilse sorar ve öğrenir
+**Durum:** Kabul (sahip, 23 Aralık 2026). 1a (hangi iş, hangi eser), 1b (ne isteniyor) ve 1c (kapılar) kodda; durum [incelemenin](incelemeler/2026-12-22-butun-ve-eksikler.md) satırlarında.
+**Kararı veren:** Sahip.
+**Bağlam / sorun:** Aynı karar dört yerde, cümlede geçen kelimeye bakılarak veriliyordu; birden çok iş beklerken adı söylenene değil en son gelene işlem yapılıyordu.
+**Karar:**
+1. **Hangi iş, hangi eser?** Tek yer cevaplar (`anlama.py`, 0 token): söz, kayıtlı adlarla karşılaştırılır; adın parçası yeter, süre sınırı yok. "Yazısını" var olanı, "bir yazı" yeni işi anlatır. Ad yoksa ve birden çok iş bekliyorsa Meczup sorar.
+2. **Ne isteniyor?** Yanlış anlamanın bedeli büyüdükçe daha kesin söz gerekir: göstermek hemen; düzeltme, teşekkür ve silme söz o işe söylenmişse; dışarı çıkan yazı yalnız açık emir ve belli bir işle. Kural emin olamazsa zaten yapılan sohbet çağrısında modele sorulur; model tek başına paylaşamaz, silemez, onaylayamaz.
+3. **Şablon değil başlangıç refleksi (ADR-029, madde 4).** Sorunun cevabı ve "onu demedim" deftere yazılır, aynı söz bir daha sorulmaz; kaç kez sorduğu ve yanıldığı sayılır.
+4. **Cevapta işin adı hep geçer.**
+5. **Öğrenmenin gevşetemeyeceği yer:** dışarı çıkan yazı, dinî hüküm, kitap. Yalnız sahibin "güveniyorum"u, S2 kuralının izin verdiği kadar.
+**1b nasıl kuruldu (23 Aralık 2026):**
+- Kural cümlenin kuruluşuna bakar: yüklemin kipi (emir, dilek, haber) ve sözün neye söylendiği (elindeki işe mi, başka bir şeye mi). Üç cevabı vardır: evet, hayır, emin değilim.
+- Emin değilse sohbet istemine tek kural eklenir, model gizli satırla ne istendiğini söyler. Sonucu eylem değil sorudur; Meczup sahibe sorar.
+- Atölye'nin kayıt işleri ("bu sonucu işe bağla", "son kararı değiştir") yeni iş açmaz; M17'nin yolunda kalır.
+- Öğrenilen: "evet" denen yeni fiil bir daha sorulmaz; "hayır" ya da "onu demedim" denen söz iş sayılmaz. Paylaşma ve silme öğrenilmez. Açık emir öğrenmeyle yutulmaz, sorulur.
+- Araya başka sohbet girdiyse yalın "teşekkürler" bekleyen işi kapatmaz.
+**1c nasıl kuruldu (23 Aralık 2026):**
+- **Kitap (`kitap_metni.py`):** tek soru, "bu yazıda kitabın metni var mı?". Kitabın kayıtlı metni ve sahibin yüklediği dosyalar dört kelimelik parçalarla aranır; eserin adı koruma sayılmaz. Aynı soru modele giden her istemde, kamuya çıkan her yazıda ve sohbete yapıştırılan şiirde sorulur. Eserin işi ücretli ya da yerel modeli bekler ve nedenini doğru söyler; sohbet sürer, yalnız dizeler istemden çıkar.
+- Metnin kitaptan olup olmadığı bilinmiyorsa Meczup sorar, cevaba kadar metin korunur. "Hayır" yalnız sorulan metni açar; kitapta bulunan metni hiçbir cevap açmaz.
+- **Dinî hüküm (`trust_system`):** iki kilit. Kural cümlenin kuruluşuna bakar (dinî konu ile hüküm kipi). Güvenle kendiliğinden gidecek yazıya ayrıca bir model bakar; açıkça "yok" demedikçe yazı sahibe gelir. Model yalnız durdurabilir.
+- **Karar ve kayıt:** eser tanıma `anlama.adiyla`'da; `sohbet_eylem` ve `paylasim` oraya sorar. Sahibin söylediği ad, modelin yazdığından önce gelir. Ad iki esere uyuyorsa, öyle bir eser yoksa ya da ödeme kaydının konuşulan eserle ilgisi belli değilse sorulur.
+**Alternatifler ve nedenleri:** Kelime listelerini uzatmak reddedildi: her yeni cümle yeni istisna istiyordu.
+**Risk ve bedeli:** Ad iki işe uyunca bir soru artar; defter doldukça azalmalı. Gerçek modelle ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** M26, L6, L9, L10, L21, S12; PR #56; `test_a14_hangi_is.py`, `test_a12_ertesi_gun.py`, `test_a7_sonucun_metni.py`, `test_a1_ne_isteniyor.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`, `test_a4_arastirma.py`, `test_a6_parola.py`, `test_a9_kitap_korumasi.py`, `test_a8_dini_hukum.py`, `test_a10_dogru_eser.py`.
+**İlgili sonraki iş:** 2. adım (B13 ile başlar).
+
+## ADR-032 — 2026-12-23 — Defterler: kim yazar, kim okur, ders ne zaman yükselir; dosya tek nüsha
+**Durum:** Kabul (sahip, 23 Aralık 2026); kodda (C12, C4).
+**Kararı veren:** Sahip. 2. kuralı kendisi düzeltti: işi dağıtan Meczup'tur, ajan onun defterini açmaz.
+**Bağlam / sorun:** ADR-030 her ajana defter ve tek ortak havuz istiyordu. Kodda defteri program yazıyor, kimse okumuyordu; tek düzeltmenin dersi o eserde kalıyordu; bir dosyanın yedi kopyası oluyordu.
+**Karar:**
+1. **Yazma.** Düzeltmenin dersi, o işte çalışan ajanların defterine düşer. Odanın defterini oda, ortak defteri Meczup yazar. Sahip hepsini söyleyerek görür, değiştirir, sildirir ("Yazar'ın defterinde ne var?").
+2. **Okuma.** Ajan kendi defterini, odasınınkini ve eserin dosyalarını okur. Meczup'un defterini açamaz: Meczup işle ilgili ortak kuralı işin yanına kendisi koyar. Başka odanın bilgisi de Meczup üzerinden gelir. Kitabın metni hiçbir deftere yazılmaz.
+3. **Ders.** Tek düzeltme başka eserlerdeki benzer işte de uygulanır, ayrıca sorulmaz. O eserin içeriği (ad, tutar, tarih, konu) ve "yalnız bunda" denen eserde kalır. Aynı ders aynı odada iki ayrı ajana verilirse odanın, iki ayrı odada verilirse ya da "hep böyle" denirse Meczup'un defterine geçer. Tersi söylenirse son söz geçerlidir. "Onu demedim" dersi de siler.
+4. **Dosya tek nüsha.** Asıl dosya `eser-dosyalari` içindedir; `Meczup Havuzu/Eserler` ve `Meczup Havuzu/Odalar` ona bağlantıdır. Açılışta yalnız eksik bağlantı kurulur. Eski kopyalar, asılları yerindeyse kalkar.
+**Nasıl kuruldu:** `defterler.py` (0 token); kayıt veritabanında, bu yüzden gece yedeğinde. `DEFTER.md` onun okunur hâli. "Üç benzer düzeltmeden kalıcı kural, sahibin onayıyla" yolu aynen sürer.
+**Ek (adı eksik söylenen eser):** "Bir … için" sözü, sahibin ad verdiği bir eserin adının bütün bir parçasıysa o eserdir; yalnız birkaç sözüyse Meczup sorar. "Kitabım" tek kitabı gösterir.
+**Alternatifler ve nedenleri:** Ajanın Meczup'un defterini okuması reddedildi: sahibin özel sözleri ücretsiz modele gider, ilgisiz notlar dikkati dağıtır.
+**Risk ve bedeli:** Dersin taşınıp taşınmayacağına cümlenin kuruluşuyla karar verilir; yanlış taşınan dersi ajan "bu işe uymuyor" diye bırakabilir, sahip tek sözle siler. Gerçek modelle ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-023, ADR-030, GEL-026-B5; PR #56; `test_c12_defterler.py`.
+**İlgili sonraki iş:** ADR-033.
+
+## ADR-033 — 2026-12-23 — Oda işe kendi kaydıyla başlar; aynı iş, aynı soru ve bilinen plan için model harcanmaz
+**Durum:** Kodda (B10, B11, B12, B8'in kuralı). Yeni karar değil: ADR-030'un 1., 3. ve 4. maddelerinin kuruluşu.
+**Kararı veren:** İlke sahibin (ADR-030). Aşağıda "Atölye'nin başlangıç davranışı" denenler Claude'un seçimidir; sahip tek sözle değiştirebilir.
+**Bağlam / sorun:** Altı odada veriye işaret konup iş verildi, altısı da görmedi. Model kapalıyken on işten sonuç çıkmadı. Aynı iş iki kez verilince baştan yapılıyordu. Öğrenilen plan hiç çalışmıyordu: kod düzeltilmemiş işi tur 0 diye arıyor, işler tur 1 ile açılıyordu.
+**Karar:**
+1. **Odanın verisi (`oda_verisi.py`, 0 token).** Ajanın isteminde odasının kaydı durur; kayıt yoksa "veri yok" yazar, rakam uydurulmaz. Meczup sohbeti gider, tahsilat, izlenme gibi bir şey sorulunca o odanın kaydını, hangi odadan geldiğiyle görür; sorulmadıkça mali kayıt gitmez.
+2. **Model yokken.** İşin odaları elindekini (kendi kaydı, kütüphane, bilgi kasası ve açık kaynak, defterdeki ders) iş verilen sohbete bir kez getirir. Bu sonuç sayılmaz; iş bekler, anahtar bağlanınca kendisi biter. Ücretsiz kota doluysa ilk 10 dakika sessiz kalınır, ikinci denemede de kapalıysa getirilir.
+3. **Önce kendi aracın.** Kaydı istemekten ibaret söz ("bekleyen tahsilatları listele") modele gitmez, cevap o an kayıttan gelir. Yorum, yazı, plan isteyen ya da kaydın tanımadığı bir söz taşıyan iş modelindir.
+4. **Aynı iş.** Meczup eldeki sonucu gösterir, yenisini isteyip istemediğini sorar. Verisi değişen işte (bu ayın gideri, fiyat, gündem) eldeki yalnız aynı gün geçerlidir.
+5. **Aynı soru.** Bilgi ya da görüş sorusuna verilen cevap 30 gün saklanır ve modelsiz tekrarlanır; "yeniden düşün" denince model çağrılır. Zamana, kayda, bir esere ya da kişiye bağlı soru her seferinde yeniden cevaplanır. "Bekleyen işim var mı?" kayıttan söylenir.
+6. **Öğrenilen plan.** Konusu ayrı, türü aynı üç iş aynı planla düzeltmesiz onaylandıysa plan sorulmaz. Konu başka bir odayı ilgilendiriyorsa ya da talimat çok daha ayrıntılıysa yine Meczup planlar. Düzeltilen, silinen ya da geri alınan iş seriyi bozar. Serinin ve sanat eserinin planı yalnız kendi serisinden öğrenilir.
+**Gizlilik:** Odanın kaydı ücretsiz modele de gider. E-posta adresi yerine kurumun alan adı gider; gelen postanın içeriği gitmez (gönderenin adı, konu, tarih). Kitabın dizesi hiçbir satırda çıkmaz. Paylaşma, dinî hüküm ve kitap kapıları değişmedi.
+**Ek:** "göster" denen işe hemen ardından söylenen "düzelt" ve "paylaş" ona gider, bekleyen başka işe değil. Meczup'un açık sorusu (gönderinin bağlantısı) yeni iş emrini yutmaz.
+**Alternatifler ve nedenleri:** Bütün odaların özetini her sohbete koymak reddedildi: mali kayıt gereksiz yere modele taşınırdı.
+**Risk ve bedeli:** Kayıt sorusu kelimeden ve kayıtta geçen adlardan tanınır; tanınmazsa Meczup veriyi görmeden cevaplar. İstem birkaç kilobayt uzar. Gerçek model, gerçek hesap ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** M2c, GEL-027, S10; PR #56; `test_b10_oda_verisi.py`, `test_b11_tekrar.py`, `test_b12_ogrenilen_plan.py`, `test_b8_once_kendi_araci.py`.
+**İlgili sonraki iş:** ADR-034.
+
+## ADR-034 — 2026-12-24 — Meczup'un hafızası sohbette; model yokken ve kota doluyken cevap, "bakıp döneceğim" ve dönüş
+**Durum:** Kodda (B5, B9). Yeni karar değil: ADR-030'un 2. maddesinin ve GEL-027 4.4'ün kuruluşu.
+**Kararı veren:** İlke sahibin (ADR-030). Süreler, sınırlar ve cümleler Atölye'nin başlangıç davranışıdır; sahip tek sözle değiştirebilir.
+**Bağlam / sorun:** Sohbete yalnız son altı tur gidiyordu; sekiz mesaj önce söylenen ad istemde yoktu. Bilgi kasasına yalnız iş başlarken bakılıyordu. Model yokken her mesaja aynı kalıp cümle geliyor, kota dolunca cevap yerine hata çıkıyordu.
+**Karar:**
+1. **Eski konuşmalar (`hatirlama.py`, 0 token).** Sohbet istemine son altı turun yanında, ondan önceki turların kısa hâli ve bu sözle ilgili eski turlar tarihiyle girer. Selama girmez.
+2. **Kasa sohbette.** Söze uyan en çok dört parça kaynağıyla girer. Sahip eserlerini sohbete dahil etmediyse yalnız herkese açık kaynaklar.
+3. **Model yokken cevap (`modelsiz.py`, 0 token).** Sıra: gün ve saat, işler, eserler, kararlar, odaların kaydı → rakam, tarihiyle → sahibin eski sözü (tırnak içinde, günüyle) ve aynı soruya önceki cevap → kasadaki cümle, kaynağıyla → Vikipedi (bulunan kasaya yazılır).
+4. **Uydurmaz.** Sorunun konu kelimelerinin hepsi aynı cümlede geçmeli; "kaç" rakam, "ne zaman" tarih, "neden" sebep bildiren cümle ister. Yarım tutan bilgi söylenmez. Atölye'nin kendi yazdığı metin kaynak sayılmaz.
+5. **"Bakıp döneceğim."** Bulunamayan soru ve istenen yorum saklanır; modele ulaşılınca Meczup aynı sohbette bir kez cevabıyla döner. 1, 5, 10, 20, 30 dakika, sonra saatte bir bakar; sahibin mesajına model cevap verince ya da anahtar bağlanınca hemen. "Boş ver" denirse bırakır. En çok on soru, yedi gün.
+6. **Kota dolunca** aynı yol. Yalnız işlenmediği kesin nedenlerde (429, 5xx, bütçe, ağ yok); zaman aşımı ve anahtar hatası eskisi gibi hatadır.
+7. **Emin olunamayan iş** ("slogan bul", "yazar mısın") model yokken de sorulur.
+**Gizlilik ve kapılar:** Korunan eserin metni ve kitabın dizeleri aranmaz, gösterilmez, dışarı sorulmaz. Dinî hüküm kuran cümle kasadan aktarılmaz. Vikipedi'ye yalnız genel bilgi sorusunun en çok dört kelimesi gider; kişiye, kayda, esere bağlı soru gitmez. Dönüşte gelen gizli iş ve kayıt satırı uygulanmaz. Her gönderimi önizleyen sahibin sorusu kendiliğinden modele gitmez. Paylaşma değişmedi.
+**Alternatifler ve nedenleri:** Cevabı bilinmeyen soruda "en yakın" bilgiyi söylemek reddedildi: denemede yanlış kişinin adını söyledi.
+**Risk ve bedeli:** Arama kelimeyledir; eş anlamlı söz ("yaşıyor" / "oturuyor") ve akıl yürütme isteyen soru modele kalır. Sahibin yüklediği dosyadan söze uyan parça sohbette de ücretsiz modele gidebilir. İstem en çok 12 kilobayt uzar. Model yokken söylenen doğal karar ("dublaj olmasın") kayda geçmez; konuşmada durur *(24 Aralık: model açılınca sorulur, ADR-035; eş anlam ve iki kaydı birleştirme, ADR-036)*. Gerçek model, gerçek Vikipedi ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-027, ADR-030, ADR-033; PR #56; `test_b5_hafiza_sohbette.py`, `test_b9_modelsiz_cevap.py`.
+**İlgili sonraki iş:** ADR-035.
+
+## ADR-035 — 2026-12-24 — Dört ilke kodda: yarım iş, sahibin kota payı, kaynak sırası, hatayı söylemek; modelsiz söylenen karar sorulur
+**Durum:** Kodda (B1, B2, B3, B4 ve ADR-034'ün eki). İlkeler ADR-030 ve GEL-027 §5'te; bu kayıt kuruluşlarını anlatır.
+**Kararı veren:** İlkeler ve "modelsizken söylenen kararı sorsun" sahibin. Eşikler, oranlar ve cümleler Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Araştırmacı on beş iş beklerken de yeni iş öneriyordu. Ücretsiz kotada tek sayaç vardı; arka plan sahibin son çağrısını da harcayabiliyordu. Kasa kaynağın türüne değil kelime sayısına bakıyordu. Sohbette itiraz kuralı yoktu; birbirinin tersi iki karar sessizce yan yana duruyordu. Model yokken söylenen "dublaj olmasın" kaybolup gidiyordu.
+**Karar:**
+1. **Yarım iş (İnşirah, `owner_waiting`).** Süren, duran, plan bekleyen, sahibin cevabını bekleyen iş ile cevaplanmamış öneri yarım sayılır. Beş ve üstünde Atölye kendiliğinden iş önermez (gündem, kanal ve yorum taraması); tutulan öneri kaybolmaz, masa boşalınca gelir. Meczup bekleyenleri adıyla hatırlatır: günde en çok bir kez, sahip önceki hatırlatmadan sonra yazmadıysa hiç. Gündem izleme, paylaşım, son tarihi olan çağrıların kaydı ve sahibin verdiği iş sürer.
+2. **Sahibin payı (Asr, `kota_saati`, `model_usage`).** Üç arka plan işçisinin (tarama, raporlama ve yorum, gece) ücretsiz çağrısı sahibin payına giremez; hata sayılmaz, sırasını bekler. Sohbet, sahibin verdiği iş, "bakıp döneceğim" dönüşü ve günde tek çağrılık finans raporu sahibindir. Başlangıçta kotanın yarısı; üç gün ölçülünce son dört haftada günün kalanında en çok harcadığının biraz fazlası, en az dörtte biri. Kullanılmayan pay yenilenmeden önceki son saatlerde araştırmaya kalır. Sınırdan (429) dönen modelden arka plan bir saat çekilir; modelin gerçek günlük sınırı bundan öğrenilir.
+3. **Kaynak sırası (Alak, `bilgi_kasasi.derece`).** Konuya yakın kaynaklar arasında önce resmî, akademik ve sahibin kendi dosyası, sonra ansiklopedi, sonra haber ve web sayfası. Derece kaynağın türünden ve adresinden okunur. Konuya uzak kaynak derecesiyle, süresi geçmiş kaynak resmîliğiyle öne geçmez. Aynı sıra odaların işinde, sohbette ve modelsiz cevapta geçerlidir; istemde sahibin kararı hepsinin önündedir ve çelişki söylenir.
+4. **Hatayı söylemek (Asr, `meczup_self.DURUSTLUK`).** Meczup ve oda sohbetinin isteminde ortak kural: yanlışı, riski ve kayıtla çelişkiyi önce söyle, nedenini yaz, kararı sahibe bırak; övgüyle başlama; küçük düşürme. Adı geçen eserin kararları artık isteme girer. Karar kaydedilirken tersi varsa Meczup modelsiz de söyler: konusu tıpatıp aynıysa son söz geçerlidir ve eskisi "geri al" ile döner; bir kısmı çelişiyorsa ikisi de durur.
+5. **Modelsiz söylenen karar.** Karar gibi duran söz saklanır; model açılınca karar olup olmadığına model bakar, kararsa Meczup "karar olarak ekleyeyim mi?" diye sorar. Onaysız kaydedilmez, aynı anda bir tane sorulur. Günlük söz modele gitmez.
+**Gizlilik ve kapılar:** Kitap, dinî hüküm ve paylaşma kapıları değişmedi. Sahibin çağrılarının yalnız sayısı tutulur, içeriği tutulmaz.
+**Alternatifler ve nedenleri:** Sabit bir pay reddedildi: gece konuşan sahibin payını gündüz taraması yiyordu (ölçüldü). Benzer her kararı eskisinin yerine koymak reddedildi: denemede "vokal bağırmasın", "kadın vokal olsun"u kaldırıyordu.
+**Risk ve bedeli:** Yarım iş birikirken öneri gecikir. Çelişki yalnız tersi, ölçüsü ya da yönü değişen kararda modelsiz görülür ("beyaz olsun" / "sarı olsun" modele kalır). Ölçüm yokken ilk üç günde arka plan daha az çalışır. Gerçek modelin itiraz kuralına ne kadar uyduğu, gerçek kota sınırları ve cihaz denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-027 §5, ADR-030, ADR-034; PR #56; `test_b1_yarim_is.py`, `test_b2_sahibin_payi.py`, `test_b3_kaynak_sirasi.py`, `test_b4_hatayi_soyler.py`, `test_b9_soylenen_karar.py`.
+**İlgili sonraki iş:** ADR-036.
+
+## ADR-036 — 2026-12-24 — Modelsiz hüküm ve çıkarım; kararın yeri: eser, seri, her yer; sonradan sorulan karar Onay'da; söyleyerek geri alma tamam
+**Durum:** Kodda (B9'un kalanı, C14, C15; ADR-032'nin 3. kuralı sohbette). Yeni karar değil: GEL-027 §4.2 ve §4.4'ün, ADR-032'nin ve 5 Aralık'ın "cevap bekleyen her şey Onay'a da gelsin" kararının kuruluşu.
+**Kararı veren:** İlkeler sahibin. Eşikler, kelime listeleri ve cümleler Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Model yokken "bu ay geçen aydan çok mu harcadık?" sorusuna yalnız bu ayın rakamı geliyordu; "yaşıyor" ile "oturuyor" ayrı sayılıyor, iki kayıtlı bilgi birleşmiyordu; modelin verdiği cevap yalnız aynı soruda işe yarıyordu. "Kıyı serisinde…" denen karar seriye, "her yazıda…" denen karar ortak deftere yazılamıyordu. Sonradan sorulan karar yalnız sohbetteydi. Esin kaynağı, hata kaydı ve referans söyleyerek geri alınamıyordu.
+**Karar:**
+1. **Karşılaştırma (`kiyas.py`, 0 token).** İki dönem (gider, gelir, paylaşım, biten iş, fiyat, izlenme): iki sayı, fark, yüzde ve "evet / hayır". Dönem bitmediyse öncekinin aynı gününe kadarki hâli de yazılır; o bakışta sonuç tersine dönüyorsa "şimdilik" denir. Bir yanın kaydı yoksa hüküm verilmez: kayıt yokluğu sıfır demek değildir. Para birimleri toplanmaz.
+2. **Sahibin sınırı.** Karardaki sınır ("%25'in altına inmesin", "ayda 1.500 liradan fazla harcamayalım") sorudaki ya da kayıttan hesaplanan sayıyla karşılaştırılır; hangi günkü söz olduğu yazılır, karar sahibe bırakılır.
+3. **Kaynakların uyuşması.** Sayı ve tarih sorusunda kasadaki öteki kaynaklar aynısını mı söylüyor, yazılır. Aynı derecede çelişen kaynağın sözü de gösterilir; dayanağı daha zayıf olanın (haber) yalnız başka söylediği yazılır, sayısı öne çıkmaz (ADR-035, 3).
+4. **Çıkarım (`cikarim.py`, 0 token).** Yaş, sınıf, geçen süre, kalan gün, yaş farkı; ad ile yakınlık ("Yeğenimin adı Deniz" + "yeğenim İzmir'de"). Dayandığı söz her zaman tırnak içinde, günüyle durur. Aynı yakınlıkta iki ad varsa birleştirilmez.
+5. **Eş anlamlı söz.** Dar bir liste; yalnız başka anlamı olmayan biçimler. Eşleşme sıkılığı (bütün konu kelimeleri aynı cümlede) değişmedi.
+6. **Modelin cevabından kalan.** Genel bilgi sorusuna verilen cevaptan en çok üç kısa cümle kasaya girer; bağlantı yazdıysa kaynağıyla, yazmadıysa "doğrulanmalı" diye. Kişisel söz, görüş, dinî hüküm saklanmaz. Kaynaklı bilgi varken gösterilmez; odaların işine gitmez.
+7. **Akademik kapılar sohbette.** Ansiklopedide çıkmayan genel soruda ya da "makale var mı?" denince Crossref, arXiv ve OpenAlex'ten yayının adı, yılı, bağlantısı gelir. Meczup yayının ne dediğini söylemez; soru sırada kalır.
+8. **Kararın yeri (`karar_yeri.py`).** "… serisinde": serinin kararı; seri yoksa bununla açılır, ad birden çok seriye uyuyorsa sorulur. "Her yerde", "her yazıda", "hiçbir videoda": Meczup'un ortak defteri; konuşulan esere yakıştırılmaz. Eser adıyla söylendiyse söz eserindir. Yalnız "hep" denip eser söylenmediyse "hangi esere, yoksa her yerde mi?" diye sorulur. Meczup sohbette kendi defterindeki kuralları bilir; "her yerde" denen kararlar (en çok 20) ajana öğrenilen dersten önce verilir, yenisi gelince düşmez.
+9. **Sonradan sorulan karar (`karar_sorusu.py`).** Bugün'de ve telefonda Onay'da da durur; nereden cevaplanırsa ötekinden kalkar. Sahip sohbette başka şey konuşsa da yedi gün bekler. Oradan eklenen karar sohbete tek satır yazılır, "geri al" ona da işler.
+10. **Geri alma.** Esin kaynağı (onun için açılan odayla), hata kaydı (öteki bildirimler durur), referans (incelemesi sürse de; onaylanmamış önerileri kalkar, onaylanan kural durur ve söylenir).
+11. **Defterde benzerlik sıkılaştı.** Dersin nerede dendiği ("her yazıda") konu sayılmaz; konusunun yarısı tutan ders eskisini kaldırmaz. Denemede "hiçbir yazıda emoji olmasın", "her yazıda kaynak belirtilsin"i siliyordu.
+**Gizlilik ve kapılar:** Kitap, dinî hüküm ve paylaşma kapıları gevşemedi. Kitabın dizesi hiçbir yeni cevapta çıkmaz; dinî hüküm sorusuna yayın adıyla da cevap verilmez. Akademik kapılara Vikipedi'deki kural uygulanır: kişiye, kayda, esere bağlı soru gitmez, en çok dört kelime gider.
+**Alternatifler ve nedenleri:** Geniş eş anlam sözlüğü reddedildi: yanlış cümleyi alıntılatır. Modelin cevabını kaynaklı bilgi gibi saklamak reddedildi: Atölye'nin kendi sözü kaynak değildir (ADR-034).
+**Risk ve bedeli:** Listede olmayan eş anlam ve kalıp dışı karşılaştırma modele kalır. Defterde birbirine çok benzeyen iki ders yan yana durabilir. Cevabı bulunamayan genel soru birkaç saniye daha uzun sürebilir. Gerçek model, gerçek Crossref ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-027, ADR-032, ADR-034, ADR-035; PR #56; `test_b9_kalan.py`, `test_b9_soylenen_karar.py`, `test_c14_karar_yeri.py`, `test_c15_geri_al.py`.
+**İlgili sonraki iş:** 5. adımın kalanı: ajan birleştirme, B6, B7, C1–C3, C5, C7, C13, C16–C18, A17.
+
+## ADR-037 — 2026-12-24 — Otuz ajan; başlangıç kararları kendiliğinden; sanat yöntemi yalnız kendi serisinde; kütüphane on odada; düzeltmede bir nüsha
+**Durum:** Kodda (ADR-030'un 6. maddesi, 5 Aralık'ın "17 karar kendiliğinden yüklensin" kararı, C1–C3, C7, C13). Yeni karar değil, kuruluşları.
+**Kararı veren:** Birleştirme tablosu ve 17 kararın kendiliğinden yüklenmesi sahibin. Öbür ayrıntılar Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Altı ajanın işi başkasıyla örtüşüyordu. On yedi karar onay şeridinde bekliyordu; yüklense de ajanın isteminde yalnız son dördünün başı vardı. Zeytinyağı kapağına siluet ve amber lamba, günlük nota "sanat/kültür atmosferi" gidiyordu. Üçüncü düzeltmede önceki teslim isteme dokuz kez giriyordu. "Gelen posta" ile "kandil geleneği" aynı iş sınıfı sayılıyordu.
+**Karar:**
+1. **Birleştirme (`workspace_tools.BIRLESEN`).** Sponsorluk ve Tanıtım İş Birlikleri → İş Birliği Sorumlusu; ASO ve Mobil Reklam → Reklam ve Bütçe; Sosyal Medya Yayıncısı → Sosyal Medya Koordinatörü; Gündem Editörü → Araştırmacı (Tasarı Odası); Kitap Yayıncısı → Mizanpajcı. İşin işaretleri ve yöntemi de yeni sahibine geçti; gündem ve trend sözü artık Tasarı Odası'nı açar.
+2. **Kayıtların taşınması (`ajan_birlesimi.py`, 0 token).** İlk açılışta bir kez: işler, süren planlar, sohbetler, defter, dersler, beceriler, dosyalar ve klasör. Silinen satır yok; aynı anahtarın iki ajanda da durduğu tek satırlık kayıt `ajan_tasinan` tablosunda saklanır. Geçmişte yazılmış cümleler değişmez. İşaret veritabanında durduğu için yedekten dönülen eski kayıt da taşınır. Eski adıyla söylenen ajan yeni sahibini bulur. Katılan ajanların dersi kadar yer defterde açılır: hiçbiri istemden sessizce düşmez.
+3. **Başlangıç kararları (`memory_seed.load`).** İlk açılışta kendiliğinden, onaylandıkları günün tarihiyle yüklenir; şerit ve form kalktı. Daha önce reddeden sahibe yüklenmez. Sahibin sonradan tersini söylediği karar geri alınmış olarak yazılır.
+4. **Geçerli kararlar ajana bütün metniyle gider** (`gecerli_kararlar`, en çok 16, işle ilgili olan önce). Kitabın dizesi yalnız kitabı görebilen modele.
+5. **Sanat yalnız kendi serisinde (`sanat.py`).** Siluet, amber lamba, asıl nüsha gibi kurallar ajanın mesleği değil, serinin kuralıdır; ölçü eserin yaratıcı anayasası. "Genel" işte ajanın genel yöntemi gider, seriye yazılmış hazır beceri gitmez. Kanalın başlangıç kararları (Meczup'un silueti, kredi bloğu) kanalın işine aittir; altyazı kararı her videoda geçerlidir. Konusu sanat olmayan paylaşımın kartı sade renkle çıkar.
+6. **Günlük not.** Konusu o gün elde olandan: üzerinde çalışılan iş, Meczup'un seçtiği haber; yoksa Meczup seçer. Bir hafta aynı konuya dönmez, sahibin üst üste geri çevirdiği tür sona kalır. Haberden çıkan not gündem sayılır, onayı gündemin kuralına bağlıdır.
+7. **Kütüphane on odada (`kutuphane.card`).** Ajan işe başlarken eserinin, serisinin ve iş sınıfının işe uyan dosyalarını görür; Atölye'nin iç kayıtları dosya sayılmaz.
+8. **Düzeltmede bir nüsha.** Önceki teslim yalnız "önceki teslim" yerinde durur. Eski tur, ara taslak ve oda denetimi malzeme değildir; sahibin dosyaları onların altında kalıp listeden düşmez.
+9. **İş sınıfı** kelimenin kendisine bakar (`anlama.ayni`): "geleneği" ile "gelenek" bir, "gelen" ile "geleneği" ayrıdır.
+**Ek:** İş durduktan hemen sonra bağlanan anahtar o işi de o an sürdürür (yarım saat beklemez).
+**Kararlar yüklenince ortaya çıkan ve düzeltilen iki kusur:** (a) Hafızada arama yapmak veritabanında işlem açık bırakıyordu; o anda başka bir iş kayıt yaparsa yorum yanıtı "veritabanı meşgul" diye düşüyordu. Arama dizini artık ayrı bellek bağlantısında (`test_a16_kilit.py`). (b) Tek bölüme verilmiş karar ("Bölüm 1 vokalsiz") serinin her şarkısında çelişki sayılıyordu; artık yalnız o bölümün işinde ölçü (`test_gel026_b8_anayasa.py`). Devir özetinde sahibin son sözü önde.
+**Gizlilik ve kapılar:** Kitap, dinî hüküm ve paylaşma kapıları gevşemedi. Başlangıç kararları yüklü olduğu için "Eşik" gibi eserler artık kendiliğinden Ses ve Yankı'ya bağlanır ve kitap korumasına girer: işleri ücretli anahtar ya da yerel model ister.
+**Alternatifler ve nedenleri:** Eski ajan adlarını gizli bırakmak reddedildi: defter ve öğrenme ikiye bölünürdü. Hazır becerileri yeniden yazmak reddedildi: serinin kuralı zaten seride doğru.
+**Risk ve bedeli:** Serisiz bir şarkıya ya da klibe hazır sanat becerisi gitmez; sahip eseri serisine bağlayınca gider. İstem, kararlar kadar uzar; düzeltmede kısalan yer bundan büyüktür. Gerçek model ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-023, ADR-030, ADR-032, GEL-026-B6, GEL-027, S6; PR #56; `test_ajan_birlesimi.py`, `test_b6_baslangic.py`, `test_c1_sanat_sizmasin.py`, `test_c3_kutuphane.py`, `test_c7_duzeltme_istemi.py`, `test_c13_is_siniflari.py`.
+**İlgili sonraki iş:** 5. adımın kalanı: B7, C5, C16, C17, C18, A17.
+
+## ADR-038 — 2026-12-24 — Paylaşma sorusuna yalnız açık evet; başlayamayacağı işe "başlıyorum" demez; ajana söylenen emir
+**Durum:** Kodda. ADR-037'nin eksik kalan üç kontrolü (seriye bağlı Eşik, cevap verilen uzun sohbet, C1/C3/C7 söz karşılaştırması) ile çıkan kusurlar ve sahibin öne aldığı iki eski kusur.
+**Kararı veren:** Kontrolleri ve iki kusurun sırasını sahip istedi. Ayrıntılar ADR-031, ADR-032 ve ADR-037'nin uygulanışıdır; yeni özellik değildir.
+**Karar:**
+1. **"… işini mi paylaşayım?" sorusunun cevabı (`anlama._evet_mi`).** Evetin yanında yalnız istenen fiil, işin adı ve dolgu sözü durabilir. "Tamam kalsın", "evet değil", "olur mu öyle", "hepsine teşekkürler" artık onay sayılmaz; ilk ikisi soruyu kapatır. Eskiden bunlar yayına veriyordu.
+2. **Kitap metni taşıyan işte (`kitap_metni.kanal_yok`)** ücretli anahtar ya da yerel model yoksa Meczup bunu işi alırken söyler; "başlıyorum, getireceğim" demez. Kapı aynıdır, yalnız cevap doğrulandı. Anahtar gelince iş kendiliğinden sürer.
+3. **Altyazı kararı** türü video olmayan eserde de geçerlidir: istenen iş video, klip, altyazı ya da dublajsa ajana gider (`sanat.kanal_karari`). Kanalın öbür kararları yine gitmez.
+4. **Ajana söylenen emir (`anlama.ajana`).** "Aşure tarifini Yazar yazsın" Meczup'a verilmiş iştir (S12'nin "-sın sorulur" kuralının yalnız bu parçası değişti). Atölye'den olmayan kişi ("kardeşim yazsın", "bir ressam boyasın") iş başlatmaz.
+5. **Konusu örtüşen yeni yazı (`anlama.ayni_is`).** "… anlatan / inceleyen bir yazı" kendi konusunu söyler; uzun adlı eserle tek ortak sözü varsa Meczup "yeni bir iş mi?" diye sorar.
+**Alternatifler ve nedenleri:** Paylaşmada her cevabı modele sormak reddedildi: kapı modelsiz de sağlam durmalı.
+**Risk ve bedeli:** Birkaç yeni işte bir soru fazla. "Zeytinyağı yarışmalarını araştır" gibi tek yeni sözlü emir hâlâ süren esere gider.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-031, ADR-032, ADR-037; PR #56; `test_a14_hangi_is.py`, `test_a9_kitap_korumasi.py`, `test_c1_sanat_sizmasin.py`, `test_a13_emir.py`, `test_a5_yeni_konu.py`. Seriye bağlı Eşik'le elle yoklama: `MECZUP_ESIK_BAGLI=1`. Gerçek model ve cihazda denenmedi.
+**İlgili sonraki iş:** B7, C5, C16, C17, C18, A17.
+
+## ADR-039 — 2026-12-24 — Her platform kendi metnini alır; yeni yazılan metin sahibe gösterilmeden çıkmaz
+**Durum:** Kodda (ADR-029'un 6. maddesi, ADR-030'un 8. maddesi; B7). Yeni karar değil, kuruluşu.
+**Kararı veren:** "Aynı metin kopyalanmaz, uymayan atlanır, Threads ve Facebook kendi metnini alır" sahibin. Metnin önce gösterilmesi, var olan "dışarı çıkan yazı onaylıdır" kuralının (S2) uygulanışıdır.
+**Bağlam / sorun:** "Paylaş" denince işin metni her platforma sınırına göre kesilip gidiyordu. X yayımlanınca aynısı Threads'e, Instagram yayımlanınca aynısı Facebook'a kopyalanıyordu. Gündem paylaşımında tek metin dört yere dağıtılıyordu. "Threads'te paylaş" X'e, kıvrık kesme işaretiyle yazılan "X’te paylaş" ise bütün platformlara gidiyordu.
+**Karar:**
+1. **Kendi metni (`platform_metni.py`).** Bütün platformların metni tek çağrıda yazılır; her birinin bir cümlelik biçimi vardır. İşin metni bir yere olduğu gibi sığıyorsa (tek platform ya da X) aynen gider, model harcanmaz. Hiçbir yere kesilmiş metin gitmez.
+2. **Kopya sayılmaz (`yayin_plani.kopya_mi`).** Aynısı, kısaltılmışı ya da ucuna bir şey eklenmişi olan metin bir kez daha yazdırılır; yine kopyaysa o platform atlanır. Uymayan platformu model nedeniyle geri çevirir.
+3. **Threads ve Facebook ayrı platformdur.** Kendi yayın kaydı, hesabı, güveni ve geri alması vardır; kopya kuyruğu kalktı. Hesabı bağlı ve ayarı açıksa varsayılanlara girer. Eski sürümden kalan bekleyen kopya gönderilmez.
+4. **Önce gösterilir.** Yeni yazılan metin sohbette görünür, Meczup "Böyle paylaşayım mı?" diye sorar; yalnız açık evet yayına verir (ADR-038). "Yalnız X", "Threads'e gitmesin", "Threads'teki daha kısa olsun" anlaşılır; düzeltme işi baştan yaptırmaz, dersi Sosyal Medya'nın defterine düşer. O türe güven verildiyse sorulmaz, ne gittiği gösterilir.
+5. **Model yoksa** metni sığan ilk yere gider, ötekiler nedeniyle atlanır; hiçbirine sığmıyorsa iş bekler.
+6. **Meczup'un kendi paylaşımları** (özel gün, günlük not, gündem) aynı kurala bağlıdır. X'e yazılan Threads'e, Instagram'a yazılan Facebook'a da kendi metniyle ayrı kart olarak hazırlanır.
+**Gizlilik ve kapılar:** Kitap metni taşıyan iş ücretsiz modele gitmez; kitap dizesi sınırı, dinî hüküm denetimi, S2 listesi ve hak kapısı aynen durur. Teslimi belirsiz gönderi yeniden denenmez.
+**Alternatifler ve nedenleri:** Yazılan metni sormadan yayımlamak reddedildi: sahip görmediği yazıyı onaylamış olurdu. Metni iş bitince peşinen yazmak reddedildi: paylaşılmayan işte kota yakar.
+**Risk ve bedeli:** "Paylaş"tan sonra bir soru daha; aynı türden beş temiz onaydan sonra Meczup güvenmek isteyip istemediğini sorar. "Hepsini paylaş"ta önce işler, sonra metinler sorulur. Takvimden elle yazılan X ya da Instagram gönderisi artık Threads'e ya da Facebook'a kendiliğinden gitmez. Gerçek model, gerçek hesap ve cihazda denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-029, ADR-030, ADR-038, S30-4/5, L10, L21; PR #56; `test_b7_kendi_metni.py`, `test_s30_dis_servisler.py`, `test_l10_paylas.py`, `test_l21_platform_gundem.py`.
+**İlgili sonraki iş:** C16, C17, C18, A17.
+
+## ADR-040 — 2026-12-24 — Kabulde sahibe üç adım; son iş küçük ve gerçek herhangi bir iş; panel haritayı örtmez
+**Durum:** Kodda (ADR-030'un 7. ve 8. maddeleri; C5).
+**Kararı veren:** Eşik'e bağlanmaması ve haritanın en büyük kalması sahibin (22 Aralık). Üç adımın hangileri olduğu Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Kabul 110 adımdı: 25'i doğrudan sahipten, 37'si "gerçek işte oldu, iyi miydi?" diye tek tek soruluyordu. Son adım Eşik Bölüm 2'ydi. Açık panel haritanın üçte birini kaplıyordu.
+**Karar:**
+1. **Sahibe üç adım (`kabul_kendisi.OWNER`):** kullanacağı hesapları bağlamak; küçük ve gerçek bir iş vermek; ekranlara tek bakış. Bağladıkları listede kendiliğinden işaretlenir. İş bitince Meczup'un kabulü işi adıyla tanır ve yalnız "işine yaradı mı?" diye sorar.
+2. **Kalanı Atölye'nindir.** Doğrulayabildiğini kendisi doğrular; gerçek işte yaşananı kanıtıyla kendisi işaretler. Yalnız sorun görürse sorar. Sahibin üç adımı bitince kabul biter; Atölye iki hafta daha arkada bakar, sorun çıkarsa yalnız onu sorar.
+3. **İsteğe bağlı denemeler** (ses, ev dışından telefon, süre karşılaştırması…) sorulmaz; listeden açılabilir. Denenmeyen raporda "denenmedi" yazar, "evet" sayılmaz.
+4. **Panel.** Kapalıyken üst çubukta "Kabul 0/3" düğmesi; açılınca harita onun şeridi kadar daralır, altında kalmaz.
+**Alternatifler ve nedenleri:** Adımları silmek reddedildi: denetimin kendisi değil, sahibe sorulması fazlaydı. Kimlikler korundu; yalnız `s17-esik` yerini `s17-is`e bıraktı.
+**Risk ve bedeli:** Gerçek işte yaşanan ama kötü olan bir şeyi Atölye "oldu" diye işaretler; sahip bunu işin notunda ya da listede "Hayır" diyerek söyler.
+**Etkilenen GEL, PR, sürüm ve test:** S16, S17, S29, M7, L14; PR #56; `test_c5_kabul.py`, `test_s16_kabul_sihirbazi.py`, `s16_kabul_browser.cjs`.
+**İlgili sonraki iş:** C16, C17, C18, A17.
+
+## ADR-041 — 2026-12-24 — Meczup nerede konuşacağını kendisi seçer; haber başına tek onay kartı
+**Durum:** Kodda.
+**Kararı veren:** Sahip (24 Aralık 2026): "Meczup'u yaşayan bir birey gibi düşünüyoruz"; "bazen aynı içerik birden fazla platforma da gidebilir… ama paylaşım dili aynı olmaz".
+**Bağlam / sorun:** Bir gündem haberi her platform için ayrı onay kartı açıyordu (üç haber, dokuz kart). Uymayan elenene kadar her konu her yere yazılıyor, özel gün ve günlük not eş platforma kendiliğinden gidiyordu. YouTube'un uzun listesi X'in gündemini taramanın dışında bırakıyordu; kelime eşleşmesi tutmayan konu X ve YouTube'dan kesin eleniyordu.
+**Karar:**
+1. **Seçim Meczup'undur (`yer_secimi.py`).** Gündem, özel gün ve günlük notta platformlar yalnız adaydır. Meczup her biri için "burada ne söyleyeceğim?"e ayrı cevap verir; cevabı yoksa ya da aynı sözü öteki yerde söylediyse orada susar. Bir yer, birkaçı ya da hepsi çıkabilir; hiçbiri varsayılan değildir. Yer ve metin tek model çağrısıdır. Hiçbir yerde sözü yoksa kart açılmaz, konu yeniden sorulmaz.
+2. **Neyi görerek seçer.** Konunun geldiği platformu, okunabilen gündemleri, son paylaşımlarını nereye yazdığını ve sahibin karttan çıkardığı yerleri. *(ADR-029 madde 6'daki "konunun konuşulmadığı platform atlanır" ve ADR-039 madde 6'daki "X'e yazılan Threads'e, Instagram'a yazılan Facebook'a da hazırlanır" geçti.)*
+3. **Platformun kendi gündemi korunur.** Oradan gelen konu önce orada konuşulur; seçim bunun üstüne gelir. Taramaya her platformdan sırayla başlık girer. Modelin okuyamadığı başlık bir sonraki turda yeniden sorulur.
+4. **Tek kart, tek onay.** Kartta seçimin nedeni tek satırdır; her platformun metni kendi kutusundadır. Sahip bir platformu çıkarır ya da metnini düzeltir. Görülmemiş metin taşıyan kart onaylanmaz.
+5. **Sahipten öğrenir.** Çıkarılan yer konunun türüyle not edilir. Meczup bunu ilk seferden itibaren görür; aynı tür aynı yerden üç kez arka arkaya çıkarılırsa orada önerilmez. Sahip o türü orada bir kez onaylarsa ya da altmış gün geçerse sayım sıfırlanır. Ölçülen tepki (L10) sürer.
+6. **Sahibin "paylaş" dediği iş** değişmedi: uyan her yere gider (ADR-039).
+**Gizlilik ve kapılar:** S2 listesi, dinî hüküm, kitap dizesi ve güven her metnin kendisine ayrı bakar; kart birleşti, denetim birleşmedi. Güvenle giden metin gider, takılan kartta kalır.
+**Alternatifler ve nedenleri:** Platform başına konu kuralı yazmak şablon olurdu; reddedildi. Yeri ayrı, metni ayrı sormak iki kat kota yakardı.
+**Risk ve bedeli:** Üç kez, altmış gün ve son on iki paylaşım Atölye'nin başlangıç ölçüleridir. Kart sohbetten yönetilemez; ekrandan ve telefondan açılır. Gerçek modelin seçimi, gerçek hesap ve cihaz denenmedi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-029, ADR-039, L10, L21; PR #56; `test_yer_secimi.py`, `paylasim_karti_browser.cjs`, `test_l21_platform_gundem.py`.
+**İlgili sonraki iş:** C16, C17, C18, A17.
+
+## ADR-042 — 2026-12-24 — Kapanan uygulamanın işi hemen sürer; telefon kapısı gerekince açılır; bakarken bildirim gelmez; parola yalnız doğrulanan pakete
+**Durum:** Kodda (C16, C17, C18, A17).
+**Kararı veren:** Dört davranış sahibin (24 Aralık 2026). Kuruluşu ve süreler Atölye'nin başlangıç davranışıdır.
+**Karar:**
+1. **Kapanan uygulama (C16).** Açılışta, bu veri klasöründe başka Atölye süreci çalışmıyorsa (`atolye.surec_kilidi`) ölü yürütücünün iş, aşama, plan ve son okuma kiraları bırakılır; iş kaldığı yerden hemen sürer. Yarıda kalan ücretsiz istek yeniden sorulur; ücretli gittiyse belirsiz kalır, karar sahibindir (M26). Kapanma işin deneme hakkından düşmez. Uzak aracın işine dokunulmaz.
+2. **Telefon kapısı (C17, `telefon_kapisi.py`).** Ağa açık tek kapı yalnız eşli telefon, eşli bilgisayar istasyonu, süren eşleştirme ya da sahibin verdiği uzak araç izni varken açıktır; gerekince beklemeden açılır. Ev Wi-Fi'si yolu, port ve anahtarlar değişmedi; eşli telefon yeniden QR okutmaz. Okutulmayan QR yarım saat sonra eşleşme sayılmaz.
+3. **Bildirim (C18, `PanelWatch.java`).** Ekran önde olduğunu arka plan hizmetine iletiyle söyler; ikisi ayrı süreçtir, ortak alan paylaşamazlar. Sahip bakarken bildirim gelmez, o an görülen sonradan da bildirilmez.
+4. **Güncelleme (A17).** İmza parolası ancak paketin özeti, bu deponun `main`'ine yapılan push'un başarılı doğrulama koşusu için GitHub'ın bildirdiği özetle aynıysa kullanılır. Özeti hem Atölye (`guncelleme.paket`) hem Termux betiği denetler. Atölye özeti okuyamadıysa parola kasadan çıkmaz, Meczup sorar; betik terminalde doğrulayamazsa yalnız yazılan "evet" sürdürür. Doğrulanmayan paketten betik yenilenmez.
+**Alternatifler ve nedenleri:** Kira süresini kısaltmak yavaş işi iki kez yaptırabilirdi. Kapıyı yalnız Tailscale'e açmak ev Wi-Fi'sindeki telefonu koparırdı. İndirilenler'den kurulumu kaldırmak GitHub'a ulaşılamadığında güncellemeyi durdururdu; onun yerine paket özetiyle tanınır.
+**Risk ve bedeli:** C18 ve A17 cihazda denenmedi; tablete ancak bu sürüm kurulunca gelir. `main` dışındaki dalın paketi elle imzalanırken terminalde "evet" ister.
+**Etkilenen GEL, PR, sürüm ve test:** S8, S12, S25-b, M15, M26, L13, yol haritası 11 ve 24; PR #56; `test_c16_kapaninca.py`, `test_c17_telefon_kapisi.py`, `test_c18_bakarken_bildirim.py`, `test_a17_paketin_kaynagi.py`, `test_d5_termux_guncelle.py`.
+**İlgili sonraki iş:** ADR-043.
+
+## ADR-043 — 2026-12-25 — Paylaşım kartı sohbetten de yönetilir
+**Durum:** Kodda.
+**Kararı veren:** Sahip (25 Aralık 2026): "sohbetten de yönetilsin."
+**Bağlam / sorun:** "Kütüphane paylaşımından Threads'i çıkar" denince Meczup yeni iş açıyordu; kart yalnız Bugün'den ve telefondan yönetiliyordu.
+**Karar:**
+1. **Tek kayıt.** Sohbet, Bugün'deki kartın kararını kullanır (`yer_secimi.karar`); platform sözlerini B7'nin okuduğu yer okur (`platform_metni.cevap`). `kart_sohbet.py` yalnız sözün hangi karta söylendiğini bulur (0 token).
+2. **Sohbetten yapılanlar:** gösterme, yer çıkarma, metin düzeltme (Meczup'a yazdırarak ya da "X'inki şöyle olsun: …" diye kendi sözüyle), reddetme, onaylama, geri alma. Çıkarılan yer karttan hemen düşer ve öğrenmeye sayılır; "geri al" ikisini de geri getirir.
+3. **Paylaşma kapısı.** Onay yalnız az önce sohbette gösterilen son metinlere verilen açık evettir. Araya söz girdiyse ya da metin başka yerden değiştiyse yeniden gösterilir. Yalın "Instagram" hiçbir yeri çıkarmaz, sorulur.
+4. **Hangi kart.** Haberin adıyla, "paylaşım" sözüyle ya da az önce gösterilen kart. Birden çoğu uyuyorsa Meczup sorar; adı söylenen kart yoksa eldekine dokunmaz. Aynı adla bir iş varsa ve "paylaşım" denmediyse söz işedir.
+5. **Sözleri okumada üç düzeltme (işler için de geçerli).** "Tamam kalsın", işin adında "kalsın" geçse de evet sayılmaz. Metinler gösterilmişken söylenen "bugün hava çok güzel" onlara söylenmiş sayılmaz. "Threads'i çıkar" artık metni yeniden yazdırmaz, yeri çıkarır.
+**Risk ve bedeli:** Yayın saati sohbetten değişmez, Bugün'deki karttan seçilir. Karta yeni platform eklenmez; yeri Meczup seçer.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-039, ADR-041; PR #56; `test_karti_sohbetten.py`.
+**İlgili sonraki iş:** ADR-044.
+
+## ADR-044 — 2026-12-25 — Model yokken Meczup adına kalıp metin yazılmaz
+**Durum:** Kodda (C11).
+**Kararı veren:** Sahip (22 Aralık 2026, önce kotasız yol: "kalıp cümle yorumun yerine geçmez"). Ayrıntılar Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Hiç model bağlı değilken günlük not, özel gün ve elle istenen paylaşım hazır cümleyle açılıyor, içinde oda ve uzman adı dışarı çıkabiliyordu. Rutin yoruma hazır teşekkür cümlesi sorulmadan gidebiliyordu.
+**Karar:**
+1. **Söz modelindir.** Model yoksa günlük not ve gündem bekler; elle istenen paylaşım nedenini söyler, sahibin kendi yazdığı metinle açılır.
+2. **Özel gün.** Günü geldiğinde hâlâ modele ulaşılamıyorsa (bağlı değil ya da kota dolu) tek yere, yorumsuz bilgi notu hazırlanır: günün Vikipedi'deki tanımı ve kaynağı. Maddenin adı günün adının bütününü taşımalıdır. Güven verilmiş olsa da sahibin onayına düşer. Madde yoksa kart açılmaz.
+3. **Yorumlar.** Rutin yorum ve soru modeli bekler; model on dört günden sonra bağlanırsa eski yoruma kendiliğinden dönülmez. İş teklifi, hassas ve olumsuz yorum beklemez: taslaksız olarak sahibe gelir.
+4. **Eser içindeki yanıt taslağı** model cevap vermezse yazılmaz, neden söylenir.
+**Risk ve bedeli:** Model bağlı değilken Meczup kamuya neredeyse hiç konuşmaz; bu bilerek seçildi.
+**Etkilenen GEL, PR, sürüm ve test:** A16, B9, ADR-030 madde 1; PR #56; `test_c11_kalip_metin.py`.
+**İlgili sonraki iş:** B8'in görsel kısmı, C8.
+
+## ADR-045 — 2026-12-25 — Modelsiz cevap: benzer ada kanmaz, gündemi ve kendi yazımızı bilir
+**Durum:** Kodda.
+**Kararı veren:** Sahip (25 Aralık 2026: "düzeltelim evet"). Ölçüler Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** Model yokken "Dünya su günü nedir?" sorusuna "Dünya Günü" maddesi geliyordu; kasada haber varken gündem, bitmiş yazı varken "nasıl yapılır?", bulunmuş yayın varken "makale var mı?" soruları "bilmiyorum" alıyordu.
+**Karar:**
+1. **Ad bütündür.** Ansiklopedi maddesi ancak adının bütünü sorulan adla aynıysa tanım verir (kişide tek ad yeter). "Su" ile "şu", "C vitamini" ile "D vitamini", "I." ile "II. Dünya Savaşı" ayrı sözdür. Emin değilse "bilmiyorum" der, aramasını doğru adla yapar.
+2. **Gündem.** "Gündemde ne var?" Araştırmacı'nın ayırdığı son beş haberle, kaynağı ve günüyle cevaplanır; konu söylenmişse yalnız onu anan haber gelir.
+3. **"Ne yaptı?"** Olan biteni en yeni haber söyler; iki söz tutmadan haber gösterilmez.
+4. **Kendi yazımız.** Başka kaynak yoksa onaylanmış yazımızın ilgili yeri "Kendi yazımızda şöyle geçiyor" diye gelir, doğrulanmış bilgi olmadığı yazılır. Şiir ve öykü bilgi vermez; kitap ve korunan metin çıkmaz.
+5. **Yayınlar.** Bulunmuş yayın kasadan gelir, yeniden aranmaz.
+6. **Sayılan habere söylenen söz** ("ikincisini anlat") yeni iş açmaz. Haber, yayın ya da eski yazı gösterildikten sonra adsız "bunu paylaş" sorulur (paylaşma kapısı sıkılaştı).
+**Risk ve bedeli:** Maddenin adı daha uzunsa ("nevruz" ~ "Nevruz Bayramı") cevap gelmeyebilir; yanlış söylemesindense susması seçildi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-034, ADR-036, ADR-038; PR #56; `test_b9_bes_eksik.py`.
+**İlgili sonraki iş:** B8'in görsel kısmı, C8.
+
+## ADR-046 — 2026-12-25 — Ressam çizer: kapak, afiş ve paylaşım kartı JPEG olur, önce kotasız
+**Durum:** Kodda (B8'in görsel kısmı, C8). Gerçek arşivle ve tablette denenmedi.
+**Kararı veren:** Sahip (22 Aralık 2026: "evet, Atölye çizsin", önce kotasız; sanat işine arşiv görseli girmez). Sahneler, renkler ve ölçüler Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** "Kapak tasarla" beş model çağrısı harcayıp yalnız yazı getiriyordu, iş Video Kurgucusu'na gidiyordu. Paylaşım kartı tablette (FFmpeg yok) SVG kalıyordu.
+**Karar:**
+1. **Sıra.** Eserin kendi görseli → açık arşiv → üç boyutlu çizim → en son model. Arşiv görseli bulunduysa ve konunun sahnesi de biliniyorsa iki hâl gelir; kapakta son seçim sahibindir (GEL-026-C4).
+2. **Açık arşiv.** Wikimedia Commons ve The Met; yalnız CC0 ya da kamu malı, kişilik hakkı ve marka gibi başka sınır yazmayan. Kaynağı ve lisansı `asset_rights`'a yazılır. Dışarıya yalnız konu sözleri gider. Şarkı, şiir, kitap, sergi gibi sanat işinde arşive hiç çıkılmaz.
+3. **Çizim.** Sahne, basit üç boyutlu parçaların listesidir. On yedi başlangıç sahnesi vardır; bilinmeyen konuyu model bir kez tarif eder, tarif saklanır, aynı konuda yeniden sorulmaz. Modele ulaşılamazsa sade bir kompozisyon çizilir ve bu söylenir.
+4. **Açık ekran.** Three.js sunucuda çalışmaz: sunucu isteği kuyruğa koyar, açık ekran çizip JPEG'i geri yollar. Ekran kapalıysa iş "Ekran açılınca çizerim" diye bekler, açılınca kendiliğinden sürer.
+5. **Düzeltme.** Renk, başlık, boy, başka bir nesne ve "başka olsun" kuralla uygulanır; anlaşılmayan not modele bir kez sorulur. "Bundan sonra kırmızı kullanma" gibi ders çizimde de geçerlidir.
+6. **Seri ve kitap** (Ses ve Yankı, İz ve Gölge, metni korunan eser) kendi süreciyle yürür. Yağlı boya, fotoğraf gibi kare, portre ve logo bu yola girmez.
+**Risk ve bedeli:** Arşiv araması kelimeyledir, soyut konuda yanlış görsel seçebilir; bu yüzden çizilen hâli de gösterilir. "Kamu malı" bilgisi kaynağın kendi kaydıdır. Yanında yazı da istenen işte ("afiş ve tanıtım yazısı") eski yol sürer.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-030 (madde 1), ADR-033, ADR-037; PR #56; `cizim.py`, `web/cizim.js`; `test_c8_cizim.py`, `s17_cizim_browser.cjs`.
+**İlgili sonraki iş:** C9 (Meczup'un karakteri), C10.
+
+## ADR-047 — 2026-12-25 — Meczup önce kendisi bakar, Gemini en son
+**Durum:** Kodda. Gerçek ağla, gerçek Gemini'yle ve tablette denenmedi.
+**Kararı veren:** Sahip (25 Aralık 2026: "konu ne olursa olsun" önce hafıza ve depolar, sonra Atölye'nin kendi taraması, gerekirse Gemini; cihaz taraması yapılmayacak).
+**Bağlam / sorun:** Bu sıra yalnız model yokken çalışıyordu (ADR-034). Model açıkken "Yağmur nedir?" ve "Uyku üzerine makale var mı?" doğrudan modele gidiyordu.
+**Karar:**
+1. **Aynı arama, model açıkken de.** `modelsiz._bul` yeniden yazılmadı; `cevap_sirasi.once` onu modelden önce çağırır.
+2. **Kendi cevabı.** Bulduğu soruya tam uyuyorsa Meczup cevaplar, model çağrılmaz. İki soru birden, evet/hayır, eksik konu, "nasıl / neden / anlat", görüş ve kişiye soru "tam" sayılmaz.
+3. **Kaynağıyla modele.** Anlatmak gerekiyorsa bulunanlar numarayla isteme girer; model dayandığının numarasını gizli satırla söyler, kaynağı ve bağlantıyı Atölye yazar. Model söylemezse "baktığım kaynaklar" denir.
+4. **Bulunamazsa** model cevaplar ve altına "kaynak bulamadım" yazılır. Yayın sorulduysa ve yoksa modele hiç sorulmaz.
+5. **Beş saniye.** Dış aramalar birlikte en çok bu kadar bekletir; süre dolunca arkada biter, bulduğu kasaya yazılır.
+6. **Eskiyen bilgi.** Üç saatten eski fiyat ve bir günden eski haber sorulunca yeniden bakılır; haberin günü ve kaç gün önce olduğu yazılır. Sahip bir sözünü sonradan değiştirdiyse eskisi cevap diye verilmez.
+7. **Bakılmayan.** Dertleşme, görüş, kişisel söz ve dinî hüküm sorusunda dışarı çıkılmaz. Cana kıyma konusunda ne alıntı ne tarama yapılır, söz olduğu gibi modelindir.
+8. **Sayım.** "Kaç soruyu Gemini'siz cevapladın?" son yedi günü söyler.
+**Risk ve bedeli:** Arama kelimeyledir; kaynaksız genel soru en çok beş saniye geç cevaplanır. "Neden" sorusu her zaman modele gider. Süreler ve eskime sınırları başlangıç değeridir.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-027 §4.4; ADR-033, ADR-034, ADR-045; PR #56; `cevap_sirasi.py`; `test_once_kendisi.py`.
+**İlgili sonraki iş:** Bir hafta kullanımdan sonra sayıma bakmak.
+
+## ADR-048 — 2026-12-25 — Meczup'un karakteri: ses her zaman, bakış yalnız emin olunca
+**Durum:** Kodda (C9). Gerçek Gemini'nin bu sesi tutturup tutturmadığı denenmedi.
+**Kararı veren:** Sahip (23 Aralık 2026: karakterin özeti ve yöntem; kart, özgün metin ve kişisel bilgi modele gitmez).
+**Bağlam / sorun:** İstemde "karakter özeti henüz yok" yazıyordu; Meczup'un sesi ve bakışı yoktu.
+**Karar:**
+1. **Ses.** Nasıl konuştuğu her sohbet isteminde, kendi paylaşımında ve yorum yanıtında gider.
+2. **Bakış.** Yirmi sekiz konudan en çok ikisi, yalnız söz gerçekten o konudaysa. Konunun adı yetmez; sözün fikir sorusu, dertleşme ya da hayata dair söz olması gerekir. Emin değilse eklenmez, "kayıtlı bakışın yok" denir ki uydurulmasın.
+3. **Adı geçmeyen konu.** Model aynı cevapta gizli satırla söyler (ek çağrı yok); söz sürerse bakış bir sonraki sözde gelir.
+4. **Alışkanlık.** Son üç cevabı soruyla bittiyse ya da bir kalıbı yinelediyse istemde uyarılır.
+5. **Depo.** Yalnız onaylanmış, kişisel olmayan bakışlar koddadır; şiirden ve notlardan alınma imge ve cümle yoktur.
+**Risk ve bedeli:** Her istem yaklaşık 1.100 harf uzar. Seçim kaçırabilir (bakış gelmez), yanlış seçmesindense bu yeğlendi. Seçim kötü çıkarsa bütün özete dönülebilir.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-035, ADR-041; PR #56; `karakter.py`; `test_c9_karakter.py`.
+**İlgili sonraki iş:** C10; kurulumdan sonra gerçek cevaplara bakmak.
+
+## ADR-049 — 2026-12-25 — Sahneler arasında aynı kişi: tek tarif, önceki klibin karesi
+**Durum:** Kodda (C10a, ES-04). Gerçek Flow'la ve tablette denenmedi.
+**Kararı veren:** Sahip (25 Aralık 2026: aynı kişi birden çok sahnedeyse her sahnenin istemine aynı tarif girsin, yerleşen klibin karesi sonraki sahneye örnek olsun).
+**Bağlam / sorun:** Flow her klibi ayrı üretir. Her sahnenin istemi kişiyi kendi sözüyle anlatıyordu, `scene_registry`'nin "önceki kare" alanını kimse doldurmuyor, kimse okumuyordu.
+**Karar:**
+1. **Tarif.** Kurgu kişiyi bir kez anlatır (`KARAKTER → ad · görünüş: …`), göründüğü sahneyi `kişi: ad` ile işaretler. Tarif esere kaydolur ve o sahnelerin istemine kod tarafından aynen eklenir (0 token).
+2. **Öncelik.** Sahibin kaydettiği karakter görseli ve kişiyi adıyla anan görünüş kararı tarifin önüne geçer. Aynı serinin öteki eserinde de kişi aynıdır.
+3. **Örnek kare.** Klip yerleşince ortasından bir JPEG alınır: FFmpeg varsa onunla, tablette açık ekranla. Bekleyen sahne kendinden önceki en yakın kareyi alır; kart onu gösterir, istem kopyalanınca kare bir kez cihaza iner. Yeni düğme yok.
+4. **Değişiklik.** Model tarifi başka sözlerle yeniden yazsa da eldeki kalır. Sahip kişiyi ya da görünüşünü söylerse tarif değişir, kişinin yerleşmiş klipleri de yeniden istenir; eski görünüşü taşıyan kare örnek verilmez.
+5. **Klip beklerken düzeltme.** "Klibi düzelt", "üçüncü sahne gece olsun", "Nuri daha genç olsun" artık yeni iş açmaz, bekleyen planı düzeltir.
+**Risk ve bedeli:** Kişi `kişi:` ile işaretlenmez ve adı da geçmezse tarif eklenmez. Flow örnek kareye ne kadar uyar, görülmedi. Kare klibin ortasındandır; kişi o an görünmüyor olabilir.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-026 (C2), ADR-046; PR #56; `sahne_kisi.py`, `flow_requests.py`, `anlama.karar`; `test_c10_ayni_kisi.py`, `s18_ayni_kisi_browser.cjs`.
+**İlgili sonraki iş:** Kurulumdan sonra gerçek Flow klipleriyle bakmak.
+
+## ADR-050 — 2026-12-25 — Kelime düzeyinde altyazı: satır baştan görünür, söylenen kelime parlar
+**Durum:** Kodda (C10b, ES-05). Gerçek şarkıyla ve tablette denenmedi.
+**Kararı veren:** Sahip (25 Aralık 2026: "baştan görünsün, söylenen kelime parlasın"; zaman tahminiyse öyle yazsın, sohbetten düzeltilsin).
+**Bağlam / sorun:** Altyazı sahne boyunca duran tek satırdı. Kelime zamanı yoktu. FFmpeg'le üretilen MP4'te altyazı hiç yoktu.
+**Karar:**
+1. **Zaman.** Satırın aralığı sahibin SRT'sinden, yoksa hece sayısından gelir; kelimeler aralığın içine heceyle dağılır, sesteki vuruşların başına oturur. Model yok. Sonuçta, oynatıcıda ve önizlemede "tahmini" yazar.
+2. **Sohbet.** "Klibe sözleri ekle", "altyazılı bir klip hazırla", "üçüncü sahnede söz yarım saniye geç gelsin", "sözler geç kalıyor", "“deniz” kelimesi 2. saniyede parlasın", "altyazıyı kaldır", "geri al" (0 token). Hangi klip ya da hangi yön belli değilse sorar. Klip yeniden kurgulanır, tarz onayı düşmez.
+3. **Çizim.** Oynatıcı ve önizleme `web/altyazi.js`'i, MP4 aynı satırlardan üretilen ASS'i kullanır. Kelime söylenmezken görünüş eskisinin aynısıdır. Bilgisayar istasyonuna zamanlar hesaplanmış gider.
+4. **Kapılar.** Korunan eserin sözü jüri istemine girmez. Videoya basılan sözler paylaşımda kitap kapısının dize sayımına girer. Yapıştırılan şiir yine sorulur.
+**Risk ve bedeli:** Şarkıyı tanıyan bir şey yok; uzun ara ya da nakarat olan şarkıda tahmin kayar, SRT verilirse satırlar tutar. FFmpeg'inde libass olmayan bilgisayarda MP4 altyazısız çıkar ve bu söylenir.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-026 (C5), ADR-049; PR #56; `kelime_altyazi.py`, `web/altyazi.js`, `cinecode_studio.py`; `test_c10_kelime_altyazi.py`, `s19_kelime_altyazi_browser.cjs`.
+**İlgili sonraki iş:** Kapanış (D3, D4, D6, D7; 0.87-test.2).
 
 ## Yeni karar şablonu
 ```md

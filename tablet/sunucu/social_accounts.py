@@ -85,7 +85,8 @@ OAUTH_PROVIDERS = {
         'mode': 'threads_text',
         'auth_url': 'https://threads.net/oauth/authorize',
         'token_url': 'https://graph.threads.net/oauth/access_token',
-        'scopes': 'threads_basic,threads_content_publish',
+        # L21 (Ö43): yorumları okuma ve yanıtlama izni.
+        'scopes': 'threads_basic,threads_content_publish,threads_read_replies,threads_manage_replies',
         'extra_auth': {},
     },
     'tiktok': {

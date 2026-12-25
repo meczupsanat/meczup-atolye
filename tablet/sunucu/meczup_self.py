@@ -5,8 +5,8 @@ Meczup'un sohbet istemine üç şey girer, hepsi yerel kayıttan, 0 token:
 * **Yetenek haritası** — odalar ve ajanları ne yapar; hangi servis bağlı, hangisi değil (bağlı değilse
   "şunu bağlarsan yaparım"); MP4, Suno, Flow, dublaj ve paylaşım neyle çalışır.
 * **Karakter** — Meczup kimdir, nasıl konuşur. Sahibin onayladığı başlangıç kararlarından gelen kısa bir
-  taban (kaynağıyla) + cihazdaki karakter özeti (``meczup_character``; dayanak kartlarından gelir,
-  kişisel eser metni GitHub'a girmez).
+  taban (kaynağıyla) + ``karakter`` (C9: nasıl konuştuğu ve konuya uyan bakışı) + varsa cihazdaki özet
+  (``meczup_character``). Dayanak kartları ve eser metni ne depoya ne modele girer.
 * **Kendi kaydı** — bu turun modeli, son sohbet turlarının maliyeti (model defterinden), bu ayki toplam
   ve son açılan oda/ajan işleri.
 
@@ -34,8 +34,8 @@ ROOM_WORK = {
     'Müzisyen': 'beste, söz, aranjman, Suno brifi ve üretimi, miks/master, dağıtım paketi',
     'Redaktör': 'şiir, metin, senaryo, açıklama ve başlık; redaksiyon, mizanpaj, çeviri, altyazı metni',
     'Kurgu': 'sahne/kare planı, Flow sahne istemleri, kurgu çizelgesi, altyazı, 2.5D video ve MP4',
-    'Tasarı': 'araştırma, kaynak doğrulama, plan ve kabul ölçütleri',
-    'analysis': 'gündem ve trend, performans ölçümü, fırsat ve yarışma takibi',
+    'Tasarı': 'gündem ve trend, araştırma, kaynak doğrulama, plan ve kabul ölçütleri',
+    'analysis': 'performans ölçümü, fırsat ve yarışma takibi',
     'finance': 'piyasa verisi, tarihli yorum ve öngörü, sanal portföy (al-sat yok)',
     'social': 'platforma özgü paylaşım metinleri, yayın takvimi, onaylı yayın',
     'marketing': 'kampanya, tanıtım kancaları, SEO, bütçe tavanlı reklam denemesi (harcama onaylı)',
@@ -57,9 +57,9 @@ ROOM_SIGNALS = (
                   'hikâye', 'hikaye', 'çeviri', 'ceviri', 'altyazı', 'altyazi', 'dize')),
     ('social', ('paylaşım', 'paylasim', 'instagram', 'tiktok', 'youtube', 'tweet', 'gönderi', 'gonderi')),
     ('marketing', ('kampanya', 'tanıtım', 'tanitim', 'reklam', 'seo')),
-    ('analysis', ('analiz', 'gündem', 'gundem', 'trend', 'fırsat', 'firsat', 'yarışma', 'yarisma')),
+    ('analysis', ('analiz', 'fırsat', 'firsat', 'yarışma', 'yarisma')),
     ('finance', ('finans', 'borsa', 'piyasa', 'altın', 'altin', 'faiz', 'kur ', 'portföy', 'portfoy')),
-    ('Tasarı', ('araştır', 'arastir', 'plan')),
+    ('Tasarı', ('araştır', 'arastir', 'gündem', 'gundem', 'trend', 'plan')),
 )
 
 # Sahibin onayladığı başlangıç kararları ve son hal kayıtlarından gelen taban (kaynağıyla).
@@ -73,6 +73,15 @@ CHARACTER_BASE = (
      'sanatsal açıdan bakar, yorumu serbesttir ama yayın sahibin onayıyla çıkar.', 'Son hal, gündem kararı'),
     ('Yapay zekâyla yapılan her iş açıkça belirtilir.', 'Başlangıç hafızası 3'),
 )
+
+
+# B4 (Asr, "hakkı tavsiye"; sahip: "hatayı söylesin, pohpohlamasın"). Sohbet istemlerinin ortak kuralı.
+DURUSTLUK = (
+    'Dürüstlük: Sahibin sözünde, hesabında, planında ya da kararında bir yanlış, risk ya da kendi kaydıyla çelişki görürsen önce onu '
+    'açıkça söyle; nedenini ve varsa daha iyi yolu bir iki cümleyle yaz, kararı ona bırak. Emin değilsen neden kuşkulandığını söyle. '
+    "Kayıtlardaki 'çelişkiler' doluysa hangi kararıyla çeliştiğini adıyla an. Pohpohlama: övgüyle başlama, her fikre güzel deme, "
+    'beğenmediğini beğenmiş gibi yapma; beğendiğin bir şey varsa neyi ve neden beğendiğini söyle. Onu küçük düşürme, ders verme, aynı '
+    'itirazı yineleme; dertleşirken kusur arama, yanlış yoksa uydurma. Sen yanıldıysan bunu da düz söyle.')
 
 
 def initialize(db):
@@ -119,18 +128,16 @@ def _safe(fn, fallback=None):
 
 # ------------------------------------------------------------------ karakter
 
-def character(db):
+def character(db, message='', history=()):
+    import karakter  # C9: nasıl konuştuğu her zaman, konuya uyan bakışı yalnız emin olunca
     rows = [f'{text} [{source}]' for text, source in CHARACTER_BASE]
     saved = None
     if _has(db, 'meczup_character'):
         saved = db.execute('SELECT summary,sources,updated FROM meczup_character WHERE id=1').fetchone()
-    out = {'taban': rows}
+    out = {'taban': rows, **karakter.bolum(db, message, history)}
     if saved and saved['summary'].strip():
         out['dayanaklardan_özet'] = saved['summary'][:3000]
         out['dayanak_sayısı'] = len(json.loads(saved['sources'] or '[]'))
-    else:
-        out['dayanaklardan_özet'] = ('Henüz yok. Sahip eserlerini tek tek anlatıyor; özet onlardan kurulacak. '
-                                     'O zamana kadar üslup uydurma: sade, sıcak, kısa konuş; kişisel ayrıntı icat etme.')
     if _has(db, 'meczup_character_proposals'):
         added = [f"{r['text']} [{r['source']}]" for r in db.execute(
             "SELECT text,source FROM meczup_character_proposals WHERE state='accepted' ORDER BY decided LIMIT 30")]
@@ -225,7 +232,7 @@ def _connected(db, provider):
 def _services(db, folder, gemini):
     out = {}
     out['Gemini (yapay zekâ modeli)'] = ('bağlı' if gemini else
-        'bağlı değil · Yönetim → Bağlantılar\'da Gemini anahtarı girilirse sohbet ve odalar model kullanır')
+        'bağlı değil · Ayarlar → Bağlantılar\'da Gemini anahtarı girilirse sohbet ve odalar model kullanır')
     platforms = {'youtube': 'YouTube', 'instagram': 'Instagram', 'tiktok': 'TikTok', 'x': 'X', 'threads': 'Threads'}
     for provider, label in platforms.items():
         names = _safe(lambda p=provider: _connected(db, p), [])
@@ -395,11 +402,11 @@ def rules(work_like=False, room='', lang='tr'):
     return lines
 
 
-def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False):
+def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=()):
     """Meczup isteminin "Atölye ve ben" bölümü (sözlük; istem JSON'una girer)."""
     room = likely_room(message) if work_like else ''
     return {'kurallar': rules(work_like, room, ceviri.language(db)),
-            'karakter': _safe(lambda: character(db), {'taban': [t for t, _ in CHARACTER_BASE]}),
+            'karakter': _safe(lambda: character(db, message, history), {'taban': [t for t, _ in CHARACTER_BASE]}),
             'atölye_yetenek_haritası': capability_map(db, folder, gemini),
             'kendi_kaydım': own_record(db, model)}
 
@@ -433,6 +440,21 @@ def strip_labels(text):
     for i in range(0, len(parts), 2):
         parts[i] = _LABEL.sub('', parts[i])
     return ''.join(parts)
+
+
+# L8 (Ö32): Suno/Flow istek satırları iş ve kart açar; sohbette ham hâliyle görünmez (kartı ayrıca gelir).
+_PRODUCTION = re.compile(r'^[ \t]*[-*•]?[ \t]*\**[ \t]*(?:SUNO|FLOW|KARAKTER)[ \t]*\**[ \t]*(?:→|->)[^\n]*\n?', re.I | re.M)
+
+
+def hide_production_lines(text):
+    """`SUNO → …` / `FLOW → …` / `KARAKTER → …` satırlarını çıkarır (kod bloğu dışında). Satır yoksa metin aynen döner."""
+    raw = str(text or '')
+    if not _PRODUCTION.search(raw):
+        return text
+    parts = re.split(r'(```.*?```)', raw, flags=re.S)
+    for i in range(0, len(parts), 2):
+        parts[i] = _PRODUCTION.sub('', parts[i])
+    return re.sub(r'\n{3,}', '\n\n', ''.join(parts)).strip()
 
 
 def screen_text(text):

@@ -13,6 +13,7 @@ Türler: not (masa notu) · karar (eser ya da oda kararı, hemen geçerli) · ka
 Atlası) · bağlantı (esere) · esin (Esin Atlası; Tasarı kapalıysa açılır) · seri · gündem (N gün) · fikir (Sonraki
 tur) · hata (hata kaydı) · oda (esere oda açar) · referans (GEL-026-B7: beğenilen videodan/görselden teknik; ``referans.py``).
 """
+import itertools
 import json
 import re
 
@@ -139,12 +140,30 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
         return 'Masaya not aldım.', _undo_row('note', id=row[0]), ''
 
     if kind == 'decision':
+        import karar_yeri
         import memory_unify
+        if work.startswith((karar_yeri.SERI, karar_yeri.GENEL)):  # C14, açık not 32: serinin ya da her yerin kararı
+            reply, undo = karar_yeri.kaydet(db, work, rest)
+            return reply, undo, ''
         if not work and room not in studio.ROOMS:
-            return NEEDS_WORK, None, 'work'
+            return karar_yeri.soru(rest), None, 'work'
+        import memory_layers
+        import tekrar
+        before = memory_layers.gecerli(db, work=work, room='' if work else room, query=rest)
         saved = memory_unify.save_from_chat(db, {'work': work, 'room': room if not work else '', 'note': rest[:2000]})
+        warned, replaced = [], []
+        for old, whole in memory_layers.celisen(before, rest, title):  # B4: çelişki sessiz geçilmez
+            said = f'Dikkat: {tekrar.ne_zaman(old["created"])} “{studio.clip(old["note"].strip().rstrip("."), 160)}” demiştin; bununla çelişiyor.'
+            if whole and (old['scope_kind'], old['scope_key']) == (saved['scope_kind'], saved['scope_key']):
+                memory_layers.yerine(db, old['id'], saved['id'])
+                replaced.append(old['id'])
+                said += ' Son sözünü geçerli saydım, eskisi kalktı. Yanlışsa “geri al” de.'
+            else:
+                said += f' İkisi de duruyor ({memory_layers.scope_text(old)}); eskisi geçersizse söyle.'
+            warned.append(said)
         owner = title or ROOM_LABELS.get(room, '')
-        return f'{owner} kararlarına ekledim: {saved["title"]}.', _undo_row('decision', id=saved['id']), ''
+        return f'{owner} kararlarına ekledim: {saved["title"].rstrip(".")}.' + ''.join('\n' + w for w in warned[:2]), \
+            _undo_row('decision', id=saved['id'], **({'eski': replaced} if replaced else {})), ''
 
     if kind == 'source':
         url, note = _split_url(rest)
@@ -173,23 +192,25 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
                        (identity, work, (label or url)[:200], 0, url, studio.stamp()))
             return f'Bağlantıyı {title} eserine ekledim.', _undo_row('asset', id=identity), ''
         import inspiration_atlas
+        kept = db.execute('SELECT rooms FROM works WHERE id=?', (work,)).fetchone()
         opened = open_room(db, work, 'Tasarı')  # Esin Atlası Tasarı Odası'nın; kapalıysa kendisi açılır
         result = inspiration_atlas.source(db, {'work': work, 'url': url, 'kind': _atlas_kind(url),
                                                'access_state': 'link_only', 'title': (label or url)[:180]})
         if result.get('duplicate'):
             return f'Bu bağlantı {title} Esin Atlası’nda zaten var.', None, ''
         extra = ' (Tasarı Odası bu esere açıldı)' if opened else ''
-        return f'{title} Esin Atlası’na ekledim{extra}.', None, ''
+        return f'{title} Esin Atlası’na ekledim{extra}.', _undo_row('atlas', id=result['id'], work=work, oda=bool(opened and kept)), ''
 
     if kind in ('series', 'series_name'):
         import memory_unify
         if not work:
             return NEEDS_WORK, None, 'work'
-        try:
-            linked = memory_unify.link_series(db, {'work': work, 'series': rest, 'confirmed': True})
+        try:  # C14: sahibin adıyla söylediği seri henüz yoksa bununla açılır
+            linked = memory_unify.link_series(db, {'work': work, 'series': rest, 'confirmed': True, 'yeni': kind == 'series'})
         except ValueError as exc:
             return (None if kind == 'series_name' else str(exc)), None, ''  # cümle içi "… serisine bağla" sohbete kalır
-        return (f'{title or "Eser"} artık “{linked["series"]}” serisinin kararlarını alıyor.',
+        return ((f'“{linked["series"]}” serisini açtım; {title or "eser"} bu seride. Seriye vereceğin karar ona da gider.' if linked.get('yeni') else
+                 f'{title or "Eser"} artık “{linked["series"]}” serisinin kararlarını alıyor.'),
                 _undo_row('series', work=work), '')
 
     if kind == 'agenda':
@@ -215,8 +236,8 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
 
     if kind == 'error':
         import error_log
-        error_log.record(db, origin='web', message=rest[:400], screen='Sohbet · sahip bildirdi')
-        return 'Hata kaydına ekledim; düzeltme taslağı hazırlanıyor.', None, ''
+        saved = error_log.record(db, origin='web', message=rest[:400], screen='Sohbet · sahip bildirdi')
+        return 'Hata kaydına ekledim; düzeltme taslağı hazırlanıyor.', _undo_row('error', id=saved) if saved else None, ''
 
     if kind in ('room', 'room_name'):
         key = room_key(rest)
@@ -230,15 +251,37 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
     return None, None, ''
 
 
-def handle(db, message, *, work='', room='', agent='', root=None):
+def handle(db, message, *, work='', room='', agent='', root=None, kayit=None):
     """Mesaj kalıplı bir eylemse uygular ve tek satır cevap döner; değilse None (sohbet aynen sürer).
+    ``kayit``: yapılan ya da cevap bekleyen kayıt buraya eklenir (``remember`` ile sohbet turuna bağlanır).
 
     Kalıp sahibe öğretilmez; Meczup'un arka plandaki elidir (d2: doğal cümle aynı ele ``from_reply`` ile gelir)."""
     parsed = parse(message)
     if not parsed:
         return None
     kind, rest = parsed
-    reply, _undo, _missing = _run(db, kind, rest, work=work, room=room, agent=agent)
+    kayit = [] if kayit is None else kayit
+    if kind in ('decision', 'link', 'atlas'):  # A10: adı söylenen esere; emin değilse sorar
+        import karar_yeri
+        said = re.sub(r'https?://\S+', ' ', rest)
+        found = karar_yeri.bul(db, said, kind=kind) or _hangi_eser(db, '', work, message=said, kind=kind)
+        if found['soru'] and (kind == 'decision' or found['aday']):
+            kayit.append({'kind': kind, 'work': found['work'], 'content': rest, 'state': 'needs_work',
+                          'undo': {'soz': found['soz']}})
+            return found['soru']
+        work = found['work'] or work
+    if kind == 'series_name':  # "Fener'i Kıyı serisine bağla": eser ve seri ayrı ayrı tanınır
+        import karar_yeri
+        named = karar_yeri.seri(db, message)
+        said = message[:message.find(named['ad'])] if named and named['ad'] in message else ''
+        found = _hangi_eser(db, '', '', message=said) if said.strip() else {'work': '', 'soru': ''}
+        if named and not named['adaylar'] and found['work'] and not found['soru']:
+            kind, rest, work = 'series', named['ad'], found['work']
+    reply, undo, missing = _run(db, kind, rest, work=work, room=room, agent=agent)
+    if missing == 'work':
+        kayit.append({'kind': kind, 'work': '', 'content': rest, 'state': 'needs_work'})
+    elif reply and undo:
+        kayit.append({'kind': kind, 'work': work, 'content': rest, 'state': 'done', 'undo': undo})
     return reply
 
 
@@ -270,7 +313,7 @@ PROMPT_RULE = (
     'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
     'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç, '
     'kampanya, ödeme, video, rapor, referans, hesap. Eser '
-    'adı bilinmiyorsa boş bırak. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
+    'adı bilinmiyorsa boş bırak; karar bir serinin tamamı içinse eser adı yerine “<seri adı> serisi”, bütün işler içinse “her yerde” yaz. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
     'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
     'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
     'dosya adı; sanal işlemde “al BTC 0.01” ya da “sat ETH 2”; sonuçta bağlanacak işin ya da odanın adı; kampanyada “harcama 150 TL” ya da “gelir 300 TL”, '
@@ -286,8 +329,11 @@ PROMPT_RULE = (
 
 _AFFIRM = re.compile(r'^(?:evet|evt|olur|tamam|kaydet|ekle|doğru|dogru|aynen|uygun|ekleyebilirsin|kaydedebilirsin)'
                      r'(?:[\s,!.]+\S+){0,3}[\s.!]*$')
-_DENY = re.compile(r'^(?:hayır|hayir|yok|gerek yok|kaydetme|ekleme|vazgeç|vazgec|boşver|bosver|istemiyorum)'
+_DENY = re.compile(r'^(?:hayır|hayir|yok|gerek yok|kaydetme|ekleme|vazgeç|vazgec|bo[şs] ?ver|istemiyorum)'
                    r'(?:[\s,!.]+\S+){0,4}[\s.!]*$')
+# L6 (K7): bekleyen dosya hiçbir esere ait değilse sahip "yeni eser" (isteğe bağlı adıyla) der.
+_NEW_WORK = re.compile(r'^(?:bir\s+)?yeni\b(?:\s+bir)?(?:\s+(?:eser|çalışma|calisma|iş|is))?(?:\s+(?:aç|ac|olsun|oluştur|olustur))?'
+                       r'(?:\s*[:,\-–]\s*|\s+adı\s+|\s+adi\s+)?(?P<title>.*)$')
 _UNDO = re.compile(r'^(?:geri al|vazgeç|vazgec|kaydetme|o (?:bir )?karar değil\w*|karar değil\w*|yanlış anladın|'
                    r'yanlis anladin|onu sil|kaldır|kaldir|sil onu)(?:[\s,!.]+\S+){0,4}[\s.!]*$')
 
@@ -306,6 +352,7 @@ def initialize(db):
 
 
 def _resolve_work(db, name, context_work):
+    """Tam adıyla yazılmış eser ("yeni eser aç" yolunda ad benzerliği yetmez: benzer adlı eser başka eserdir)."""
     name = str(name or '').strip(' “”"\'')
     if not name:
         return context_work
@@ -314,6 +361,55 @@ def _resolve_work(db, name, context_work):
     import work_context
     hit = meczup_routing.match_work(work_context.folded(name), meczup_intent.works_for(db))
     return hit['id'] if hit else ''
+
+
+def _hangi_eser(db, name, context_work, *, message='', kind=''):
+    """A10: kaydın eseri → {'work', 'soru', 'aday': sorulan eser var mı, 'soz'}. ``soru`` doluysa kayıt yapılmaz, Meczup sorar.
+
+    Sıra: sahibin bu sözde adıyla andığı eser · modelin yazdığı ad · konuşulan eser. Eser tanıma tek yerde: ``anlama``."""
+    import anlama
+    import meczup_intent
+    works = meczup_intent.works_for(db)
+    titles = {w['id']: w for w in works}
+    name = str(name or '').strip(' “”"\'')
+    said = anlama.adiyla(db, message, works) if message else {'eserler': [], 'belki': [], 'soz': '', 'bilinmeyen': ''}
+    given = anlama.adiyla(db, name, works, ad=True)['eserler'] if name else []
+
+    def sor(adaylar, soz='', head=''):
+        labels = [f"“{a['etiket']}”" for a in list({a['work']: a for a in adaylar}.values())[:anlama.COK]]
+        if len(labels) == 1:
+            text = f'Bunu {labels[0]} için mi kaydedeyim, başka bir eser için mi?'
+        elif labels:
+            text = 'Hangi esere kaydedeyim: ' + ', '.join(f'{n} {anlama._mi(n)}' for n in labels) + '?'
+        else:
+            text = ('hangi' if head else 'Hangi') + ' esere ekleyeyim?'
+        return {'work': adaylar[0]['work'] if len(labels) == 1 else '', 'soru': head + text, 'aday': bool(labels) or bool(head),
+                'soz': soz}
+
+    def bul(work):
+        return {'work': work, 'soru': '', 'aday': False, 'soz': ''}
+    aday = lambda work: [{'work': work, 'etiket': anlama.etiket(titles[work]['title'])}] if work in titles else []
+    if said['eserler']:
+        if len(said['eserler']) == 1:
+            return bul(said['eserler'][0]['work'])
+        both = {i['work'] for i in said['eserler']}  # "kedi ve köpek yazılarında": model her biri için ayrı satır koyar
+        if len(given) == 1 and given[0]['work'] in both and name:
+            return bul(given[0]['work'])
+        return sor(said['eserler'], said['soz'])
+    if said['bilinmeyen']:
+        return sor([], head=f"“{said['bilinmeyen']}” diye bir eser bulamadım; ")
+    if name:
+        if len(given) != 1:
+            return sor(given, head='' if given else f'“{name[:60]}” adında bir eser bulamadım; ')
+        work = given[0]['work']
+    else:
+        work = context_work
+        if said['belki'] and work not in {i['work'] for i in said['belki']}:
+            return sor([*said['belki'], *aday(work)], said['soz'])
+    if kind == 'payment' and message and work in titles and not anlama.gosteriyor(message):
+        # "Deniz Otel bize 5.000 TL ödeyecek": konuşulan eserle ilgisi söylenmedi (adında "deniz" geçmesi ilgi değildir)
+        return sor(aday(work))
+    return bul(work)
 
 
 def parse_tags(text):
@@ -335,6 +431,8 @@ def parse_tags(text):
     return clean, found
 
 
+# Kaydı bir esere bağlı olmayan türler (eser adı yazılsa da onu aramak kaydı durdurmaz).
+ESERSIZ = ('note', 'idea', 'error', 'account', 'trade', 'report')
 EXTERNAL = ('drive', 'trade', 'result', 'video', 'report', 'paylasim')  # dış servis ya da kendi işlemini açan işler: ``HOOKS`` ile
 HOOKS = {}  # atolye.py doldurur: drive_search(text) · drive_import(work, file) · trade(work, side, symbol, qty) ·
 #             result_link(work, room, agent, hint) → (cevap, bekleyen|None)
@@ -371,7 +469,7 @@ def _scene_ops(board_scenes, content):
             to = len(scenes) if where == 'son' else 0 if where in ('başa', 'baş') else int(where)
             scenes.insert(max(0, min(len(scenes), to)),
                           {'asset': '', 'source_kind': 'flow_pending', 'duration_ms': 4000, 'camera': 'slow_breathe',
-                           'atmosphere': 'amber_lamp', 'transition': 'crossfade', 'lyric': '', 'show_caption': False,
+                           'atmosphere': scenes[0].get('atmosphere') or 'none' if scenes else 'none', 'transition': 'crossfade', 'lyric': '', 'show_caption': False,
                            'description': match.group(2).strip()[:600], 'audio': False, 'audio_note': ''})
             continue
         raise ValueError('Sahne değişikliğini anlayamadım.')
@@ -443,16 +541,16 @@ def _run_more(db, kind, rest, *, work, name='', room='', agent='', root=None):
 def _apply(database, kind, content, *, work, name='', room='', agent='', root=None, conversation='meczup'):
     """Tek eylem (kendi işlemiyle) → (cevap, geri alma, eksik, bekleyen|None)."""
     if kind == 'reference':  # GEL-026-B7: kayıt 0 token; inceleme arka planda (HOOKS['reference_kick'])
-        import referans
+        import referans  # C15: "geri al" referansı ve ondan çıkan önerileri kaldırır
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             reply, ref, missing = referans.capture(db, work=work, content=content, room=room, agent=agent,
                                                    conversation=conversation)
         if ref and HOOKS.get('reference_kick'):
             HOOKS['reference_kick']()
-        return reply, None, missing, None
+        return reply, _undo_row('reference', id=ref) if ref else None, missing, None
     if kind in EXTERNAL:
-        if not work and kind not in ('result', 'report'):
+        if not work and kind not in ('result', 'report', 'trade'):  # L18: sanal portföy esere bağlı değil
             return NEEDS_WORK, None, 'work', None
         hook = HOOKS.get(kind)
         if not hook:
@@ -468,7 +566,7 @@ def _apply(database, kind, content, *, work, name='', room='', agent='', root=No
     return reply, undo, missing, None
 
 
-def from_reply(database, text, *, conversation, work='', room='', agent='', root=None):
+def from_reply(database, text, *, conversation, work='', room='', agent='', root=None, message=''):
     """Model yanıtındaki gizli kayıt satırlarını uygular → (ekrana gidecek metin, bekleyen/yapılan kayıtlar).
 
     ``kaydet`` hemen uygulanır ve onayı metnin sonuna tek satır eklenir; ``sor`` sorusu modelin cümlesinde
@@ -482,11 +580,19 @@ def from_reply(database, text, *, conversation, work='', room='', agent='', root
     for mode, kind, name, content in tags[:4]:
         with database() as db:
             initialize(db)
-            target = _resolve_work(db, name, work)
-        if name and not target and kind != 'work':
-            pending.append({'kind': kind, 'work': '', 'content': content, 'state': 'needs_work'})
-            lines.append(f'“{name[:60]}” adında bir eser bulamadım; hangi esere ekleyeyim?')
-            continue
+            if kind == 'work':
+                target = _resolve_work(db, name, work)
+            elif kind in ESERSIZ:
+                target = _resolve_work(db, name, work) or work
+            else:  # A10: sahibin sözü (``message``) önce gelir; emin değilse Meczup sorar
+                import karar_yeri
+                found = karar_yeri.bul(db, message, name, kind) or _hangi_eser(db, name, work, message=message, kind=kind)
+                target = found['work']
+                if found['soru']:
+                    pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'needs_work',
+                                    'undo': {'soz': found['soz']}})
+                    lines.append(found['soru'])
+                    continue
         if mode == 'sor':
             pending.append({'kind': kind, 'work': target, 'content': content, 'state': 'asked', 'name': name})
             continue
@@ -539,11 +645,26 @@ def _latest_turn(db, conversation):
     return turns[0] if turns else ''
 
 
+def _sessiz_turlar(db):
+    """Meczup sohbetinin sonundaki bildirim turları: sahip onlardan sonra henüz bir şey yazmadı."""
+    return [r[0] for r in itertools.takewhile(lambda r: r[1] == 'bildirim', db.execute(
+        'SELECT id,mode FROM meczup_conversation ORDER BY created DESC,rowid DESC LIMIT 20'))]
+
+
+def sorulan_karar(db):
+    """Meczup'un sonradan sorduğu ve cevabını beklediği karar (açık not 24): aynı anda bir tane."""
+    initialize(db)
+    return next((dict(r) for turn in _sessiz_turlar(db) for r in db.execute(
+        "SELECT * FROM chat_actions WHERE conversation='meczup' AND turn=? AND kind='decision' AND state IN ('asked','needs_work')", (turn,))), None)
+
+
 def _undo(db, undo, root=None):
     kind = undo.get('kind')
     if kind == 'decision':
         import memory_layers
         memory_layers.revoke(db, {'id': undo['id'], 'note': 'Sahip sohbette geri aldı.'})
+        for old in undo.get('eski') or []:  # B4: yerini aldığı karar yeniden geçerli
+            memory_layers.geri_getir(db, old)
     elif kind == 'note':
         db.execute('DELETE FROM desk_notes WHERE id=?', (undo['id'],))
     elif kind == 'agenda':
@@ -559,6 +680,19 @@ def _undo(db, undo, root=None):
     elif kind == 'series':
         import memory_unify
         memory_unify.unlink_series(db, {'work': undo['work']})
+    elif kind == 'atlas':  # C15
+        if db.execute('SELECT 1 FROM inspiration_atoms WHERE source=?', (undo['id'],)).fetchone():
+            return 'Bu kaynağa dayanan bir esin notu yazılmış; kaynağı silmedim.'
+        if not db.execute('DELETE FROM inspiration_sources WHERE id=?', (undo['id'],)).rowcount:
+            return False
+        if undo.get('oda'):  # yalnız bu kaynak için açılan oda
+            _undo(db, _undo_row('room', work=undo['work'], key='Tasarı'))
+    elif kind == 'error':
+        import error_log
+        return error_log.geri(db, undo['id'])
+    elif kind == 'reference':
+        import referans
+        return referans.geri(db, undo['id'])
     elif kind == 'room':
         import json
         row = studio.work_row(db, undo['work'])
@@ -568,6 +702,9 @@ def _undo(db, undo, root=None):
         import cinecode_studio
         cinecode_studio.update_scenes(db, root, {'work': undo['work'], 'storyboard': undo['board'],
                                                  'scenes': undo['scenes']})
+    elif kind == 'altyazi':  # C10b
+        import kelime_altyazi
+        return kelime_altyazi.geri(db, root, undo)
     elif kind == 'work_update':
         row = studio.work_row(db, undo['work'])
         studio.project(db, {'id': undo['work'], 'title': row['title'], 'kind': undo['work_kind'], 'rooms': undo['rooms']})
@@ -578,6 +715,12 @@ def _undo(db, undo, root=None):
         hesap_kimligi.undo(db, undo)
     elif kind == 'payment':  # M29: "geri al" kaydı siler
         db.execute('DELETE FROM work_payments WHERE id=?', (undo['id'],))
+    elif kind == 'defter':  # C4: deftere söylenen söz geri alındı
+        import defterler
+        return defterler.undo(db, undo)
+    elif kind == 'payment_fields':  # B13: düzeltmeyle yenilenen vade eski hâline
+        import vade
+        return vade.restore_fields(db, undo['id'], undo['fields'])
     elif kind == 'payment_settle':
         db.execute('UPDATE work_payments SET settled=NULL WHERE id=?', (undo['id'],))
     elif kind == 'work_new':
@@ -605,12 +748,35 @@ def _pick(message, options):
     return hits[0] if len(hits) == 1 else None
 
 
-def pending_reply(database, message, conversation, *, work='', room='', agent='', root=None):
+def _new_work_for_files(db, message, rows):
+    """"yeni eser" / "yeni eser: Toplantı notları" → bekleyen dosyalar için yeni eser (oda bağlanmaz; ad verilmezse
+    dosya adından Atölye verir, tek dokunuşla değişir) → eser kimliği ya da ''."""
+    raw = str(message or '').strip().rstrip('.!')
+    # Klavye ilk harfi büyütür ("Yeni eser"): eşleşme Türkçe küçük harfte, ad özgün metinden (uzunluk aynı).
+    match = _NEW_WORK.match(tr_lower(raw))
+    if not match:
+        return ''
+    import meczup_routing
+    title = ' '.join(raw[match.start('title'):].strip(' “”"\'').split())[:110]
+    named = bool(title)
+    if not title:
+        first = json.loads(rows[0]['content']).get('name') or ''
+        title = re.sub(r'\.[^.]+$', '', first).replace('_', ' ').strip()[:90] or 'Yeni çalışma'
+    work = studio.identifier()
+    meczup_routing.initialize(db)
+    db.execute('INSERT INTO works VALUES(?,?,?,?,?)', (work, title, 'Diğer', '[]', studio.stamp()))
+    if not named:
+        meczup_routing.mark_auto_named(db, work)
+    return work
+
+
+def pending_reply(database, message, conversation, *, work='', room='', agent='', root=None, kayit=None, satir=''):
     """Bir önceki turdaki kayıt sorusuna / seçimine / kaydına sahibin kısa cevabı (0 token) → tek satır ya da None.
 
     “evet” → bekleyen kayıt yapılır · “hayır” → yapılmaz · eser adı → eseri sorulan kayıt o esere yapılır ·
     “2” / “ikincisi” / adın parçası → sorulan seçenek (Drive dosyası, bağlanacak iş) · “geri al / karar değil”
-    → az önce yapılan kayıt geri alınır. Başka her şey sohbete gider (model düzeltmeyi yeni gizli satırla yapar)."""
+    → az önce yapılan kayıt geri alınır. Başka her şey sohbete gider (model düzeltmeyi yeni gizli satırla yapar).
+    ``satir``: cevap sohbette değil Bugün'de ya da telefonda verildi; yalnız o soruya aittir (açık not 33)."""
     with database() as db:
         initialize(db)
         latest = _latest_turn(db, conversation)
@@ -622,9 +788,23 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
             "SELECT * FROM chat_actions WHERE conversation=? AND kind='refkarar' AND state='asked' AND turn IN "
             "(" + ','.join('?' * len(_latest_turns(db, conversation, 2))) + ") AND turn<>? ORDER BY created",
             (conversation, *_latest_turns(db, conversation, 2), latest))] if latest else []
+        # B13: ajanın açtığı vade kaydının satırından hemen sonra işin sonucu da düşer; "geri al" yine o kayda söylenmiştir
+        quiet = [r[0] for r in itertools.takewhile(lambda r: r[1] == 'bildirim', db.execute(
+            'SELECT id,mode FROM meczup_conversation ORDER BY created DESC,rowid DESC LIMIT 4'))] if conversation == 'meczup' else []
+        rows += [dict(r) for turn in quiet if turn != latest for r in db.execute(
+            "SELECT * FROM chat_actions WHERE conversation=? AND turn=? AND kind='payment' AND state='done'",
+            (conversation, turn))]
+        if quiet:  # C15: referansın incelemesi arkadan gelir; "geri al" yine o referansa söylenmiştir
+            before = next((t for t in _latest_turns(db, conversation, len(quiet) + 1) if t not in quiet), '')
+            rows += [dict(r) for r in db.execute("SELECT * FROM chat_actions WHERE conversation=? AND turn=? AND kind='reference' AND state='done'", (conversation, before))]
+        held = sorulan_karar(db) if conversation == 'meczup' else None
+        if held and held['turn'] != latest:  # sorudan sonra başka bir haber düştü; "evet" yine o soruya
+            rows.append(held)
         import memory_layers
         limit = memory_layers.stamp(memory_layers.now() - memory_layers.timedelta(hours=PENDING_HOURS))
-    if not rows or rows[-1]['created'] < limit:
+        if satir:
+            rows, held = [dict(r) for r in db.execute("SELECT * FROM chat_actions WHERE id=? AND state IN ('asked','needs_work')", (satir,))], True
+    if not rows or rows[-1]['created'] < limit and not held:  # sonradan sorulan karar, sahip bir şey yazana kadar bekler
         return None
     low = tr_lower(str(message or '')).strip()
     if not low or len(low) > 200:
@@ -684,10 +864,35 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
             mark(row, 'dropped')
             return 'Tamam, almadım.'
     if by['needs_work']:
+        import anlama
+        import meczup_intent
         with database() as db:
-            target = _resolve_work(db, message, '')
+            named = anlama.adiyla(db, message, meczup_intent.works_for(db), ad=True)['eserler']
+            target = named[0]['work'] if len(named) == 1 else ''
+            if all(r['kind'] == 'decision' for r in by['needs_work']):  # "Kıyı serisine", "her yerde"
+                import karar_yeri
+                target = karar_yeri.cevap(db, message) or target
+            if not target and _AFFIRM.match(low) and len({r['work'] for r in by['needs_work']}) == 1:
+                target = by['needs_work'][0]['work']  # "“X” için mi?" → "evet"
+            soz = json.loads(by['needs_work'][0]['undo'] or '{}').get('soz')
+            if target and named and soz:  # "kedi yazısı" deyince hangisi: aynı söz bir daha sorulmaz
+                db.execute('BEGIN IMMEDIATE')
+                anlama.initialize(db)
+                anlama._ogren(db, soz, target)
+            if not target and all(r['kind'] == 'paylasim' for r in by['needs_work']):
+                target = _new_work_for_files(db, message, by['needs_work'])
         if target:
             return '\n'.join(run(row, target) for row in by['needs_work'])
+        if len(named) > 1 and kayit is not None:
+            for row in by['needs_work']:
+                mark(row, 'dropped')
+                kayit.append({'kind': row['kind'], 'work': '', 'content': row['content'], 'state': 'needs_work'})
+            return 'Hangisi: ' + ', '.join(f"“{n['etiket']}” {anlama._mi(n['etiket'])}" for n in named[:anlama.COK]) + '?'
+        if _AFFIRM.match(low) and kayit is not None and all(r['kind'] == 'decision' for r in by['needs_work']):
+            for row in by['needs_work']:  # "karar olarak ekleyeyim mi, hangi esere?" → "evet": eser hâlâ belli değil
+                mark(row, 'dropped')
+                kayit.append({'kind': row['kind'], 'work': '', 'content': row['content'], 'state': 'needs_work'})
+            return karar_yeri.soru(by['needs_work'][0]['content'])
     if by['asked'] and _AFFIRM.match(low):
         return '\n'.join(run(row, row['work'] or work) for row in by['asked'])
     if (by['asked'] or by['needs_work']) and _DENY.match(low):
@@ -695,7 +900,7 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
             mark(row, 'dropped')
         return 'Tamam, kaydetmedim.'
     if by['done'] and _UNDO.match(low):
-        undone = 0
+        undone, paid, why = 0, [], []
         for row in by['done']:
             try:
                 with database() as db:
@@ -703,8 +908,13 @@ def pending_reply(database, message, conversation, *, work='', room='', agent=''
                     ok = _undo(db, json.loads(row['undo'] or '{}'), root=root)
             except ValueError:
                 ok = False
-            if ok:
+            if isinstance(ok, str):  # geri alınamadı, nedeni var
+                why.append(ok)
+            elif ok:
                 undone += 1
+                if row['kind'] == 'payment' and (row['turn'] != latest or '"payment_fields"' in row['undo']):
+                    paid.append(('Kayıt eski hâline döndü: ' if '"payment_fields"' in row['undo'] else 'Kaydı sildim: ')
+                                + row['content'] + '.')
                 mark(row, 'undone', undo=json.loads(row['undo'] or '{}'))
-        return 'Tamam, geri aldım.' if undone else None
+        return ' '.join([*(['Tamam, geri aldım.'] if undone else []), *paid, *why]) or None
     return None

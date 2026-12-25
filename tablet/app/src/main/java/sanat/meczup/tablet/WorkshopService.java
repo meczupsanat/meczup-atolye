@@ -24,6 +24,7 @@ import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -41,6 +42,12 @@ public final class WorkshopService extends Service {
     static final int OBSERVE = 1;
     static final int UNOBSERVE = 2;
     static final int STATE = 3;
+    // L13: "Güncelle" — sürüm etkinlikten gelir; imza parolasını hizmet (Python süreci) kasadan okur ve Termux'u
+    // kendisi başlatır. Parola arayüz sürecine, sayfaya ve iletiye hiç girmez; cevap yalnız başladı/başlamadı.
+    static final int RUN_UPDATE = 4;
+    static final int UPDATE_RESULT = 5;
+    // C18: uygulama öne geldi (arg1=1) / arkaya gitti (arg1=0). Hizmet ayrı süreçte; bu bilgi yalnız iletiyle gelir.
+    static final int PANEL = 6;
     static final String IMPORT = "sanat.meczup.tablet.IMPORT";
     static final String EXPORT = "sanat.meczup.tablet.EXPORT";
     private static final int NOTIFICATION = 1;
@@ -53,8 +60,8 @@ public final class WorkshopService extends Service {
     private static final int DECISION_NOTIFICATION = 2;
     private static final String DECISION_CHANNEL = "kararlar";
     private static final long NOTICE_MS = 30000;
-    /** Uygulama önde mi (TabletActivity onResume/onPause). Önde ve ekran açıkken bildirim gelmez. */
-    static volatile boolean panelVisible = false;
+    /** Uygulama önde mi (TabletActivity onResume/onPause iletisi). Önde ve ekran açıkken bildirim gelmez. */
+    private final PanelWatch panel = new PanelWatch();
     private HandlerThread noticeThread;
     private volatile Handler noticeHandler;
 
@@ -65,6 +72,7 @@ public final class WorkshopService extends Service {
     private String exportState = "";
     private String startupError = "";
     private String importError = "";
+    private String exportError = "";
     private String adminUrl;
     private String adminCode;
 
@@ -75,10 +83,65 @@ public final class WorkshopService extends Service {
             if (!sendState(message.replyTo)) observers.remove(message.replyTo);
         } else if (message.what == UNOBSERVE) {
             observers.remove(message.replyTo);
+            panelChanged(false, message.replyTo);
+        } else if (message.what == PANEL) {
+            panelChanged(message.arg1 == 1, message.replyTo);
+        } else if (message.what == RUN_UPDATE) {
+            String version = message.getData().getString("version", "");
+            Messenger reply = message.replyTo;
+            new Thread(() -> runUpdate(version, reply), "atolye-guncelle").start();
         } else {
             return false;
         }
         return true;
+    }
+
+    /** Öne gelince duran bildirim kalkar; arkaya giderken (ekran hâlâ açıksa) o ana dek görülenler sonradan bildirilmez. */
+    private void panelChanged(boolean front, Messenger from) {
+        IBinder screen = from.getBinder();
+        if (!panel.tell(front, screen::pingBinder)) return;
+        Handler handler = noticeHandler;
+        if (handler != null) handler.post(() -> checkNotice(front || screenOn()));
+    }
+
+    private void runUpdate(String version, Messenger reply) {
+        String reason = "";
+        if (!TermuxUpdate.valid(version)) {
+            reason = "Geçersiz sürüm.";
+        } else if (checkSelfPermission(TermuxUpdate.TERMUX_RUN) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            reason = "Termux’ta komut çalıştırma izni verilmedi.";
+        } else {
+            // A17: parola ancak paketin main'den geldiği biliniyorsa kasadan çıkar; koşu ve özet betiğe de gider.
+            String password = "", run = "", digest = "";
+            try {
+                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                JSONObject known = new JSONObject(Python.getInstance().getModule("guncelleme")
+                        .callAttr("paket", getFilesDir().getAbsolutePath(), version).toString());
+                password = known.optString("password");
+                run = known.optString("run");
+                digest = known.optString("digest");
+            } catch (RuntimeException | JSONException failure) {
+                password = "";  // okunamadı: betik paketi kendisi doğrular, parolayı Termux'ta sorar
+            }
+            Intent intent = TermuxUpdate.intent(version, password, run, digest);
+            password = null;
+            try {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+                else startService(intent);
+            } catch (SecurityException | IllegalStateException failure) {
+                reason = "Termux komutu kabul etmedi.";
+            }
+        }
+        Bundle values = new Bundle();
+        values.putBoolean("started", reason.isEmpty());
+        values.putString("reason", reason);
+        Message message = Message.obtain(null, UPDATE_RESULT);
+        message.setData(values);
+        try {
+            if (reply != null) reply.send(message);
+        } catch (RemoteException ignored) {
+            // etkinlik kapandı
+        }
     }
 
     private boolean sendState(Messenger observer) {
@@ -89,6 +152,7 @@ public final class WorkshopService extends Service {
         values.putString("export", exportState);
         values.putString("startupError", startupError);
         values.putString("importError", importError);
+        values.putString("exportError", exportError);
         Message message = Message.obtain(null, STATE);
         message.setData(values);
         try {
@@ -262,6 +326,7 @@ public final class WorkshopService extends Service {
             // Keep the original data. Only Atölye's own Turkish ValueError text reaches the screen;
             // other failures stay generic so file details are never exposed.
             reason = importReason(failure);
+            if (reason.isEmpty()) CrashLog.caught(new File(getFilesDir(), "Meczup"), "yedek içe aktarma", failure);
         } finally {
             if (archive != null) archive.delete();
         }
@@ -288,9 +353,11 @@ public final class WorkshopService extends Service {
     private void exportBackup(Uri uri) {
         File stage = null;
         boolean saved = false;
+        String reason = "";
         try {
-            stage = File.createTempFile("atolye-yedek-", ".zip", getCacheDir());
-            Python.getInstance().getModule("backup_archive").callAttr("stage_archive",
+            stage = File.createTempFile("atolye-yedek-", ".meczup", getCacheDir());
+            // L2 (Ö52): şifresiz yedek yok; gece yedeği parolasıyla şifreli .meczup yazılır.
+            Python.getInstance().getModule("backup_archive").callAttr("stage_encrypted_archive",
                     new File(getFilesDir(), "Meczup").getAbsolutePath(), stage.getAbsolutePath());
             try (InputStream input = new FileInputStream(stage);
                  OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
@@ -299,7 +366,10 @@ public final class WorkshopService extends Service {
                 for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
             }
             saved = true;
-        } catch (Exception | LinkageError ignored) {
+        } catch (Exception | LinkageError failure) {
+            reason = importReason(failure);
+            // L15 (Ö52): Atölye'nin kendi Türkçe nedeni yoksa asıl hata yutulmaz, hata kaydına gider.
+            if (reason.isEmpty()) CrashLog.caught(new File(getFilesDir(), "Meczup"), "yedek dışa aktarma", failure);
             try {
                 DocumentsContract.deleteDocument(getContentResolver(), uri);
             } catch (Exception ignoredDelete) {
@@ -309,7 +379,9 @@ public final class WorkshopService extends Service {
             if (stage != null) stage.delete();
         }
         String result = saved ? "exported" : "export_error";
+        String why = reason;
         main.post(() -> {
+            exportError = why;
             exportState = result;
             notifyState();
         });
@@ -335,9 +407,18 @@ public final class WorkshopService extends Service {
     private void pollNotice() {
         Handler handler = noticeHandler;
         if (handler == null || !"running".equals(state)) return;
+        checkNotice(panel.visible(screenOn()));
+        if (noticeHandler == handler) handler.postDelayed(this::pollNotice, NOTICE_MS);
+    }
+
+    private boolean screenOn() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        return power != null && power.isInteractive();
+    }
+
+    private void checkNotice(boolean visible) {
+        if (!"running".equals(state)) return;
         try {
-            PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
-            boolean visible = panelVisible && power != null && power.isInteractive();
             String raw = Python.getInstance().getModule("android_atolye")
                     .callAttr("owner_notice", visible).toString();
             JSONObject notice = new JSONObject(raw);
@@ -352,7 +433,6 @@ public final class WorkshopService extends Service {
         } catch (Exception | LinkageError ignored) {
             // Bildirim yardımcıdır; okunamazsa bir sonraki turda yeniden denenir.
         }
-        if (noticeHandler == handler) handler.postDelayed(this::pollNotice, NOTICE_MS);
     }
 
     private Notification decisionNotification(String title, String text, String key, int count) {

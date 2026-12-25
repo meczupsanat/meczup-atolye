@@ -166,7 +166,8 @@ function renderErrorLogSection() {
       card.append(actions);
       host.append(card);
     }
-    host.append(githubConnection(github, load));
+    // L19 (Ö42): GitHub bağlantısı Bağlantılar'da.
+    if (!github.connected) host.append(element('p', 'GitHub bağlanırsa taslak tek dokunuşla iş olarak gider (Ayarlar → Bağlantılar).', 'sub'));
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});
@@ -174,10 +175,9 @@ function renderErrorLogSection() {
 }
 
 
-// D14(f): sınırlı GitHub belirteci (yalnız bu depoda Issues yazma) — bir kez bağla, kalıcı (K17).
+// D14(f): sınırlı GitHub belirteci (yalnız bu depoda Issues yazma) — bir kez bağla, kalıcı (K17). L19: Bağlantılar'da.
 function githubConnection(github, reload) {
-  const box = companyDetails('GitHub bağlantısı' + (github.connected ? ' · ' + github.repo : ''));
-  box.append(element('p', github.note || '', 'sub'));
+  const box = element('div', '', 'studio-list');
   if (github.connected) {
     box.append(studioButton('Bağlantıyı kaldır', async () => { await api('/api/github-taslak', {action: 'forget'}); await reload(); }));
     return box;
@@ -189,7 +189,8 @@ function githubConnection(github, reload) {
     token.value = '';
     await reload();
   });
-  form.form.append(studioField('Depo (sahip/ad)', repo), studioField('İnce ayarlı belirteç (github_pat_…)', token), form.action);
+  form.form.append(element('p', 'GitHub’da bu depo için ince ayarlı bir belirteç aç: Issues yazma; depo gizliyse Actions ve Contents okuma da. Atölye kod, dal ya da PR’a dokunmaz.', 'sub'),
+    studioField('Depo (sahip/ad)', repo), studioField('GitHub belirteci (github_pat_…)', token), form.action);
   box.append(form.form);
   return box;
 }

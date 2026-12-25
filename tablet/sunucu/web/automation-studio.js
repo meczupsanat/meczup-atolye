@@ -15,11 +15,7 @@ function renderAutonomySettingsSection(onReload) {
   wrap.append(host);
 
   const load = async () => {
-    const [autoData, phoneRemote, toolsData] = await Promise.all([
-      api('/api/otonomi-kurallari'),
-      api('/api/telefon-uzak'),
-      api('/api/kisisel-araclar')
-    ]);
+    const autoData = await api('/api/otonomi-kurallari');
     if (!wrap.isConnected) return;
     const pol = autoData.policy || {};
     host.replaceChildren();
@@ -27,14 +23,9 @@ function renderAutonomySettingsSection(onReload) {
     // --- K4 3-Katmanlı Otonomi & Bütçe Kuralları ---
     const k4Card = element('article', '', 'studio-record');
     k4Card.append(
-      element('h3', '3 Katmanlı Otonomi ve Bütçe Kuralları'),
-      element('p',
-        'Katman 1 (Otomatik): İç sohbet, taslak, altyazı/çeviri taslağı, tablette 2.5D video ve %99 frenli ücretsiz çağrılar. ' +
-        'Katman 2 (Limit içi otomatik): Bütçe sınırın içindeki ücretli işlemler otomatik yürür, muhasebeye işlenir; aşım olursa sorulur. ' +
-        'Suno üretimi aylık Suno kredin içinde onay beklemez; kredinin %80’inde durup sorar. Flow sahneleri senin görevin (istem hazır gelir). ' +
-        'Katman 3 (Her zaman senin onayın): Ana eser yayını, dış e-posta/sponsorluk, krediyi aşan ya da ek ücret çıkaran Suno işi, bütçe aşımı ve kitabın asıl nüshasını değiştirme.',
-        'sub'),
-      element('p', 'Bu ayki kayıtlı model harcaması: $' + Number(autoData.monthly_spend_usd || 0).toFixed(4))
+      element('h3', 'Kurallar ve bütçe'),
+      element('p', 'İç işler, taslaklar ve bütçe içindeki üretim kendiliğinden yürür. Eserin yayını, dış yazışma, bütçe aşımı ' +
+        've kitabın asıl nüshası her zaman sana gelir.', 'sub')
     );
     // S4: budget meter, 80% warning and owner-only one-time overage for this month.
     const budget = autoData.budget || {};
@@ -51,16 +42,7 @@ function renderAutonomySettingsSection(onReload) {
         element('p', budget.message || '', 'sub')
       );
       k4Card.append(meter);
-      if (budget.level === 'over' || budget.level === 'warn') {
-        const extra = studioControl('input', {type: 'number', min: 1, max: 100, step: '1', value: '2'});
-        const overage = studioForm('Bu ay için tek seferlik aşım onayı ver', async () => {
-          await api('/api/otonomi-kurallari', {action: 'grant_overage', extra_usd: Number(extra.value) || 0});
-          notify('Aşım onayı yalnız bu ay için kaydedildi.');
-          await load();
-        });
-        overage.form.append(studioField('Ek tutar (USD · ay sonunda kendiliğinden düşer)', extra), overage.action);
-        k4Card.append(overage.form);
-      }
+      // L5 (Ö45): aşım formu kalktı; bütçe dolunca Meczup sohbette, Bugün'de ve Onay'da sorar.
     }
 
     const layer1Auto = studioControl('input', {type: 'checkbox', checked: pol.layer1_auto !== false});
@@ -68,85 +50,37 @@ function renderAutonomySettingsSection(onReload) {
       type: 'number', min: 0, step: '0.5',
       value: String(((pol.layer2_monthly_cap_micros || 0) / 1000000).toFixed(2))
     });
-    const workCap = studioControl('input', {
-      type: 'number', min: 0, step: '0.5',
-      value: String(((pol.layer2_work_cap_micros || 0) / 1000000).toFixed(2))
-    });
     const routineComments = studioControl('input', {type: 'checkbox', checked: pol.auto_reply_routine_comments !== false});
     const routinePosts = studioControl('input', {type: 'checkbox', checked: Boolean(pol.auto_publish_routine_posts)});
     const sensitiveOwner = studioControl('input', {type: 'checkbox', checked: pol.require_owner_political_sensitive !== false});
     const singlePublish = studioControl('input', {type: 'checkbox', checked: pol.single_publish_schedule_approval !== false});
 
-    const k4Form = studioForm('Otomasyon kurallarını kaydet', async () => {
+    const k4Form = studioForm('Kuralları kaydet', async () => {
       await api('/api/otonomi-kurallari', {
         action: 'policy',
         layer1_auto: layer1Auto.checked,
         layer2_monthly_cap_micros: Math.round(Math.max(0, Number(monthlyCap.value) || 0) * 1000000),
-        layer2_work_cap_micros: Math.round(Math.max(0, Number(workCap.value) || 0) * 1000000),
         auto_reply_routine_comments: routineComments.checked,
         auto_publish_routine_posts: routinePosts.checked,
         require_owner_political_sensitive: sensitiveOwner.checked,
         single_publish_schedule_approval: singlePublish.checked
       });
-      notify('K4 otonomi ve bütçe kuralları kaydedildi.');
+      notify('Kurallar kaydedildi.');
       await load();
     });
     k4Form.form.append(
-      studioField('Katman 1: İç işler ve Meczup sohbeti her mesajda önizleme sormadan aksın', layer1Auto),
-      studioField('Aylık ücretli model üst sınırı (USD · aşarsa onayın istenir)', monthlyCap),
-      studioField('Eser başı ücretli model üst sınırı (USD)', workCap),
-      studioField('Rutin hayran yorumlarına Meczup onayıyla yanıt ver', routineComments),
-      studioField('Rutin günlük sosyal paylaşımlar Meczup onayıyla ilerlesin', routinePosts),
-      studioField('Siyasi / hassas / toplumsal içerikler her zaman benim onayıma gelsin (yasaklanmaz)', sensitiveOwner),
-      studioField('Tek Yayın + Takvim Onayı (video + tarih onayı, yükleme ve zamanlamayı birlikte kapsar)', singlePublish),
+      studioField('İç işlerde ve sohbette sormadan ilerle', layer1Auto),
+      studioField('Aylık model bütçesi ($) · odalar %80’inde durur, aşmak gerekirse Meczup sorar', monthlyCap),
+      studioField('Övgü yorumlarını Meczup yanıtlasın', routineComments),
+      studioField('Günlük paylaşımları Meczup onaylasın', routinePosts),
+      studioField('Siyasi ve hassas konular her zaman bana gelsin', sensitiveOwner),
+      studioField('Videoyu ve yayın saatini tek onayla geçireyim', singlePublish),
       k4Form.action
     );
     k4Card.append(k4Form.form);
     host.append(k4Card, renderTrustSection());  // M3b-5b: oda karnesi rapor; Yönetim'de
 
-    // --- K14 Ev Dışından Telefon Erişimi (Tailscale / HTTPS) ---
-    const remoteCard = element('article', '', 'studio-record');
-    remoteCard.append(
-      element('h3', 'Ev Dışından Telefon Erişimi'),
-      element('p',
-        'Tablet veya bilgisayar evde açıkken dışarıdan telefonla Atölye’yi yönetmek için Tailscale adresini ' +
-        '(ör. https://matepad.tailnet.ts.net veya http://100.x.y.z:8766) bir kez kaydet; telefon eşleştirme QR kodu bu adresi otomatik üretir.',
-        'sub'),
-      element('p', 'Yerel ağ adresi: ' + (phoneRemote.lan || 'Yok') + ' · Kayıtlı uzak adres: ' + (phoneRemote.remote || 'Henüz ayarlanmadı'))
-    );
-    const remoteInput = studioControl('input', {
-      type: 'url',
-      value: (phoneRemote.remote || '').replace(/\/telefon$/, ''),
-      placeholder: 'https://cihaz.tailnet.ts.net veya http://100.64.x.y:8766',
-      maxLength: 280
-    });
-    const remoteForm = studioForm('Uzak telefon adresini kaydet', async () => {
-      const saved = await api('/api/telefon-uzak', {remote_url: remoteInput.value.trim()});
-      notify(saved.remote ? 'Uzak telefon adresi kalıcı olarak kaydedildi: ' + saved.remote : 'Uzak telefon adresi temizlendi.');
-      await load();
-    });
-    remoteForm.form.append(studioField('Tailscale / Özel HTTPS adresi', remoteInput), remoteForm.action);
-    remoteCard.append(
-      remoteForm.form,
-      studioButton('Telefon eşleştirme ve QR ekranını aç', () => {
-        if (deskDialog.open) deskDialog.close();
-        byId('pair-phone')?.click();
-      })
-    );
-    host.append(remoteCard);
-
-    // --- K5 Bilgisayar Köprüsü (Sakin, Ayarlar altında) ---
-    const hasFfmpeg = (toolsData.tools || []).some(t => t.id === 'render_video' && t.available);
-    const pcCard = element('details', '', 'studio-record');
-    pcCard.append(
-      element('summary', 'Cihaz Yeteneği & Bilgisayar Köprüsü (' + (hasFfmpeg ? 'Bilgisayar / FFmpeg hazır' : 'Tablet kipi · FFmpeg gerekmez') + ')'),
-      element('p',
-        hasFfmpeg
-          ? 'Bu cihazda FFmpeg ve masaüstü medya araçları hazır. "Videoyu hazırla" komutu yüksek kaliteli MP4 üretir.'
-          : 'MatePad üzerinde FFmpeg veya masaüstü araçları aranmaz; 2.5D Canlı Sahne Stüdyosu doğrudan tablette sesli video üretir. İleride bilgisayar kullandığında aynı kod tabanında FFmpeg otomatik devreye girer.',
-        'sub')
-    );
-    host.append(pcCard);
+    // L20 (Ö57): ev dışından telefon adresi yalnız "Telefonu eşleştir" penceresinde; cihaz yeteneği bilgisi MP4 istasyonunda.
   };
 
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
@@ -158,145 +92,78 @@ async function showAutonomySettings() {
   await showSetup();
 }
 
-function renderMultiSocialSection(reload) {
-  const wrap = element('section', '', 'studio-record multi-social-panel');
-  wrap.append(
-    element('h3', 'Çoklu Hesap, Oda Eşlemesi ve Tek Tıkla Kalıcı Bağlantı'),
-    element('p',
-      'Her platformda birden fazla hesap bağlayabilirsin (ör. Ana Meczup hesabı + oda bazlı hesaplar). ' +
-      'Bir kez bağladığın hesaplar sen koparana kadar şifreli kasada kalıcı kalır ve süresi yaklaştığında arka planda yenilenir.',
-      'sub')
+// L19 (Ö41): çoklu hesap bağlantıları Bağlantılar'da platform satırının içinde. Tek yol "Bağla" (OAuth);
+// ham belirteçle hesap ekleme ve istemci kimliği formu yalnız "elle yap"ta (socialManualForms).
+function socialAccountCard(acc, rooms, reload) {
+  const card = element('div', '', 'studio-record');
+  const roomLabel = acc.room ? (roomNames[acc.room] || acc.room) : 'Ana Meczup';
+  card.append(element('strong', acc.label + (acc.handle && acc.handle !== acc.label ? ' (' + acc.handle + ')' : '')),
+    element('p', roomLabel + (acc.primary ? ' · ana hesap' : ''), 'sub'));
+  if (acc.error) card.append(element('p', acc.error, 'studio-error'));
+  const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...rooms.map(r => [r, roomNames[r] || r])]);
+  roomSel.value = acc.room || '';
+  roomSel.setAttribute('aria-label', acc.label + ' · oda eşlemesi');
+  // M17-c6: kaydet düğmesi yok; oda seçimi değişince kendisi kaydedilir.
+  roomSel.addEventListener('change', () => studioAction(roomSel, async () => {
+    await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, room: roomSel.value});
+    notify('Hesap oda eşlemesi güncellendi.');
+    await reload();
+  }));
+  const row = element('div', '', 'studio-actions-row');
+  row.append(roomSel);
+  if (!acc.primary) row.append(studioButton('Ana hesap yap', async () => {
+    await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, is_primary: true});
+    notify(acc.label + ' ana hesap yapıldı.');
+    await reload();
+  }));
+  row.append(studioButton('Bağlantıyı kopar', async () => {
+    await api('/api/sosyal-hesaplar', {action: 'remove', id: acc.id});
+    notify('Hesap bağlantısı kaldırıldı.');
+    await reload();
+  }));
+  card.append(row);
+  return card;
+}
+
+// İstemci kimliğiyle bağlamanın ayrı formu yok: Bağlantılar'daki "Bağla" kimliği bir kez sorar, odaya hesap da
+// aynı düğmeyle. Burada yalnız belirteci başka yerden alınmış hesabı eklemek kalır.
+function socialManualForms(rooms, reload) {
+  const roomOptions = first => [['', first], ...rooms.map(r => [r, roomNames[r] || r])];
+  // Belirteçle hesap ekleme (ör. oda hesabı; belirteç başka yerden alınmışsa).
+  const addBox = element('details');
+  addBox.append(element('summary', 'Belirteçle hesap ekle (oda hesabı)'));
+  const mProv = studioSelect(Object.entries(SOCIAL_PROVIDER_LABELS));
+  const mRoom = studioSelect(roomOptions('Ana Meczup'));
+  const mId = studioControl('input', {required: true, maxLength: 100, placeholder: 'Kanal veya hesap kimliği'});
+  const mLabel = studioControl('input', {required: true, maxLength: 100, placeholder: 'Örn. Meczup Müzik X'});
+  const mHandle = studioControl('input', {maxLength: 100, placeholder: '@meczupmuzik'});
+  const mToken = studioControl('input', {type: 'password', maxLength: 2000, placeholder: 'Erişim belirteci'});
+  const mPrimary = studioControl('input', {type: 'checkbox', checked: false});
+  const mForm = studioForm('Hesabı kalıcı olarak ekle', async () => {
+    await api('/api/sosyal-hesaplar', {
+      action: 'save', provider: mProv.value, account_id: mId.value.trim(),
+      label: mLabel.value.trim(), handle: mHandle.value.trim(), room: mRoom.value,
+      is_primary: mPrimary.checked, access_token: mToken.value.trim(), remember: true
+    });
+    mId.value = ''; mLabel.value = ''; mHandle.value = ''; mToken.value = '';
+    notify('Hesap şifreli kasaya kalıcı olarak eklendi.');
+    await reload();
+  });
+  mForm.form.append(
+    studioField('İkincil hesap platformu', mProv), studioField('Oda', mRoom),
+    studioField('Hesap / Kanal kimliği', mId), studioField('Görünen ad', mLabel),
+    studioField('Kullanıcı adı (@)', mHandle), studioField('Erişim belirteci', mToken),
+    studioField('Bu platformda ana hesap olsun', mPrimary), mForm.action
   );
-  const listHost = element('div', '', 'studio-list');
-  const oauthHost = element('div', '', 'studio-list');
-  wrap.append(listHost, oauthHost);
-
-  const load = async () => {
-    const data = await api('/api/sosyal-hesaplar');
-    listHost.replaceChildren();
-    oauthHost.replaceChildren();
-    const items = data.items || [];
-    if (!items.length) {
-      listHost.append(element('p', 'Henüz çoklu hesap kaydı yok. Aşağıdan tek tıkla OAuth bağlayabilir veya oda hesabı ekleyebilirsin.', 'sub'));
-    } else {
-      for (const acc of items) {
-        const card = element('div', '', 'studio-record');
-        const roomLabel = acc.room ? (roomNames[acc.room] || acc.room) : 'Ana Meczup';
-        card.append(
-          element('strong', (SOCIAL_PROVIDER_LABELS[acc.provider] || acc.provider) + ' · ' + acc.label + (acc.handle ? ' (' + acc.handle + ')' : '')),
-          element('p',
-            'Kapsam: ' + roomLabel +
-            (acc.is_primary ? ' · Ana hesap' : '') +
-            (acc.remembered ? ' · Kalıcı (Şifreli Kasa)' : '') +
-            (acc.has_refresh ? ' · Otomatik yenileme açık' : ''),
-            'sub')
-        );
-        const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
-        roomSel.value = acc.room || '';
-        roomSel.setAttribute('aria-label', acc.label + ' · oda eşlemesi');
-        // M17-c6: kaydet düğmesi kalktı; oda seçimi değişince kendisi kaydedilir.
-        roomSel.addEventListener('change', () => studioAction(roomSel, async () => {
-          await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, room: roomSel.value});
-          notify('Hesap oda eşlemesi güncellendi.');
-          await load();
-        }));
-        const row = element('div', '', 'studio-actions-row');
-        row.append(
-          roomSel,
-          studioButton('Ana hesap yap', async () => {
-            await api('/api/sosyal-hesaplar', {action: 'bind', id: acc.id, is_primary: true});
-            notify(acc.label + ' ana hesap yapıldı.');
-            await load();
-            if (reload) await reload();
-          }),
-          studioButton('Bağlantıyı kopar', async () => {
-            await api('/api/sosyal-hesaplar', {action: 'remove', id: acc.id});
-            notify('Hesap bağlantısı kaldırıldı.');
-            await load();
-            if (reload) await reload();
-          })
-        );
-        card.append(row);
-        listHost.append(card);
-      }
-    }
-
-    // 1-Click OAuth Connect form
-    const oauthBox = element('details');
-    oauthBox.append(element('summary', '⚡ Tek Tıkla OAuth ile Kalıcı Hesap Bağla (YouTube · Instagram · X · TikTok)'));
-    const provSel = studioSelect(Object.entries(SOCIAL_PROVIDER_LABELS));
-    const roomSel = studioSelect([['', 'Ana Meczup (Genel)'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
-    const cid = studioControl('input', {placeholder: 'Uygulama Client ID', maxLength: 300, required: true});
-    const csec = studioControl('input', {type: 'password', placeholder: 'Client Secret (sağlayıcı istiyorsa)', maxLength: 300});
-    const oauthOut = element('div', '', 'studio-message');
-    const oauthForm = studioForm('Tarayıcıda tek tıkla bağlan', async () => {
-      const started = await api('/api/sosyal-hesaplar', {
-        action: 'oauth_start',
-        provider: provSel.value,
-        client_id: cid.value.trim(),
-        client_secret: csec.value.trim(),
-        room: roomSel.value,
-        is_primary: !roomSel.value,
-        remember: true
-      });
-      oauthOut.replaceChildren(
-        element('p', 'Geri dönüş adresi hazır (' + (data.oauth_callback_url || 'http://127.0.0.1:8765/oauth/callback') + '). Aşağıdaki bağlantıyı açıp onay verdiğinde hesap otomatik bağlanır:'),
-        studioLink((SOCIAL_PROVIDER_LABELS[provSel.value] || provSel.value) + ' izin ekranını aç', started.authorize_url)
-      );
-      window.open(started.authorize_url, '_blank', 'noopener');
-    });
-    oauthForm.form.append(
-      studioField('Hesap platformu', provSel),
-      studioField('Bağlanacak oda (veya Ana Meczup)', roomSel),
-      studioField('OAuth İstemci Kimliği (Client ID)', cid),
-      studioField('İstemci Sırrı (Client Secret · isteğe bağlı)', csec),
-      oauthForm.action,
-      oauthOut
-    );
-    oauthBox.append(oauthForm.form);
-
-    // Quick manual multi-account add (for secondary room accounts)
-    const addBox = element('details');
-    addBox.append(element('summary', '+ Oda Hesabı / İkincil Hesap Ekle'));
-    const mProv = studioSelect(Object.entries(SOCIAL_PROVIDER_LABELS));
-    const mRoom = studioSelect([['', 'Ana Meczup'], ...(data.rooms || []).map(r => [r, roomNames[r] || r])]);
-    const mId = studioControl('input', {required: true, maxLength: 100, placeholder: 'Kanal veya hesap kimliği'});
-    const mLabel = studioControl('input', {required: true, maxLength: 100, placeholder: 'Örn. Meczup Müzik X'});
-    const mHandle = studioControl('input', {maxLength: 100, placeholder: '@meczupmuzik'});
-    const mToken = studioControl('input', {type: 'password', maxLength: 2000, placeholder: 'Erişim belirteci'});
-    const mPrimary = studioControl('input', {type: 'checkbox', checked: false});
-    const mForm = studioForm('Hesabı kalıcı olarak ekle', async () => {
-      await api('/api/sosyal-hesaplar', {
-        action: 'save', provider: mProv.value, account_id: mId.value.trim(),
-        label: mLabel.value.trim(), handle: mHandle.value.trim(), room: mRoom.value,
-        is_primary: mPrimary.checked, access_token: mToken.value.trim(), remember: true
-      });
-      mId.value = ''; mLabel.value = ''; mHandle.value = ''; mToken.value = '';
-      notify('Hesap şifreli kasaya kalıcı olarak eklendi.');
-      await load();
-      if (reload) await reload();
-    });
-    mForm.form.append(
-      studioField('İkincil hesap platformu', mProv), studioField('Oda', mRoom),
-      studioField('Hesap / Kanal kimliği', mId), studioField('Görünen ad', mLabel),
-      studioField('Kullanıcı adı (@)', mHandle), studioField('Erişim belirteci', mToken),
-      studioField('Bu platformda ana hesap olsun', mPrimary), mForm.action
-    );
-    addBox.append(mForm.form);
-
-    // M3: belirteçler arka planda kendiliğinden yenilenir (raporlama işçisi); elle düğme yok.
-    const refreshBtn = element('p', 'Bağlı hesapların erişimi süresi dolmadan kendiliğinden yenilenir.', 'sub');
-    oauthHost.append(oauthBox, addBox, refreshBtn);
-  };
-  load().catch(err => listHost.replaceChildren(element('p', err.message, 'studio-error')));
-  return wrap;
+  addBox.append(mForm.form);
+  return [addBox];
 }
 
 // M3b-5b: part='setup' yalnız bir kez kurulanlar (radar, oda araştırma konuları, RSS, özel günler) → Ayarlar → Kurallar ve kurulum;
 // part='flow' yalnız akış (araştırma önerileri, uzman önerileri, paylaşım taslakları, yorumlar) → Yayın takvimi.
 function renderLivingAutomationSection(onReload, part = 'all') {
   const setup = part !== 'flow', flow = part !== 'setup';
-  const details = element('details', '', 'studio-record living-automation-section');
+  const details = element('details', '', 'living-automation-section' + (part === 'setup' ? '' : ' studio-record'));
   const summary = element('summary', 'Otomatik Akış · Takvim, Gündem Araştırması ve Canlı Yorumlar');
   const host = element('div', '', 'studio-list');
   details.append(summary, host);
@@ -308,42 +175,30 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     ]);
     if (!details.isConnected) return;
     const posts = charData.posts || [];
-    const pendingPosts = posts.filter(p => p.state === 'pending_approval');
+    const pendingPosts = charData.cards || [];
     const comments = commentData.comments || [];
     const pendingComments = commentData.pending_count || 0;
     const allDays = charData.special_days || charData.upcoming_days || [];
     const agendaFeeds = charData.agenda_feeds || [];
-    const roomResearch = charData.room_research || [];
     const radarCfg = charData.radar_settings || {enabled: true, interval_minutes: 20, queries: ''};
     const radarLog = charData.radar_log || [];
-    const freeModelInfo = charData.free_research_model || {};
     const pendingPitches = charData.pending_pitches || [];
-    const activeRoomsResearch = roomResearch.filter(r => r.enabled).length;
-    const totalLessonsLearned = roomResearch.reduce((acc, r) => acc + Number(r.lessons_count || 0), 0);
     const totalPendingBadge = pendingPosts.length + pendingComments + pendingPitches.length;
     summary.textContent = part === 'setup'
-      ? 'Gündem kaynakları ve takvim · Tasarı radarı, ' + activeRoomsResearch + ' oda araştırması, ' + allDays.length + ' özel gün'
+      ? 'Gündem kaynakları ve özel günler'
       : part === 'flow'
-        ? 'Otomatik Akış · araştırma önerileri, paylaşım taslakları ve yorumlar' + (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '')
-        : 'Otomatik Akış · Takvim (' + allDays.length + '), Tasarı Radarı & 10 Oda Araştırması (' + activeRoomsResearch + ' aktif) ve Yorumlar' +
+        ? 'Taslaklar, öneriler ve yorumlar' + (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '')
+        : 'Otomatik Akış · Takvim (' + allDays.length + '), Araştırmacı’nın taraması ve Yorumlar' +
           (totalPendingBadge > 0 ? ' · ' + totalPendingBadge + ' onay bekliyor' : '');
 
     host.replaceChildren(
-      element('p',
-        'Normalde her şey otomatik akar: Tasarı Odası aktif radar olarak sürekli tarar, bulduklarını Meczup’a verir, Meczup ilgili odalara iletir ve o odalar anında detaylı araştırmaya çıkar. Süre değiştirmek, oda açıp kapatmak ya da anlık tarama başlatmak için Meczup’a veya doğrudan odaya/ajana tek cümle yazman yeterli; aşağıdaki ayarlar isteğe bağlı kontrol içindir.',
-        'sub')
+      ...(part === 'flow' ? [] : [element('p', 'Araştırmacı açık işlerine ve genel gündeme bakar; Meczup süzer, işe yarayanı ilgili oda derinleştirir. Odalar sürekli taramaz; bir işte gerekince arar.', 'sub')])
     );
 
     // 1. Tasarı Active Radar + 10-Room Periodic Open Research (1/3/5h) + Radar İz Defteri
-    const agendaCard = element('details', '', 'studio-record');
-    agendaCard.open = pendingPitches.length > 0 || activeRoomsResearch > 0;
-    agendaCard.append(element('summary', 'Gündem Kaynakları ve Bağımsız Ajan Araştırmaları (' + activeRoomsResearch + '/' + (roomResearch.length || 10) + ' oda açık araştırma · ' + totalLessonsLearned + ' uzmanlık dersi · ' + pendingPitches.length + ' öneri bekliyor)'));
-    agendaCard.append(
-      element('p', 'Ücretsiz araştırma modeli: ' + (freeModelInfo.label || 'Yerel/Ücretsiz model → Gemini Flash-Lite (%99 frenli)'), 'sub')
-    );
-
+    const agendaCard = element('section', '', 'studio-list');
     // 1A. Tasarı Active Radar (20 min default -> Meczup -> Multi-room instant deep research)
-    const radarBox = element('div', '', 'studio-record');
+    const radarBox = element('div');
     const radarHead = element('div', '', 'studio-actions-row');
     radarHead.style.justifyContent = 'space-between';
     radarHead.style.alignItems = 'center';
@@ -352,7 +207,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     const radarMinSel = studioSelect([['15', '15 dk'], ['20', '20 dk'], ['30', '30 dk'], ['60', '60 dk']]);
     radarMinSel.style.width = 'auto';
     radarMinSel.value = String(radarCfg.interval_minutes || 20);
-    radarMinSel.setAttribute('aria-label', 'Tasarı radarı sıklığı');
+    radarMinSel.setAttribute('aria-label', 'Araştırmacı’nın tarama sıklığı');
     const saveRadarQuick = async () => {
       await api('/api/karakter-akisi', {
         action: 'radar_save',
@@ -360,7 +215,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
         interval_minutes: Number(radarMinSel.value) || 20,
         queries: radarQInput.value.trim()
       });
-      notify('Tasarı Aktif Radarı güncellendi (' + (radarChk.checked ? radarMinSel.value + ' dk' : 'kapalı') + ').');
+      notify('Araştırmacı’nın taraması güncellendi (' + (radarChk.checked ? radarMinSel.value + ' dk' : 'kapalı') + ').');
       await load();
     };
     radarChk.addEventListener('change', () => studioAction(radarChk, saveRadarQuick));
@@ -373,112 +228,44 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     radarLbl.style.flex = '1';
     radarLbl.append(
       radarChk,
-      element('strong', 'Tasarı Aktif Radarı (Sürekli Tarama → Meczup → İlgili Odalar)'),
-      element('span', ' · ' + Number(radarCfg.signals_found || 0) + ' sinyal · ' + Number(radarCfg.routed_count || 0) + ' yönlendirme', 'sub')
+      element('strong', 'Araştırmacı’nın taraması'),
+      element('span', ' · ' + Number(radarCfg.signals_found || 0) + ' haber · ' + Number(radarCfg.routed_count || 0) + ' derinleştirme', 'sub')
     );
     radarHead.append(
       radarLbl,
       radarMinSel
     );
     const radarQRow = element('div', '', 'studio-actions-row');
-    const radarQInput = studioControl('input', {value: radarCfg.queries || '', maxLength: 260, placeholder: 'Tasarı aktif radarı geniş arama konuları'});
+    const radarQInput = studioControl('input', {value: radarCfg.queries || '', maxLength: 260, placeholder: 'Ek konu (isteğe bağlı; açık işler ve genel gündem zaten taranır)'});
     radarQInput.style.flex = '1';
     // M3b-5b: ayrı "kaydet" düğmesi yok; alan bırakılınca (ya da Enter) kendiliğinden kaydedilir.
-    radarQInput.setAttribute('aria-label', 'Tasarı radarı arama konuları');
+    radarQInput.setAttribute('aria-label', 'Araştırmacı’nın ek konusu');
     radarQInput.addEventListener('change', () => studioAction(radarQInput, saveRadarQuick));
     radarQRow.append(radarQInput);
     radarBox.append(
       radarHead,
-      element('p', 'Tasarı Odası belirlenen aralıkla geniş tarama yapar; yeni bir gelişme yakalayınca Meczup’a verir, Meczup ilgili bir veya birden fazla odayı anında o konu üzerine detaylı araştırmaya çıkarır.', 'sub'),
       radarQRow
     );
     agendaCard.append(radarBox);
 
     // 1B. Live Radar İz Defteri (right below Tasarı Radar for 1-glance transparency)
-    const logBox = element('details', '', 'studio-record');
-    logBox.open = radarLog.length > 0;
-    logBox.append(element('summary', 'Radar İz Defteri (Tasarı → Meczup → Odalar · ' + radarLog.length + ' son hareket)'));
+    const logBox = element('details');
+    logBox.append(element('summary', 'Tarama izi · ' + radarLog.length));
     if (!radarLog.length) {
-      logBox.append(element('p', 'Henüz kaydedilmiş radar hareketi yok. Tasarı radarı veya odalar tarama yaptıkça hangi bilginin hangi odaya aktarıldığı burada görünür.', 'sub'));
+      logBox.append(element('p', 'Henüz tarama izi yok. Araştırmacı taradıkça hangi haberin elendiği, hangisinin hangi odaya gittiği burada görünür.', 'sub'));
     } else {
-      const verdictTr = {routed: 'Meczup yönlendirdi', filtered: 'Meczup eledi', completed: 'Tamamlandı'};
+      const verdictTr = {routed: 'Oda derinleştirdi', filtered: 'Meczup eledi', completed: 'Tamamlandı'};
       for (const lg of radarLog.slice(0, 15)) {
         const targetsTxt = (lg.target_rooms || []).map(r => roomNames[r] || r).join(', ');
-        const rowP = element('p',
-          '[' + (verdictTr[lg.meczup_verdict] || lg.meczup_verdict) + '] ' +
-          (roomNames[lg.source_room] || lg.source_room) + ' → ' +
-          (targetsTxt || 'Elendi') + ' · ' + lg.headline +
-          (lg.findings_count ? ' (' + lg.findings_count + ' bulgu' + (lg.lessons_count ? ', ' + lg.lessons_count + ' ders' : '') + ')' : ''),
-          'sub');
+        const rowP = element('p', lg.headline + ' · ' + (targetsTxt || verdictTr[lg.meczup_verdict] || 'Elendi'), 'sub');
         logBox.append(rowP);
       }
     }
     agendaCard.append(logBox);
 
-    // M3: odalar seçtiğin aralıkla kendiliğinden taranır; "şimdi tara" düğmeleri kalktı.
-    agendaCard.append(element('p', 'Odalar aşağıda seçtiğin aralıkla kendiliğinden taranır; yeni bulgu Meczup üzerinden ilgili odaya gider.', 'sub'));
-
-    for (const rr of roomResearch) {
-      const rRow = element('div', '', 'studio-record');
-      const headRow = element('div', '', 'studio-actions-row');
-      headRow.style.justifyContent = 'space-between';
-      headRow.style.alignItems = 'center';
-      headRow.style.flexWrap = 'wrap';
-      const chk = studioControl('input', {type: 'checkbox', checked: Boolean(rr.enabled)});
-      chk.style.width = 'auto';
-      const periodSel = studioSelect([['1', '1 saat'], ['3', '3 saat'], ['5', '5 saat']]);
-      periodSel.style.width = 'auto';
-      periodSel.value = String([1, 3, 5].includes(Number(rr.interval_hours)) ? rr.interval_hours : 3);
-      periodSel.setAttribute('aria-label', (roomNames[rr.room] || rr.room) + ' tarama periyodu');
-      chk.addEventListener('change', async () => {
-        await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, enabled: chk.checked, interval_hours: Number(periodSel.value) || 3});
-        notify((roomNames[rr.room] || rr.room) + (chk.checked ? ' periyodik taraması açıldı.' : ' periyodik taraması kapatıldı.'));
-        await load();
-      });
-      periodSel.addEventListener('change', async () => {
-        await api('/api/karakter-akisi', {action: 'room_research_save', room: rr.room, enabled: chk.checked, interval_hours: Number(periodSel.value) || 3});
-        notify((roomNames[rr.room] || rr.room) + ' → ' + periodSel.value + ' saatte bir taramaya ayarlandı.');
-        await load();
-      });
-
-      const lbl = element('label', '');
-      lbl.style.display = 'inline-flex';
-      lbl.style.alignItems = 'center';
-      lbl.style.gap = '.5rem';
-      lbl.style.margin = '0';
-      lbl.style.flex = '1';
-      lbl.append(
-        chk,
-        element('strong', (roomNames[rr.room] || rr.room) + ' · ' + rr.agent),
-        element('span', ' · ' + Number(rr.findings_count || 0) + ' bulgu · ' + Number(rr.lessons_count || 0) + ' uzmanlık dersi', 'sub')
-      );
-      headRow.append(
-        lbl,
-        periodSel
-      );
-      const qRow = element('div', '', 'studio-actions-row');
-      const qInput = studioControl('input', {value: rr.queries || '', maxLength: 240, placeholder: 'Açık web araştırma konuları (istediğin gibi düzenle)'});
-      qInput.style.flex = '1';
-      // M3b-5b: ayrı "Konuları kaydet" düğmesi yok; alan bırakılınca kendiliğinden kaydedilir.
-      qInput.setAttribute('aria-label', (roomNames[rr.room] || rr.room) + ' araştırma konuları');
-      qInput.addEventListener('change', () => studioAction(qInput, async () => {
-        await api('/api/karakter-akisi', {
-          action: 'room_research_save', room: rr.room,
-          queries: qInput.value.trim(), enabled: chk.checked,
-          interval_hours: Number(periodSel.value) || 3
-        });
-        notify((roomNames[rr.room] || rr.room) + ' araştırma konuları kaydedildi.');
-        await load();
-      }));
-      qRow.append(qInput);
-      rRow.append(headRow, qRow);
-      agendaCard.append(rRow);
-    }
-
-    const rssBox = element('details', '', 'studio-record');
+    const rssBox = element('details');
     rssBox.append(
-      element('summary', 'Ek RSS / Atom Kaynakları (isteğe bağlı · ' + agendaFeeds.filter(f => f.enabled).length + '/' + agendaFeeds.length + ' aktif · 0 token)'),
-      element('p', 'Açık oda araştırmalarına ek olarak istediğin özel RSS/Atom sitelerini de 0 tokenle bağlayabilirsin; açık kaynaklar kendiliğinden taranır.', 'sub')
+      element('summary', 'Gündem kaynakları (' + agendaFeeds.filter(f => f.enabled).length + '/' + agendaFeeds.length + ' açık)')
     );
     const AGENDA_DOMAIN_LABELS = {
       edebiyat: 'Edebiyat & Şiir',
@@ -487,7 +274,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       ekonomi_kripto: 'Ekonomi & Piyasa',
       firsat_yarisma: 'Yarışma & Festival',
       yapay_zeka_teknoloji: 'Teknoloji & Yapay Zekâ',
-      genel_gundem: 'Genel Kültür'
+      genel_gundem: 'Genel gündem'
     };
     for (const f of agendaFeeds) {
       const fRow = element('div', '', 'studio-actions-row');
@@ -526,7 +313,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       ['ekonomi_kripto', 'Ekonomi & Piyasa'],
       ['firsat_yarisma', 'Yarışma, Festival & Çağrı'],
       ['yapay_zeka_teknoloji', 'Teknoloji & Yapay Zekâ'],
-      ['genel_gundem', 'Genel Kültür & Gündem']
+      ['genel_gundem', 'Genel gündem']
     ]);
     const fForm = studioForm('Gündem kaynağı ekle', async () => {
       await api('/api/karakter-akisi', {action: 'agenda_feed_save', name: fName.value.trim(), url: fUrl.value.trim(), domain: fDom.value, enabled: true});
@@ -534,12 +321,12 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       notify('Yeni gündem kaynağı eklendi.');
       await load();
     });
-    fForm.form.append(studioField('Kaynak adı', fName), studioField('RSS / Atom HTTPS adresi', fUrl), studioField('Uzmanlık alanı', fDom), fForm.action);
-    rssBox.append(fForm.form);
+    fForm.form.append(studioField('Kaynak adı', fName), studioField('Haber akışının adresi (RSS)', fUrl), studioField('Konu', fDom), fForm.action);
+    rssBox.append(elleSecenekler(fForm.form));
     agendaCard.append(rssBox);
 
     const pitchHost = part === 'flow' ? element('article', '', 'studio-record') : agendaCard;
-    if (part === 'flow') pitchHost.append(element('h3', 'Ajanların bağımsız araştırma önerileri'));
+    if (part === 'flow') pitchHost.append(element('h3', 'Araştırma önerileri'));
     for (const pitch of (flow ? pendingPitches : []).slice(0, 10)) {
       const pCard = element('article', '', 'studio-record');
       pCard.append(
@@ -577,15 +364,20 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     else if (pendingPitches.length) host.append(pitchHost);
 
     // 2. Special Days, Religious/Official Holidays & Social Calendar
-    const daysCard = element('details', '', 'studio-record');
-    daysCard.open = true;
-    const upcomingIds = new Set((charData.upcoming_days || []).map(d => d.month_day + ':' + d.title));
-    daysCard.append(element('summary', 'Özel Günler, Dinî/Resmî Bayramlar ve Anma Takvimi (' + allDays.length + ' gün · ' + ((charData.upcoming_days || []).length) + ' yaklaşan)'));
-    for (const d of allDays.slice(0, 30)) {
-      const soon = upcomingIds.has(d.month_day + ':' + d.title) ? '🔔 Yaklaşan · ' : '';
-      const sensTr = ({sensitive: 'hassas onay', political: 'siyasi / hassas'})[d.sensitivity] || d.sensitivity;
-      daysCard.append(element('p', soon + d.month_day + ' · ' + d.title + ' (' + d.category + (d.sensitivity !== 'normal' ? ' · ' + sensTr : '') + ')'));
-    }
+    // L20 (Ö57): günler takvim sırasıyla, önce en yakını; geçmişte kalan tek seferlik günler görünmez.
+    const daysCard = element('details');
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const nextOccurrence = value => {
+      const parts = String(value).split('-').map(Number);
+      if (parts.length === 3) return new Date(parts[0], parts[1] - 1, parts[2]);
+      const date = new Date(midnight.getFullYear(), parts[0] - 1, parts[1]);
+      return date < midnight ? new Date(midnight.getFullYear() + 1, parts[0] - 1, parts[1]) : date;
+    };
+    const dated = allDays.map(d => ({...d, date: nextOccurrence(d.month_day)})).filter(d => d.date >= midnight)
+      .sort((a, b) => a.date - b.date);
+    daysCard.append(element('summary', 'Özel günler · ' + dated.length));
+    for (const d of dated) daysCard.append(element('p', d.date.toLocaleDateString(ekranYereli(),
+      {day: 'numeric', month: 'long', ...(d.date.getFullYear() === midnight.getFullYear() ? {} : {year: 'numeric'})}) + ' · ' + d.title));
     const dDate = studioControl('input', {placeholder: 'AA-GG veya YYYY-AA-GG (ör. 04-12)', maxLength: 10, required: true});
     const dTitle = studioControl('input', {placeholder: 'Dinî, resmî, kültürel veya toplumsal gün başlığı', maxLength: 120, required: true});
     const dCat = studioSelect([['dinî gün', 'Dinî Gün / Kandil / Bayram'], ['resmî gün', 'Resmî Gün / Bayram'], ['toplum', 'Toplumsal Gün / Anma'], ['kultur', 'Sanat / Kültür'], ['ozel', 'Kişisel / Eser yıldönümü']]);
@@ -595,15 +387,15 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       notify('Özel gün takvime eklendi.');
       await load();
     });
-    dForm.form.append(studioField('Özel gün tarihi (AA-GG veya YYYY-AA-GG)', dDate), studioField('Özel gün başlığı', dTitle), studioField('Özel gün kategorisi', dCat), dForm.action);
-    daysCard.append(dForm.form);
+    dForm.form.append(studioField('Tarih (her yıl için AA-GG, bir kez için YYYY-AA-GG)', dDate), studioField('Günün adı', dTitle), studioField('Tür', dCat), dForm.action);
+    daysCard.append(elleSecenekler(dForm.form));
     if (setup) host.append(daysCard);
 
     // 3. Specialist Suggestions (3+ recurring domain rule)
     const proposals = (charData.specialist_suggestions || []).filter(s => s.state === 'proposed');
     if (flow && proposals.length) {
       const sugCard = element('article', '', 'studio-record');
-      sugCard.append(element('h3', 'Meczup’un Yeni Uzman Ajan Önerileri (3+ Tekrar)'));
+      sugCard.append(element('h3', 'Yeni uzman önerileri'));
       for (const s of proposals) {
         const item = element('div', '', 'studio-record');
         item.append(
@@ -633,58 +425,32 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     // 4. Pending & Recent Automatic Character Posts
     const postsCard = element('details', '', 'studio-record');
     postsCard.open = pendingPosts.length > 0;
-    postsCard.append(element('summary', 'Otomatik Paylaşım Taslakları (' + pendingPosts.length + ' onay bekliyor · toplam ' + posts.length + ')'));
+    postsCard.append(element('summary', 'Paylaşım taslakları · ' + pendingPosts.length + ' onay bekliyor'));
     if (!posts.length) {
       postsCard.append(element('p', 'Henüz bekleyen otomatik paylaşım yok. Özel günler yaklaştığında veya gündem kaynaklarından yeni başlıklar geldiğinde taslaklar buraya ve Bugün → Onay bekliyor kutuna düşer.', 'sub'));
     }
-    for (const p of posts.slice(0, 15)) {
+    for (const card of pendingPosts) {
+      // ADR-041: haber başına tek kart; metinler ve karar tek yerde açılır (Bugün'deki kartın aynısı).
       const item = element('article', '', 'studio-record');
-      if (p.state === 'pending_approval') item.dataset.card = 'paylasim-onayi';  // M4: S28 dokunuşu → güven (S1)
-      const triadNote = p.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
-      const sensBadge = p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : '';
-      const stateTr = ({pending_approval: 'Onay bekliyor', approved: 'Onaylandı', meczup_approved: 'Meczup onaylı', rejected: 'Reddedildi'})[p.state] || p.state;
+      item.dataset.card = 'paylasim-onayi';  // M4: S28 dokunuşu → güven (S1)
+      item.append(element('strong', card.platforms.join(', ') + ' · ' + card.title + ' · Onay bekliyor'));
+      if (card.why) item.append(element('p', card.why, 'sub'));
+      item.append(studioButton('Aç', () => openTodayCharacterPost(card.id)));
+      postsCard.append(item);
+    }
+    for (const p of posts.filter(row => row.state !== 'pending_approval').slice(0, 15)) {
+      const item = element('article', '', 'studio-record');
+      const stateTr = ({approved: 'Onaylandı', meczup_approved: 'Meczup onaylı', rejected: 'Reddedildi'})[p.state] || p.state;
       item.append(
         element('strong', (SOCIAL_PROVIDER_LABELS[p.platform] || p.platform) + ' · ' + p.title + ' · ' + stateTr),
-        element('p', 'Hazırlayan: ' + p.agent + triadNote + sensBadge, 'sub'),
+        element('p', 'Hazırlayan: ' + p.agent + (p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : ''), 'sub'),
         element('p', p.body)
       );
-      if (p.state === 'pending_approval' && p.owner_reason) item.append(element('p', p.owner_reason, 'sub trust-reason'));
       if (p.state === 'meczup_approved') {
         const autoRow = element('p', '', 'sub trust-auto-item');
         autoRow.append(element('span', (p.auto_by_trust ? 'Güvenle gitti' : 'Meczup kuralıyla gitti') + ' · '),
           trustUndoButton('character_post', p.id, load));
         item.append(autoRow);
-      }
-      if (p.state === 'pending_approval') {
-        const sched = studioControl('input', {type: 'datetime-local'});
-        if (p.media_asset_id) {
-          const isMp4 = p.media_kind === 'mp4';
-          const fname = 'meczup-' + String(p.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : '-kart.svg');
-          item.append(
-            element('p', isMp4 ? '🎬 Kurgu 9:16 Reels MP4 otomatik hazırlandı.' : '🎨 Kurgu 9:16 Meczup görsel kartı otomatik hazırlandı (elle paylaşım için indir).', 'sub'),
-            studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Kartı indir', () => downloadWorkAsset(p.media_asset_id, fname))
-          );
-        }
-        const row = element('div', '', 'studio-actions-row');
-        row.append(
-          studioField('Zamanla (isteğe bağlı)', sched),
-          studioButton('✅ Onayla ve Takvime Al', async () => {
-            await api('/api/karakter-akisi', {
-              action: 'decide', id: p.id, decision: 'approve',
-              ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
-            });
-            notify('Paylaşım onaylandı ve yayın takvimine alındı.');
-            await load();
-            if (onReload) await onReload();
-            if (typeof refreshToday === 'function') refreshToday(true);
-          }),
-          studioButton('✕ Reddet', async () => {
-            await api('/api/karakter-akisi', {action: 'decide', id: p.id, decision: 'reject'});
-            await load();
-            if (typeof refreshToday === 'function') refreshToday(true);
-          })
-        );
-        item.append(row);
       }
       postsCard.append(item);
     }
@@ -693,9 +459,9 @@ function renderLivingAutomationSection(onReload, part = 'all') {
     // 5. Live Comments Automation
     const commCard = element('details', '', 'studio-record');
     commCard.open = pendingComments > 0;
-    commCard.append(element('summary', 'Canlı Yorumlar (' + pendingComments + ' onay bekliyor · ' + (commentData.auto_replied_count || 0) + ' otomatik yanıtlandı)'));
+    commCard.append(element('summary', 'Yorumlar · ' + pendingComments + ' onay bekliyor · ' + (commentData.auto_replied_count || 0) + ' yanıtlandı'));
     if (!comments.length) {
-      commCard.append(element('p', 'Sosyal hesapların bağlıyken gelen yorumlar arka planda otomatik taranır; rutin övgüler K4 kuralına göre yanıtlanır, soru ve hassas yorumlar Bugün → Onay bekliyor kutuna düşer.', 'sub'));
+      commCard.append(element('p', 'Sosyal hesapların bağlıyken gelen yorumlar arka planda otomatik taranır; övgüler yanıtlanır, soru ve hassas yorumlar Bugün → Onay bekliyor kutuna düşer.', 'sub'));
     }
     for (const c of comments.slice(0, 15)) {
       const item = element('article', '', 'studio-record');
@@ -703,7 +469,8 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       item.append(
         element('strong', (SOCIAL_PROVIDER_LABELS[c.platform] || c.platform) + ' · ' + (c.author || 'İzleyici') + ' · ' + c.category + ' · ' + c.state),
         element('p', 'Yorum: ' + c.body),
-        element('p', 'Meczup taslağı: ' + c.draft_reply, 'sub')
+        element('p', c.state === 'waiting_model' ? 'Modele ulaşamadım; yanıtı ulaşınca yazacağım.'
+          : c.draft_reply ? 'Meczup taslağı: ' + c.draft_reply : 'Taslak yok; yanıtı sen yaz.', 'sub')
       );
       if (c.state === 'pending_approval' && c.owner_reason) item.append(element('p', c.owner_reason, 'sub trust-reason'));
       if (c.auto_by_trust && (c.state === 'meczup_approved' || c.state === 'replied')) {
@@ -768,12 +535,43 @@ function renderLivingAutomationSection(onReload, part = 'all') {
   return details;
 }
 
-async function openTodayCharacterPost(postId) {
+// ADR-041: bir haberin bütün metinleri tek kartta, tek onay. Her platformun kutusu düzenlenir; işareti kalkan platforma gitmez.
+function paylasimMetinleri(card) {
+  const box = element('div', '', 'paylasim-metinleri');
+  const rows = card.posts.map(post => {
+    const name = SOCIAL_PROVIDER_LABELS[post.platform] || post.platform;
+    const body = studioControl('textarea', {rows: 4, maxLength: 3800, value: studioWithoutInternalNote(post.body)});
+    body.setAttribute('aria-label', name + ' metni');
+    const row = element('div', '', 'paylasim-metni');
+    const check = studioControl('input', {type: 'checkbox', checked: true});
+    if (card.posts.length > 1) {
+      const label = element('label', '', 'paylasim-yer');
+      label.append(check, element('strong', name));
+      check.addEventListener('change', () => { body.disabled = !check.checked; row.classList.toggle('cikti', !check.checked); });
+      row.append(label);
+    } else row.append(element('strong', name));
+    row.append(body);
+    if (post.media_asset_id && !document.body.classList.contains('phone')) {
+      const isMp4 = post.media_kind === 'mp4', isJpeg = post.media_kind === 'jpeg';
+      const fname = 'meczup-' + String(post.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : isJpeg ? '-kart.jpg' : '-kart.svg');
+      if (isJpeg) row.append(resultImages([{asset: post.media_asset_id, name: fname}]));
+      row.append(studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Meczup Kartını indir', () => downloadWorkAsset(post.media_asset_id, fname)));
+    }
+    box.append(row);
+    return {post, body, check};
+  });
+  return {box, karar: () => ({
+    texts: Object.fromEntries(rows.filter(r => r.check.checked).map(r => [r.post.id, r.body.value.trim()])),
+    cikar: rows.filter(r => !r.check.checked).map(r => r.post.id)
+  })};
+}
+
+async function openTodayCharacterPost(cardId) {
   const charData = await api('/api/karakter-akisi');
-  const post = (charData.posts || []).find(p => p.id === postId);
+  const post = (charData.cards || []).find(c => c.id === cardId);
   if (!post) throw new Error('Paylaşım taslağı bulunamadı veya zaten işlendi.');
-  const panel = studioSection('Otomatik Paylaşım Onayı · ' + (SOCIAL_PROVIDER_LABELS[post.platform] || post.platform));
-  const triadNote = post.used_core_triad ? ' · Çekirdek Üçlü (Gündem Editörü + Araştırmacı + Yazar)' : '';
+  const panel = studioSection('Otomatik Paylaşım Onayı · ' + post.platforms.join(', '));
+  const triadNote = post.used_core_triad ? ' · Araştırmacı ve Yazar birlikte' : '';
   const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas (' + post.sensitivity + ')' : '';
   const card = element('article', '', 'studio-record');
   card.dataset.card = 'paylasim-onayi';  // M4
@@ -781,10 +579,13 @@ async function openTodayCharacterPost(postId) {
     element('strong', post.title),
     element('p', 'Hazırlayan: ' + post.agent + triadNote + sensBadge, 'sub')
   );
+  if (post.why) card.append(element('p', post.why, 'paylasim-neden'));
+  if (post.gone.length) card.append(element('p', 'Güvenle gitti: ' + post.gone.join(', '), 'sub'));
   if (post.owner_reason) card.append(element('p', post.owner_reason, 'sub trust-reason'));
   const evidenceUrls = studioSourceUrls(post.source_evidence);
   if (evidenceUrls.length) card.append(studioSourceLine('Kaynak', evidenceUrls));
-  if (post.revision_note) card.append(element('p', 'Düzeltme isteğin: ' + post.revision_note, 'sub'));
+  const revision = post.posts.map(p => p.revision_note).find(Boolean);
+  if (revision) card.append(element('p', 'Düzeltme isteğin: ' + revision, 'sub'));
   if (Array.isArray(post.pipeline_trace) && post.pipeline_trace.length) {
     const trail = element('details', '', 'studio-record');
     const summarySteps = post.pipeline_trace.map(st => (st.step || '') + '. ' + (st.room || '')).join(' → ');
@@ -794,17 +595,7 @@ async function openTodayCharacterPost(postId) {
     }
     card.append(trail);
   }
-  if (post.media_asset_id) {
-    const isMp4 = post.media_kind === 'mp4';
-    const fname = 'meczup-' + String(post.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : '-kart.svg');
-    card.append(
-      element('p', isMp4
-        ? '🎬 Kurgu ajanı 9:16 Reels MP4 videoyu otomatik hazırladı; onaylayınca doğrudan zamanlanabilir.'
-        : '🎨 Kurgu ajanı 9:16 Meczup görsel kartını hazırladı (cihazda FFmpeg olmadığı için elle paylaşım olarak planlanır).', 'sub'),
-      studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Meczup Kartını indir', () => downloadWorkAsset(post.media_asset_id, fname))
-    );
-  }
-  const bodyEdit = studioControl('textarea', {rows: 6, maxLength: 3800, value: studioWithoutInternalNote(post.body)});
+  const metinler = paylasimMetinleri(post);
   const sched = studioControl('input', {type: 'datetime-local'});
   if (post.scheduled_for) {
     const dt = new Date(post.scheduled_for);
@@ -818,7 +609,7 @@ async function openTodayCharacterPost(postId) {
   row.append(
     studioButton('✅ Onayla ve Takvime Al', async () => {
       await api('/api/karakter-akisi', {
-        action: 'decide', id: post.id, decision: 'approve', body: bodyEdit.value.trim(),
+        action: 'decide', id: post.id, decision: 'approve', ...metinler.karar(),
         ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
       });
       notify('Paylaşım onaylandı ve yayın takvimine alındı.');
@@ -827,10 +618,8 @@ async function openTodayCharacterPost(postId) {
     }),
     studioButton('↩ Düzeltme İste', async () => {
       if (!revNote.value.trim()) throw new Error('Nasıl bir düzeltme istediğini yaz.');
-      const changed = bodyEdit.value.trim() !== (post.body || '').trim();
       const revised = await api('/api/karakter-akisi', {
-        action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(),
-        ...(changed ? {body: bodyEdit.value.trim()} : {})
+        action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(), texts: metinler.karar().texts
       });
       notify(revised && revised.rewritten === false
         ? 'Düzeltme notun kaydedildi; metin bu kez kendiliğinden yeniden yazılamadı.'
@@ -845,7 +634,7 @@ async function openTodayCharacterPost(postId) {
     })
   );
   card.append(
-    studioField('Paylaşım metni (onay öncesi düzenleyebilirsin)', bodyEdit),
+    metinler.box,
     studioField('Yayın zamanı (isteğe bağlı)', sched),
     studioField('Düzeltme / ret notu', revNote),
     row
@@ -1008,16 +797,18 @@ function renderWorkAutomationCards(work, refresh) {
 
   // Card 1: Kitap metni · yapay zekâ erişimi (ücretli kanal) + yayın koruması (dize sınırı)
   const permCard = element('details', '', 'studio-record');
-  permCard.append(element('summary', 'Kitap metni · Yapay zekâ erişimi ve yayın koruması'));
+  permCard.append(element('summary', 'Kitap metni · kim okuyabilir, ne kadarı yayımlanır'));
   const permBody = element('div');
   permCard.append(permBody);
 
   // Card 2: K11 Global Language & Dubbing Studio
   const dubCard = element('details', '', 'studio-record');
-  dubCard.append(element('summary', 'Global Dil Stratejisi ve Sesli Dublaj Stüdyosu'));
+  dubCard.append(element('summary', 'Dil ve dublaj'));
   const dubBody = element('div');
   dubCard.append(dubBody);
 
+  // L20 (Ö37): kitap metni kartı yalnız kitapta (ya da metni zaten korunan eserde) görünür.
+  permCard.hidden = work.kind !== 'Kitap';
   host.append(permCard, dubCard);
 
   Promise.all([
@@ -1026,6 +817,7 @@ function renderWorkAutomationCards(work, refresh) {
   ]).then(([autoRes, dubRes]) => {
     if (!host.isConnected) return;
     const wp = autoRes.work_permission || {};
+    if (wp.scope && wp.scope !== 'none') permCard.hidden = false;
     const allowFull = studioControl('input', {type: 'checkbox', checked: Boolean(wp.allow_full_text_ai)});
     const shield = studioControl('input', {type: 'checkbox', checked: wp.sealed_book_shield !== false});
     const maxLines = studioControl('input', {type: 'number', min: 2, max: 40, value: String(wp.max_public_excerpt_lines || 8)});
@@ -1086,23 +878,24 @@ function renderWorkAutomationCards(work, refresh) {
       dubControls
     );
     if (dubSetting.enabled) {
-      const langSel = studioSelect([['en', 'İngilizce (en)'], ['es', 'İspanyolca (es)'], ['de', 'Almanca (de)'], ['fr', 'Fransızca (fr)'], ['ar', 'Arapça (ar)']]);
-      const voiceSel = studioSelect([['Orus', 'Orus (Sakin / Derin)'], ['Kore', 'Kore (Dengeli)'], ['Puck', 'Puck (Canlı)'], ['Fenrir', 'Fenrir (Tok)']]);
-      const dubText = studioControl('textarea', {rows: 3, maxLength: 4000, placeholder: 'Dublajı üretilecek çevrilmiş konuşma metnini gir…', required: true});
-      const dubForm = studioForm('Global dublaj ses kaydı üret (WAV)', async () => {
-        const made = await api('/api/dublaj', {work: work.id, language: langSel.value, voice_name: voiceSel.value, text: dubText.value.trim()});
-        dubText.value = '';
-        notify(made.notice || 'Dublaj kaydı üretildi ve eser dosyalarına eklendi.');
-        if (refresh) await refresh();
-      });
-      // GEL-026-C4: dilin onaylı ses kimliği varsa o ses seçili gelir (üretimde de o korunur).
-      const kimlik = dubRes.ses_kimligi || {};
-      const syncVoice = () => { if (kimlik[langSel.value]) voiceSel.value = kimlik[langSel.value]; };
-      langSel.addEventListener('change', syncVoice);
-      syncVoice();
-      dubForm.form.append(studioField('Hedef dil', langSel), studioField('Ses karakteri', voiceSel),
-        studioField('Dublaj metni', dubText), dubForm.action);
-      dubBody.append(dubForm.form);
+      // L17 (Ö35): dublaj onaylanan bölüm çevirisinden kendiliğinden üretilir; elle metin formu yok.
+      const auto = dubRes.bolum || {};
+      if (!(auto.items || []).length) dubBody.append(element('p', 'Bölüm çevirisi onaylanınca dublajı kendim üretirim.', 'sub'));
+      const seen = new Set();
+      for (const item of auto.items || []) {
+        if (seen.has(item.language)) continue;
+        seen.add(item.language);
+        const voice = studioSelect((auto.voices || []).map(name => [name, name]));
+        voice.value = item.voice;
+        voice.addEventListener('change', async () => {
+          try {
+            const r = await api('/api/dublaj', {action: 'voice', work: work.id, language: item.language, voice_name: voice.value});
+            notify(r.notice);
+            if (refresh) await refresh();
+          } catch (error) { voice.value = item.voice; notify(error.message, true); }
+        });
+        dubBody.append(element('p', item.line), studioField('Dublajın sesi · ' + item.language, voice));
+      }
     }
     for (const d of dubRes.dubs || []) {
       const row = element('div', '', 'studio-actions-row');
@@ -1196,7 +989,7 @@ function renderTrustSection(onChange) {
     always.append(element('summary', 'Güven verilse bile her zaman sana gelenler'));
     const ul = element('ul');
     for (const a of data.always) ul.append(element('li', a.label + ' — ' + a.examples));
-    always.append(ul, element('p', 'Denetim cihazda, sıfır token ile yapılır; şüphede sana sorar. Gerekçe kartta tek satırla görünür.', 'sub'));
+    always.append(ul, element('p', 'Şüphede sana sorar; gerekçesi kartta yazar.', 'sub'));
     host.append(always);
 
     const patterns = element('details', '', 'studio-record trust-patterns');

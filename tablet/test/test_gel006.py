@@ -35,7 +35,7 @@ class MeczupDialogueTest(unittest.TestCase):
             jobs=db.execute('SELECT COUNT(*) FROM company_jobs').fetchone()[0]
         result=self.api('/api/meczup-sohbet',self.chat())
         self.assertFalse(result['created_task'])
-        self.assertIn('yerel kip',result['reply'].lower())
+        self.assertIn('Buradayım',result['reply'])  # B9: kalıp not yerine kendi cevabı
         state=self.api('/api/meczup-sohbet')
         self.assertEqual(state['turns'][0]['message'],'merhaba')
         self.assertIn('görev',state['policy'])
@@ -169,13 +169,9 @@ class MeczupDialogueTest(unittest.TestCase):
             page=response.read().decode()
         self.assertIn('src="/meczup-dialogue.js"',page)
         self.assertIn('Sohbeti aç',page)
-        self.assertIn('Yeni talimat',page)
-        with urlopen(Request(self.fx.address+'/masa.js'),timeout=5) as response:
-            source=response.read().decode()
-        block=source[source.index("byId('bottom-brief').addEventListener('submit'"):]
-        block=block[:block.index('});')+3]
-        self.assertIn('showMeczupChat(brief)',block)
-        self.assertNotIn('showComposer(true)',block)
+        # L20: ana ekranda tek yazma alanı Meczup'un kendisi; ayrı hızlı form ve talimat penceresi yok.
+        self.assertNotIn('bottom-brief',page)
+        self.assertNotIn('toggle-composer',page)
         with urlopen(Request(self.fx.address+'/meczup-dialogue.js'),timeout=5) as response:
             chat=response.read().decode()
         self.assertIn('chosenTextFrom',chat)

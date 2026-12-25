@@ -287,7 +287,7 @@ class AntiHallucinationAndHandoffTests(unittest.TestCase):
         # Room-specific specialist selection
         self.assertEqual(company_ops.pick_room_agent('finance', 'TCMB faiz kararı ve enflasyon'), 'Makro Analist')
         self.assertEqual(company_ops.pick_room_agent('finance', 'CSV strateji backtest sınaması'), 'Strateji Araştırmacısı')
-        self.assertEqual(company_ops.pick_room_agent('analysis', 'Haftalık gündem ve trend akımı'), 'Gündem Editörü')
+        self.assertEqual(company_ops.pick_room_agent('Tasarı', 'Haftalık gündem ve trend akımı'), 'Araştırmacı')
         self.assertEqual(company_ops.pick_room_agent('analysis', 'YouTube izlenme performans ölçümü'), 'Performans Analisti')
         self.assertEqual(company_ops.pick_room_agent('Tasarı', 'Açık kaynak araştırması yap'), 'Araştırmacı')
         self.assertEqual(company_ops.pick_room_agent('Tasarı', 'Genel iş planı'), 'Proje Yürütücüsü')

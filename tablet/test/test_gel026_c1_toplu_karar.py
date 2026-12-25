@@ -52,7 +52,7 @@ class C1Test(Fixture):
 
     def test_numbered_reference_carries_the_choice_and_plain_numbers_do_not(self):
         run = self.launch()
-        self.assertEqual(self.say("2'yi değiştir, akademik dil olsun")['reply'], 'Tamam, düzeltiyorum.')
+        self.assertEqual(self.say("2'yi değiştir, akademik dil olsun")['reply'], 'Tamam, “Eşik” işini düzeltiyorum.')
         with atolye.database() as db:
             fb = db.execute('SELECT last_feedback FROM hierarchy_chains WHERE run=?', (run,)).fetchone()[0]
         self.assertIn('#2 “Akademik değil, sohbet dili seçtim.”', fb)
@@ -64,12 +64,12 @@ class C1Test(Fixture):
     def test_accepting_the_result_turns_choices_into_work_decisions_once(self):
         run = self.launch()
         reply = self.say('Teşekkürler')
-        self.assertEqual(reply['reply'], 'Rica ederim. Yolda seçtiğim 2 kararı eserin kararlarına ekledim.')
+        self.assertEqual(reply['reply'], 'Rica ederim. “Eşik” işini kapattım. Yolda seçtiğim 2 kararı eserin kararlarına ekledim.')
         self.assertEqual(self.state(run)[0], 'approved')
         self.assertEqual(sorted(self.decisions(self.fx.work)),
                          ['Akademik değil, sohbet dili seçtim.', 'Yazıyı 300 kelimede tuttum.'])
         run2 = self.launch()  # aynı seçimler yeniden gelirse eklenmez
-        self.assertEqual(self.say('Teşekkürler')['reply'], 'Rica ederim.')
+        self.assertEqual(self.say('Teşekkürler')['reply'], 'Rica ederim. “Eşik · Antropoloji” işini kapattım.')
         self.assertEqual(self.state(run2)[0], 'approved')
         self.assertEqual(len(self.decisions(self.fx.work)), 2)
 

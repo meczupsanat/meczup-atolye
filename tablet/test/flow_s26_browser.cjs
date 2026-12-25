@@ -55,7 +55,7 @@ finally:fx.doCleanups()
    return (await r.json()).requests[0];
   },info.work);
   assert.equal(placed.state,'yerlesti');
-  assert.ok(placed.checks.lines.some(line=>/şarkının altına/.test(line)));
+  assert.ok(placed.checks.lines.some(line=>/Klibin kendi sesi kullanılır/.test(line)));  // L17: planda şarkı yok
   // Geri al (API, kartla aynı yol): yuva yeniden açılır, Bugün'de kart döner.
   await page.evaluate(async id=>{
    await fetch('/api/flow-istek',{method:'POST',headers:{Authorization:'Bearer '+sessionStorage.getItem('meczup-code'),'Content-Type':'application/json'},

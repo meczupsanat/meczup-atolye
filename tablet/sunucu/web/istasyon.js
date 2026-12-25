@@ -28,7 +28,7 @@ function renderMp4StationSection() {
         element('p', 'Eşleştirme kodu: ' + code.code + ' (15 dakika geçerli)', 'studio-message'),
         element('p', code.addresses.length
           ? 'Atölye adresi: ' + code.addresses.join('  ya da  ')
-          : 'Tailscale adresi bulunamadı: tablette Tailscale’i aç ya da Ayarlar → Telefon uzak adresini gir.', code.addresses.length ? 'sub' : 'studio-error'),
+          : 'Tailscale adresi bulunamadı: tablette Tailscale’i aç ya da Telefonu eşleştir → Ev dışından erişim’e adresi yaz.', code.addresses.length ? 'sub' : 'studio-error'),
         element('p', 'Bilgisayarda Atölye klasöründeki “istasyon” başlatıcısını aç (Mac: istasyon.command · Windows: istasyon.cmd), ' +
           'adresi ve kodu bir kez yaz. Sonra bilgisayar her açıldığında kendiliğinden çalışır.', 'sub')];
       lines[0].dataset.stationCode = code.code;

@@ -156,12 +156,15 @@ def call(database,identity,prompt,*,work='',subject='',expected_version=None,req
     with database() as db:
         config=configuration(db,identity)
         if expected_version is not None and config['version']!=expected_version:raise ValueError('Model ayarı değişti. Yeniden önizle.')
-        if work:
-            import autonomy_policy
-            if autonomy_policy.text_protected(db,work) and not autonomy_policy.gateway_allows_book_text(config):
+        import autonomy_policy
+        if not autonomy_policy.gateway_allows_book_text(config):
+            import kitap_metni
+            if work and autonomy_policy.text_protected(db,work):
                 raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
+            if work and kitap_metni.tasiyor(db,prompt):raise ValueError(kitap_metni.YOK_KANAL)
+            if not work:prompt=kitap_metni.gizle(db,prompt)  # C6: sohbet sürer, kitabın dizeleri istemden çıkar
         cap=model_usage.budget(db,work)
-        if config['provider']!='local_openai' and not cap:raise ValueError('Bu model çağrısı için pozitif eser/genel USD bütçesi belirle.')
+        if config['provider']!='local_openai' and cap==0:raise ValueError('Bu eserin kayıtlı model sınırı sıfır.')
         maximum=0 if config['provider']=='local_openai' else bound(config,prompt)
         if maximum_approved is not None and maximum>maximum_approved:raise ValueError('Model rezervasyonu onaylı çalışma sınırını aşıyor.')
     if config['provider']=='local_openai':

@@ -3,7 +3,7 @@
 //  - Döküm: paylaşım onayı + önizle + onay kutusu + başlat yerine tek karar; sağlayıcıya tam 1 çağrı.
 //  - Performans: "sorgula ve kaydet" + "Günlük takibi aç" yerine tek adım; video takibe girer.
 //  - Yönetim: "Son 28 günü sorgula" yok; bölüm açılınca kanal özeti kendiliğinden gelir; kurulum formu yok.
-//  - Ayarlar → Kurallar ve kurulum: kurallar, model bütçesi, %99 freni, gündem/takvim, yedek, MP4 istasyonu tek yerde.
+//  - Ayarlar → Kurallar ve kurulum: kurallar, tek aylık bütçe, gündem ve özel günler, yedek, MP4 istasyonu tek yerde.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
@@ -77,8 +77,7 @@ finally:
     // 1. Döküm: tek karar, tek sağlayıcı çağrısı.
     await page.evaluate(work => showProjectCenter(work), info.work);
     await content.locator('details[data-work-other] > summary').click();
-    const dokum = content.locator('details', {hasText: 'İsteğe bağlı Türkçe otomatik döküm'}).last();
-    await content.locator('details[data-work-tab="advanced"] > summary').click();
+    const dokum = content.locator('details', {hasText: 'Sesi yazıya dök'}).last();
     await dokum.locator('> summary').click();
     for (const old of ['Bu WAV için 1 saatlik Döküm paylaşımını onayla', 'Araç, kapsam ve maliyeti önizle', 'Onaylı döküm çağrısını başlat'])
       assert.equal(await dokum.getByRole('button', {name: old, exact: true}).count(), 0, old);
@@ -116,7 +115,7 @@ finally:
     await page.locator('#open-settings').click();
     await page.locator('#desk-settings:not([inert]) #open-management').click();
     await page.getByRole('heading', {name: 'Yönetim', exact: true}).waitFor();
-    for (const old of ['Son 28 günü sorgula', 'Otomasyon kurallarını kaydet', 'Model bütçesini kaydet', 'Model sınırını kaldır'])
+    for (const old of ['Son 28 günü sorgula', 'Kuralları kaydet', 'Model bütçesini kaydet', 'Model sınırını kaldır'])
       assert.equal(await content.getByRole('button', {name: old, exact: true}).count(), 0, old);
     await content.locator('details.scorecard-section').waitFor();
     await content.locator('summary', {hasText: 'YouTube performansı · son 28 gün'}).click();
@@ -127,18 +126,15 @@ finally:
     if (!(await page.locator('#desk-settings:not([inert])').count())) await page.locator('#open-settings').click();
     await page.locator('#desk-settings:not([inert]) #open-setup').click();
     await page.getByRole('heading', {name: 'Kurallar ve kurulum', exact: true}).waitFor();
-    await content.getByRole('heading', {name: /3 Katmanlı Otonomi ve Bütçe Kuralları/}).waitFor();
-    await content.getByRole('button', {name: 'Otomasyon kurallarını kaydet', exact: true}).waitFor();
-    for (const summary of [/^Model bütçesi ve kullanım/, /^Ücretsiz kaynak %99 freni/, /^Gündem kaynakları ve takvim/, /^Gece yedeği/, /^MP4 istasyonu/])
+    await content.getByRole('heading', {name: 'Kurallar ve bütçe', exact: true}).waitFor();
+    await content.getByRole('button', {name: 'Kuralları kaydet', exact: true}).waitFor();
+    for (const summary of [/^Gece yedeği/, /^Gündem kaynakları ve özel günler/, /^MP4 istasyonu/, /^Model kullanımı/])
       await content.locator('summary').filter({hasText: summary}).first().waitFor();
     // Akış (onay bekleyen paylaşımlar, yorumlar) burada değil; Yayın takviminde.
-    assert.equal(await content.getByText(/Otomatik Paylaşım Taslakları|Canlı Yorumlar/).count(), 0);
-    const freeBox = content.locator('details').filter({has: page.locator('> summary', {hasText: /^Ücretsiz kaynak %99 freni/})});
-    await freeBox.locator('> summary').click();
-    await freeBox.getByLabel('Kaynak kimliği', {exact: true}).fill('deneme-kaynak');
-    await freeBox.getByLabel('Kaynak adı', {exact: true}).fill('Deneme kaynağı');
-    await freeBox.getByRole('button', {name: 'Ücretsiz %99 sınırını kaydet', exact: true}).click();
-    await freeBox.getByText(/^Deneme kaynağı \(/).waitFor();
+    assert.equal(await content.getByText(/Paylaşım taslakları|^Yorumlar/).count(), 0);
+    // L20 (Ö57, soru 7): tek bütçe alanı (aylık); eser başı sınır, %99 formu ve Tailscale adresi burada yok.
+    assert.equal(await content.getByLabel(/bütçe/i).count(), 1);
+    assert.equal(await content.getByText(/Eser veya genel görev|Kaynak kimliği|Tailscale/).count(), 0);
 
     assert.deepEqual(errors, []);
     console.log('m3b kurulum browser ok');

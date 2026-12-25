@@ -81,22 +81,22 @@ finally:
     await page.getByRole('button', {name: 'Eşik', exact: true}).click();
     await page.getByRole('heading', {name: 'Sıradaki işlem', exact: true}).waitFor();
     await page.getByRole('heading', {name: 'Durum', exact: true}).waitFor();
-    await page.getByText('Dosyalar, sürümler ve zaman kodlu notlar', {exact: true}).waitFor();
-    await page.getByLabel('Dosya ara', {exact: true}).waitFor();
+    await page.getByText('Dosyalar', {exact: true}).waitFor();
+    await page.getByLabel('Toplu dosya seç', {exact: true}).waitFor();  // L20: arama kutusu beşinci dosyadan sonra
     const workOther = page.locator('details[data-work-other]');
     assert.equal(await workOther.evaluate(d => d.open), false);
     assert.equal(await page.getByRole('button', {name: 'Ekip akışı', exact: true}).isVisible(), false);
 
+    // L11 (Ö20): kart başlığı yalnız haberin başlığı ("· revizyon 1" yok).
     // M25: Rutinler -> yararlı kaynak üstte, öteki 'Diğer kaynaklar (1)' altında, tek dokunuşla Fırsata bağla
-    await workOther.locator('> summary').click();
-    await page.getByRole('button', {name: 'Rutinler ve karar kutusu', exact: true}).click();
-    await page.getByText('Ödüllü Tasarım Çağrısı · revizyon 1', {exact: true}).waitFor();
+    await page.evaluate(async () => showStudioRoutines((await api('/api/eserler')).works[0].id));  // L20: Rutinler Çalışma araçları'ndan açılır
+    await page.getByText('Ödüllü Tasarım Çağrısı', {exact: true}).waitFor();
     const otherSources = page.locator('details').filter({has: page.locator(':scope > summary', {hasText: 'Diğer kaynaklar (1)'})});
     assert.equal(await otherSources.evaluate(d => d.open), false);
-    await page.getByText('Ödüllü Tasarım Çağrısı · revizyon 1', {exact: true}).click();
+    await page.getByText('Ödüllü Tasarım Çağrısı', {exact: true}).click();
     await page.getByRole('button', {name: 'Fırsata bağla', exact: true}).first().click();
     await page.getByText('Kaydedildi.', {exact: true}).waitFor();
-    await page.getByText('Ödüllü Tasarım Çağrısı · revizyon 1', {exact: true}).click();
+    await page.getByText('Ödüllü Tasarım Çağrısı', {exact: true}).click();
     await page.getByText('Fırsata bağlandı.', {exact: true}).waitFor();
     await assertCleanScreen(page, 'M25 Rutinler');
 

@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import threading
 
 import workspace_tools as studio
 
@@ -179,6 +180,22 @@ def budget(db, work):
     return row[0] if row else None
 
 
+NO_CEILING = 1_000_000_000_000
+
+
+def allowance(db, work):
+    """L20 (Ö57, soru 7): eser başına model sınırı yok; bir işin önünde aylık bütçeden kalan vardır.
+    Eskiden kaydedilmiş bir eser sınırı duruyorsa (Ayarlar'dan kaldırılana kadar) o geçerlidir."""
+    cap = budget(db, work)
+    if cap is not None:
+        spent = db.execute("SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'",
+                           (work,)).fetchone()[0]
+        return max(0, cap - spent)
+    import autonomy_policy
+    status = autonomy_policy.budget_status(db)
+    return max(0, status['cap_micros'] - status['spent_micros']) if status['cap_micros'] > 0 else NO_CEILING
+
+
 def save_budget(db, data):
     work = studio.field(data, 'work', 32, False)
     if work:
@@ -193,15 +210,45 @@ def save_budget(db, data):
     return {'ok': True}
 
 
-def record(db, identity, work, subject, purpose, model, state, micros, note=''):
+def record(db, identity, work, subject, purpose, model, state, micros, note='', created=''):
     db.execute('INSERT INTO model_usage VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-               (identity, work, subject, purpose, model, state, micros, None, None, note, studio.stamp()))
+               (identity, work, subject, purpose, model, state, micros, None, None, note, created or studio.stamp()))
+
+
+class BudgetExceeded(RuntimeError):
+    """L5: aylık ücretli model bütçesi doldu; Meczup sahibe aşımı sorar (``butce_asimi``)."""
+
+
+class KotaPayi(RuntimeError):
+    """B2: arka plan sahibin ücretsiz payına girmez; iş sırasını bekler (hata değildir)."""
+
+
+_ARKA = threading.local()
+
+
+@contextmanager
+def arka_plan():
+    """Bu iş parçacığındaki ücretsiz çağrılar Atölye'nin kendiliğinden işidir (tarama, gündem, yorum, gece öğrenmesi). Sahibin
+    sohbeti, verdiği iş ve "bakıp döneceğim" dönüşü buraya girmez."""
+    before = getattr(_ARKA, 'on', False)
+    _ARKA.on = True
+    try:
+        yield
+    finally:
+        _ARKA.on = before
+
+
+NOT_PROCESSED = 'İşlenmedi'  # L5 (Ö46): 429/404 — istek işlenmedi, "Tamamlandı" sayılmaz
 
 
 @contextmanager
 def reserve(database, work, subject, purpose, model, maximum, *, required_cap=None, free_resource=None, now_iso=None):
+    """Çağrıdan önce kayıt ve bütçe kapısı. ``maximum == 0`` ücretsiz katman çağrısıdır (L5): aylık ücretli
+    tavana takılmaz, yalnız ücretsiz kaynak freni (%99) sayılır; ücretli çağrı o frene sayılmaz."""
     import math
     identity = studio.identifier()
+    paid = maximum != 0
+    over = False
     reason = ''
     now_str = now_iso or studio.stamp()
     with database() as db:
@@ -225,14 +272,14 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
             elif maximum > cap - spent:
                 reason = 'Model bütçesi bu istek için yetersiz. Ayarlar → Kurallar ve kurulum’dan sınırı kontrol et.'
         # K4 Layer 2: Enforce monthly and per-work spending caps from autonomy_settings when no explicit model_budgets cap overrides
-        if not reason and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
+        # L5 (soru 7): eser başı tavan kalktı; yalnız aylık tavan (ücretli çağrıya) uygulanır.
+        if not reason and paid and cap is None and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='autonomy_settings'").fetchone():
             k4 = db.execute('SELECT * FROM autonomy_settings WHERE id=1').fetchone()
             if k4:
                 k4 = dict(k4)
                 m_cap = int(k4['layer2_monthly_cap_micros'] or 0)
                 if m_cap > 0 and k4.get('overage_month') == now_str[:7]:
                     m_cap += max(0, int(k4.get('overage_extra_micros') or 0))  # S4 one-time owner overage
-                w_cap = int(k4['layer2_work_cap_micros'] or 0)
                 est = maximum if (type(maximum) is int and maximum > 0) else 0
                 if m_cap > 0:
                     month_spent = db.execute(
@@ -241,35 +288,42 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                     ).fetchone()[0]
                     if (est > 0 and month_spent + est > m_cap) or (month_spent >= m_cap and month_spent > 0):
                         reason = f"K4 aylık ücretli model üst sınırı (${m_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
-                if not reason and work and w_cap > 0:
-                    work_spent = db.execute(
-                        "SELECT COALESCE(SUM(micros),0) FROM model_usage WHERE work=? AND state NOT IN ('Bütçe bekliyor','cancelled')",
-                        (work,),
-                    ).fetchone()[0]
-                    if (est > 0 and work_spent + est > w_cap) or (work_spent >= w_cap and work_spent > 0):
-                        reason = f"K4 eser başı ücretli model üst sınırı (${w_cap / 1_000_000:.2f}) aşılıyor; sahip onayı gerekir."
-        tracked = free_resource if free_resource is not None else ('gemini_free' if str(model or '').startswith('gemini-') else '')
+                        over = True
+        tracked = free_resource if free_resource is not None else (
+            'gemini_free' if not paid and str(model or '').startswith('gemini-') else '')
+        free_gemini, held, used, cap_units = tracked == 'gemini_free', '', 0, 0
+        moment = datetime.fromisoformat(now_str)
+        moment = moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
         if not reason and tracked and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='orchestra_free_limits'").fetchone():
             lim = db.execute('SELECT label, period, limit_units, used_units, updated FROM orchestra_free_limits WHERE resource=?', (tracked,)).fetchone()
             if lim:
                 period = str(lim['period'] or 'daily').strip().lower()
                 prev_u = str(lim['updated'] or '')
                 reset = (
-                    (period == 'daily' and prev_u[:10] and prev_u[:10] != now_str[:10])
+                    (period == 'daily' and prev_u[:10] and _day_key(tracked, prev_u) != _day_key(tracked, now_str))
                     or (period == 'monthly' and prev_u[:7] and prev_u[:7] != now_str[:7])
                     or (period == 'hourly' and prev_u[:13] and prev_u[:13] != now_str[:13])
                 )
                 used = 0 if reset else int(lim['used_units'])
                 ceiling = max(1, math.floor(lim['limit_units'] * 0.99))
-                if used + 1 > ceiling:
+                cap_units = ceiling
+                if used + 1 > ceiling and not (free_gemini and getattr(_ARKA, 'on', False)):
                     reason = f"{lim['label']} ücretsiz sınırının %99 tavanına ({ceiling}/{lim['limit_units']}) ulaşıldı; ücretliye taşmadan durduruldu."
-                else:
-                    db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?',
-                               (used + 1, now_str, tracked))
-        record(db, identity, work, subject, purpose, model,
-               'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason)
+        if free_gemini and (not reason or used + 1 > cap_units > 0):  # geri çevrilen sahip çağrısı da ihtiyaçtır, ölçüye girer
+            import kota_saati
+            if getattr(_ARKA, 'on', False):
+                held = kota_saati.arka_plan_beklesin(db, model, cap_units, used, moment)
+            else:
+                kota_saati.sahip_cagirdi(db, model, moment)
+        if not reason and not held and cap_units:
+            db.execute('UPDATE orchestra_free_limits SET used_units=?, updated=? WHERE resource=?', (used + 1, now_str, tracked))
+        if not held:
+            record(db, identity, work, subject, purpose, model,
+                   'Bütçe bekliyor' if reason else 'Çalışıyor', maximum, reason, now_str)
+    if held:  # deftere satır yazılmaz: arka plan her turda yeniden dener
+        raise KotaPayi(held)
     if reason:
-        raise RuntimeError(reason)
+        raise (BudgetExceeded if over else RuntimeError)(reason)
     try:
         yield identity
     finally:
@@ -278,8 +332,39 @@ def reserve(database, work, subject, purpose, model, maximum, *, required_cap=No
                        ('Sağlayıcı kullanım bilgisi alınamadı. Tekrar denemeden önce kontrol et.', identity))
 
 
+def _day_key(resource, stamp):
+    """Günlük sayacın günü: Gemini ücretsiz kotası Pasifik gece yarısı yenilenir (L5 kota saati)."""
+    if resource == 'gemini_free':
+        try:
+            import kota_saati
+            moment = datetime.fromisoformat(stamp)
+            return kota_saati.quota_day(moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc))
+        except ValueError:
+            pass
+    return stamp[:10]
+
+
+def not_processed(database, identity, note):
+    """L5 (Ö46): sağlayıcı isteği reddetti (429/404); ücret yok, kayıt "Tamamlandı" değil."""
+    with database() as db:
+        if '429' in note:
+            _kota_say(db, identity, dolu=True)
+        db.execute("UPDATE model_usage SET state=?, micros=0, note=? WHERE id=? AND state='Çalışıyor'",
+                   (NOT_PROCESSED, note, identity))
+
+
+def _kota_say(db, identity, *, dolu=False):
+    """B2: ücretsiz Gemini çağrısının sonucu modelin günlük sayacına."""
+    import kota_saati
+    row = db.execute("SELECT model,micros,created FROM model_usage WHERE id=? AND state='Çalışıyor'", (identity,)).fetchone()
+    if row and row[1] == 0 and str(row[0]).startswith('gemini-'):
+        moment = datetime.fromisoformat(row[2])
+        kota_saati.cagri_sonucu(db, row[0], moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc), dolu=dolu)
+
+
 def finish(database, identity, micros, input_tokens=None, output_tokens=None, note=''):
     with database() as db:
+        _kota_say(db, identity)
         db.execute("""UPDATE model_usage SET state='Tamamlandı', micros=?, input_tokens=?,
                       output_tokens=?, note=? WHERE id=? AND state='Çalışıyor'""",
                    (micros, input_tokens, output_tokens, note, identity))

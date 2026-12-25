@@ -119,7 +119,8 @@ def preview(database,root,data,secret,model):
     with database() as db:
         source=target(db,root,data)
         cap=model_usage.budget(db,source['work'])
-        if not cap:raise ValueError('Medya denetimi için pozitif eser model bütçesi belirle.')
+        left=model_usage.allowance(db,source['work'])
+        if not left:raise ValueError('Model bütçesi doldu; medya denetimi yapılamadı.')
         creative=projects.creative_preferences(db,source['work'])
         episode=episodes.model_context(db,source['work'],root,include_text=data.get('include_episode_text') is True)
         plan_sha=episodes.plan_fingerprint(db,source['work'])
@@ -157,7 +158,7 @@ def preview(database,root,data,secret,model):
                     'creative_preferences':creative,'episode':episode,'criteria':criteria},ensure_ascii=False))
             byte_bound=len(prompt.encode())+sum(row['bytes']+8192 for row in samples)
             maximum=model_usage.estimate(model,byte_bound,model_usage.OUTPUT_LIMIT)
-            if maximum is None or maximum>cap:raise ValueError('Örneklerin model rezervasyonu eser bütçesini aşıyor. Aralığı/kare sayısını azalt.')
+            if maximum is None or maximum>left:raise ValueError('Örneklerin model rezervasyonu kalan bütçeyi aşıyor. Aralığı/kare sayısını azalt.')
             prepared={'id':identity,'source':source,'coverage':extracted,'samples':samples,'creative_preferences':creative,
                 'episode_sha256':plan_sha,'model':model,'budget_micros':cap,'maximum_micros':maximum,'prompt':prompt,
                 'tariff_fingerprint':model_usage.rate_fingerprint(model)}

@@ -80,15 +80,12 @@ class Gel026A4ModelLadderTests(unittest.TestCase):
         with atolye.database() as db:
             self.assertEqual(model_learning.level(db, 'Kurgu', 'Video Kurgucusu', 'altyazi'), 2)
 
-        # Level 2 -> 0-token yerel şablon (hiç model_draft yok, doğrudan specialist_synthesis)
+        # L4 (K1): basamak 2'de de 0-token yerel şablon yazılmaz; iş Flash-Lite'ta kalır (gerçek model).
         nxt = self._run_round(goal, room='Kurgu', agent='Video Kurgucusu')
-        ops = self._ops(nxt['run'])
-        self.assertEqual([o['tool'] for o in ops], ['specialist_synthesis'])
-        with atolye.database() as db:
-            calls = db.execute("SELECT model,tier,level,outcome FROM learning_calls WHERE run=?", (nxt['run'],)).fetchall()
-            self.assertEqual(len(calls), 1)
-            self.assertEqual((calls[0]['model'], calls[0]['tier'], calls[0]['level'], calls[0]['outcome']),
-                             ('', 'local', 2, 'approved'))
+        agent_ops = [json.loads(o['args']) for o in self._ops(nxt['run'])
+                     if o['tool'] == 'model_draft' and json.loads(o['args']).get('_agent_step')]
+        self.assertTrue(agent_ops and all(a['model'] == LITE for a in agent_ops))
+        self.assertNotIn('specialist_synthesis', [o['tool'] for o in self._ops(nxt['run'])])
 
     def test_creative_jobs_never_descend_even_after_many_approvals(self):
         for idx, (room, agent, goal) in enumerate((
@@ -156,7 +153,7 @@ class Gel026A4ModelLadderTests(unittest.TestCase):
             'özet': 'Kademeli plan',
         }, ensure_ascii=False))
         self.assertEqual(parsed['tiers']['Redaktör'], 'standard')  # Pro odada engellenir
-        self.assertEqual(parsed['tiers']['Kurgu'], 'local')
+        self.assertEqual(parsed['tiers']['Kurgu'], 'cheap')  # L4: 'yerel' kademe yok, en ucuz modele iner
         self.assertEqual(parsed['tiers']['social'], 'cheap')
 
         # Yaratıcı işe Meczup yanlışlıkla 'yerel' yazsa bile stage_operations bunu yerel şablona indirmez.

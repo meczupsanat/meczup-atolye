@@ -4,41 +4,6 @@
 
 const MEMORY_API = '/api/hafiza-katmanlari';
 
-function memorySeedCard(seed, reload) {
-  const card = element('article', '', 'studio-record memory-seed');
-  card.append(element('h3', 'Başlangıç hafızası · ' + seed.items.length + ' karar'),
-              element('p', seed.notice, 'sub'));
-  const list = element('ul', '', 'memory-seed-list');
-  const boxes = [];
-  for (const item of seed.items) {
-    const row = element('li');
-    const box = studioControl('input', {type: 'checkbox', checked: true});
-    box.dataset.seed = String(item.seed_no);
-    boxes.push(box);
-    const label = element('label');
-    label.append(box, element('strong', ' ' + item.title + ' '), element('span', '· ' + item.scope_label, 'sub'));
-    row.append(label, element('p', item.note, 'sub'));
-    list.append(row);
-  }
-  const load = studioButton('Seçilenleri onaylı karar olarak yükle', async () => {
-    const exclude = boxes.filter(b => !b.checked).map(b => Number(b.dataset.seed));
-    const result = await api(MEMORY_API, {action: 'seed_load', confirmed: true, exclude});
-    notify(result.seed.loaded_now + ' karar yüklendi. Her biri tek dokunuşla geri alınabilir.');
-    byId('memory-seed-strip')?.remove();
-    reload();
-  });
-  const decline = studioButton('Yükleme, boş başla', async () => {
-    if (!await askInline('Başlangıç hafızası yüklenmesin mi? Bu seçim kalıcıdır; kararları sonra elle ekleyebilirsin.',
-      decline, 'Boş başla', 'Vazgeç')) return;  // M8: sayfa içi onay
-    await api(MEMORY_API, {action: 'seed_decline'});
-    byId('memory-seed-strip')?.remove();
-    reload();
-  });
-  card.append(list, element('div', '', 'studio-actions'));
-  card.lastChild.append(load, decline);
-  return card;
-}
-
 const MEMORY_SCOPES = [['work', 'Tek eser'], ['series', 'Seri'], ['room', 'Oda'], ['channel', 'Kanal geneli'], ['book', 'Kitap']];
 
 // S23: one scope picker for legacy moves and room-chat decisions. A single-work
@@ -138,7 +103,7 @@ function memoryAutomaticNotice(automatic) {
   const opened = automatic.text_opened || [];
   if (opened.length) notify('Kitap kuralları sadeleşti: ' + opened.map(o => o.title).join(', ') +
     ' için yapay zekâ artık tam metni görüyor (yalnız ücretli kanaldan; ücretsiz katmana gitmez). ' +
-    'Kamuya açık metinde dize sınırı sürüyor. Eser → Otonomi kuralları → "Eski kalkana dön" ile tek dokunuşla geri alınır.');
+    'Kamuya açık metinde dize sınırı sürüyor. Eser → elle yap → Kitap metni → "Eski kalkana dön" ile tek dokunuşla geri alınır.');
 }
 
 function memoryLegacyCard(items, reload) {
@@ -339,55 +304,67 @@ function renderMemorySection(options = {}) {
   const host = element('div', '', 'studio-list');
   if (!options.untitled) wrap.append(element('h2', 'Hafıza · kararlar, dersler, gündem'));
   wrap.append(host);
+  let shown = '';
   const load = async () => {
     const data = await api(MEMORY_API);
     if (!wrap.isConnected) return;
     host.replaceChildren();
-    if (data.seed && data.seed.state === 'pending') host.append(memorySeedCard(data.seed, load));
-    const stillWaiting = (data.seed && data.seed.state === 'pending') || (data.legacy || []).length ||
+    const stillWaiting = (data.legacy || []).length ||
       ((data.series && data.series.suggestions) || []).length;
     if (!stillWaiting) byId('memory-seed-strip')?.remove();
-    if (data.legacy && data.legacy.length) host.append(memoryLegacyCard(data.legacy, load));
     memoryAutomaticNotice(data.automatic);
-    if (data.series && (data.series.suggestions.length || data.series.unlinked.length || data.series.linked.length))
-      host.append(memorySeriesCard(data.series, load));
+    // L20 (Ö28): bölümler sekmede, aynı anda biri açık.
     const decisions = element('article', '', 'studio-record');
     const active = data.decisions.filter(d => d.state === 'active').length;
     const waiting = data.decisions.filter(d => d.state === 'proposed').length;
-    decisions.append(element('h3', 'Kararlar · ' + active + ' geçerli' + (waiting ? ' · ' + waiting + ' onay bekliyor' : '')),
-      element('p', 'Kararlar yalnız senin onayınla geçerli olur ve yalnız kendi kapsamında çağrılır. ' +
-        'Her iş başlamadan ilgili kararlar yerelde aranır (0 token); çelişki varsa iş başlamadan uyarılırsın.', 'sub'));
+    decisions.append(element('h3', 'Kararlar · ' + active + ' geçerli' + (waiting ? ' · ' + waiting + ' onay bekliyor' : '')));
     const list = element('ul', '', 'memory-decisions');
     for (const item of data.decisions) list.append(memoryDecisionRow(item, load));
     if (!data.decisions.length) list.append(element('li', 'Henüz kayıtlı karar yok.', 'sub'));
-    decisions.append(list, memoryDecisionForm(data, load));
-    host.append(decisions, memoryAgendaBlock(data, load), memoryDigestBlock(data.digest));
+    decisions.append(list, elleSecenekler(memoryDecisionForm(data, load)));
+    const links = [];
+    if (data.legacy && data.legacy.length) links.push(memoryLegacyCard(data.legacy, load));
+    if (data.series && (data.series.suggestions.length || data.series.unlinked.length || data.series.linked.length))
+      links.push(memorySeriesCard(data.series, load));
+    const tabs = [['Kararlar', [decisions]], ['Gündem', [memoryAgendaBlock(data, load)]], ['Haftalık özet', [memoryDigestBlock(data.digest)]],
+      ...(links.length ? [['Bağlar', links]] : []), ...(options.extra ? [[options.extra[0], [options.extra[1]]]] : [])];
+    const bar = element('div', '', 'memory-tabs'), body = element('div');
+    bar.setAttribute('role', 'tablist');
+    const show = name => {
+      shown = name;
+      for (const tab of bar.children) tab.setAttribute('aria-selected', String(tab.textContent === name));
+      body.replaceChildren(...tabs.find(([label]) => label === name)[1]);
+    };
+    for (const [label] of tabs) {
+      const tab = element('button', label);
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.addEventListener('click', () => show(label));
+      bar.append(tab);
+    }
+    host.append(bar, body);
+    show(tabs.some(([label]) => label === shown) ? shown : stillWaiting && links.length ? 'Bağlar' : 'Kararlar');
   };
   load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error')));
   return wrap;
 }
 
 async function maybeShowMemorySeed() {
-  // S6: on first open a non-blocking strip invites the owner to review the
-  // starting memory. Nothing loads until the owner approves in the panel.
+  // S23/S24: a non-blocking strip for legacy decision notes and series-link suggestions.
   try {
     const data = await api(MEMORY_API);
     memoryAutomaticNotice(data.automatic);
     if (byId('memory-seed-strip')) return;
-    const seedPending = data.seed && data.seed.state === 'pending';
-    // S23/S24: legacy decision notes and series-link suggestions wait here too.
     const waiting = (data.legacy || []).length + ((data.series && data.series.suggestions) || []).length;
-    if (!seedPending && !waiting) return;
+    if (!waiting) return;
     const strip = element('div', '', 'memory-seed-strip');
     strip.id = 'memory-seed-strip';
     strip.setAttribute('role', 'status');
-    const label = seedPending ? 'Başlangıç hafızası onay bekliyor · ' + data.seed.items.length + ' karar'
-      : 'Hafıza önerisi bekliyor · ' + waiting;
-    strip.append(studioButton(label, async () => {
-        const panel = studioSection(seedPending ? 'Başlangıç hafızası' : 'Hafıza');
+    strip.append(studioButton('Hafıza önerisi bekliyor · ' + waiting, async () => {
+        const panel = studioSection('Meczup’un Hafızası');
         panel.append(renderMemorySection({untitled: true}));
     }));
     const bar = byId('top-status-bar');
     if (bar) bar.append(strip);
-  } catch (error) { /* the management panel still shows the starting memory */ }
+  } catch (error) { /* the management panel still shows them */ }
 }

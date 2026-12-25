@@ -8,7 +8,7 @@ const rooms = {
   },
   "Redaktör": {
     "name": "Yazı Atölyesi",
-    "description": "Şiir ve kitap taslağından baskı provasına kadar metinle çalışır. Pilot ajanı: Redaktör. Roller: Şair, Yazar, Editör, Redaktör, Mizanpajcı, Kitap Yayıncısı.",
+    "description": "Şiir ve kitap taslağından baskı provasına kadar metinle çalışır. Pilot ajanı: Redaktör. Roller: Şair, Yazar, Editör, Redaktör, Mizanpajcı.",
     "working": true
   },
   "Müzisyen": {
@@ -27,18 +27,18 @@ const rooms = {
     "working": true
   },
   "social": {
-    "name": "Sosyal Medya Odası",
-    "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Yayıncısı, Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
+    "name": "Sosyal Medya",
+    "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
     "working": true
   },
   "marketing": {
-    "name": "Reklam ve Pazarlama Odası",
-    "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, ASO ve Mobil Reklam Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı, Tanıtım İş Birlikleri Uzmanı.",
+    "name": "Pazarlama",
+    "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı.",
     "working": true
   },
   "mail": {
-    "name": "İş Birlikleri ve Yazışma",
-    "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu, Sponsorluk Sorumlusu.",
+    "name": "İş Birlikleri",
+    "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu.",
     "working": true
   },
   "ledger": {
@@ -53,7 +53,7 @@ const rooms = {
   },
   "analysis": {
     "name": "Analiz Masası",
-    "description": "Kendi içeriklerimizin performansını izler ve dışarıdaki gelişmeleri içerik fırsatı açısından inceler. Roller: Performans Analisti, Gündem Editörü, Fırsat Takipçisi.",
+    "description": "Kendi içeriklerimizin performansını izler ve dışarıdaki gelişmeleri içerik fırsatı açısından inceler. Roller: Performans Analisti, Fırsat Takipçisi.",
     "working": true
   }
 };
@@ -331,6 +331,36 @@ function button(label, action) {
   return node;
 }
 
+// L20 (Ö10): mesaj ve yazma satırı düğmeleri yazı yerine simge taşır; adı aria-label ve ipucunda kalır.
+const SIMGE = {
+  kopyala: '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  seslendir: '<path d="M4 10v4h3.5L12 18V6L7.5 10z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>',
+  durdur: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
+  talimat: '<path d="M4 7h9M4 12h6M4 17h5"/><path d="M13 16.5h7M17 13l3.5 3.5L17 20"/>',
+  sec: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>',
+  secili: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.5 12.2l2.5 2.5 4.8-5.4"/>',
+  dosya: '<path d="M18.5 11.5l-6.6 6.6a4 4 0 0 1-5.7-5.7l7.3-7.3a2.7 2.7 0 0 1 3.8 3.8l-7.2 7.2a1.3 1.3 0 0 1-1.9-1.9l6.2-6.2"/>',
+  ayar: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/>',
+  mikrofon: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
+  harita: '<circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="6" r="1.7"/><circle cx="19" cy="6" r="1.7"/><circle cx="5" cy="18" r="1.7"/><circle cx="19" cy="18" r="1.7"/><path d="M10 10.2L6.3 7.1M14 10.2l3.7-3.1M10 13.8l-3.7 3.1M14 13.8l3.7 3.1"/>'
+};
+function simgeli(node, name, label = node.textContent) {
+  const template = document.createElement('template');
+  template.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SIMGE[name] + '</svg>';
+  node.replaceChildren(template.content);
+  node.setAttribute('aria-label', label);
+  node.title = label;
+  node.classList.add('simge');
+  return node;
+}
+
+// L20 (Ö18): dosya seçicinin tarayıcı dilindeki yazısı yerine stil.css'teki "Dosya seç"; seçilenin adı yanında yazar.
+document.addEventListener('change', event => {
+  const input = event.target;
+  if (input.matches?.('input[type=file]')) input.dataset.secilen = [...input.files].map(file => file.name).join(', ');
+});
+
 // M8: window.confirm yerine sayfa içi onay satırı. Android kabuğu (WebView) tarayıcı onay penceresini
 // göstermiyordu; soru sorulmadan "hayır" sayılıyordu (ör. kabulde "Baştan başla" hiç çalışmadı). Satır,
 // soran düğmenin hemen altında (bağlamsızsa ekranın altında) açılır; aynı anda tek satır olur, Esc vazgeçer.
@@ -353,7 +383,7 @@ function askInline(question, anchor, yesLabel = 'Evet', noLabel = 'Vazgeç') {
     const no = button(noLabel, () => done(false));
     no.className = 'quiet';
     row.addEventListener('inline-cancel', () => done(false));
-    row.addEventListener('keydown', event => { if (event.key === 'Escape') done(false); });
+    row.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); done(false); } });  // L20: Esc yalnız soruyu kapatır, arkadaki pencereyi değil
     const actions = element('div', '', 'inline-confirm-actions');
     actions.append(yes, no);
     row.append(element('p', question), actions);
@@ -531,7 +561,7 @@ function render() {
   byId('active').textContent = activeParts.join(' · ');
   const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
   byId('pending').textContent = roomPending + ' onay bekliyor';
-  if (isPhone) window.phonePendingTasks = pending;  // S9: Onay sayısına telefon.js ekler
+  if (isPhone) window.phonePendingTasks = pending;  // S9: telefonda ajan kuyruğu yalnız iş varken görünür
   byId('open-tasks').textContent = pending ? 'İşler · ' + pending + ' onay' : 'İşler';
   if (chosenAgent) renderAgentWork(chosenAgent);
 
@@ -587,33 +617,16 @@ async function refresh() {
     if (!isPhone) {
       const topBar = byId('top-status-bar');
       const livePill = byId('atelier-live-status');
-      const focusSelect = byId('active-work-focus');
       if (topBar) topBar.hidden = false;
-      if (focusSelect && Array.isArray(works)) {
-        const curFocus = window.activeFocusWork || '';
-        const focusSig = works.map(w => w.id + ':' + w.title).join('|');
-        if (focusSelect.dataset.sig !== focusSig) {
-          focusSelect.dataset.sig = focusSig;
-          focusSelect.replaceChildren(new Option('Odak: Tüm eserler', ''), ...works.map(w => new Option('Odak: ' + w.title, w.id)));
-          if ([...focusSelect.options].some(o => o.value === curFocus)) focusSelect.value = curFocus;
-        }
-      }
       if (livePill) {
         const runningTasks = (data.tasks || []).filter(t => ['Kuyrukta', 'Çalışıyor'].includes(t.state)).length;
-        const approvalTasks = (data.tasks || []).filter(t => t.state === 'Onay bekliyor').length;
         const activeRooms = Number(data.activeRoomsCount || 0);
         const activeAgents = Number(data.activeAgentsCount || 0);
         const activeJobs = nextRoomJobs + nextRuns + runningTasks;
         const pendingMeczup = Number(data.pendingMeczupApprovals || 0);
-        const pendingToday =
-          Number(data.pendingCharacterPosts || 0) +
-          Number(data.pendingComments || 0) +
-          Number(data.pendingPublications || 0) +
-          Number(data.pendingResearchPitches || 0) +
-          Number(data.pendingSpecialistSuggestions || 0) +
-          Number(data.pendingSkillGrowth || 0) +
-          Number(data.pendingTrustSuggestions || 0);
-        const totalApprovals = pendingMeczup + pendingToday + approvalTasks;
+        // L7 (K3): onay sayısı sunucudan tek sayı (Bugün ve telefonla aynı); zincire bağlı ekip işi ayrıca sayılmaz.
+        const totalApprovals = Number(data.approvalsTotal || 0);
+        const pendingToday = Math.max(0, totalApprovals - pendingMeczup);
         // S12 (c): üst çubuk AKTİF ÇALIŞANLARI gösterir; boşta "Sakin · 10 oda hazır".
         const live = data.liveStatus || {};
         const base = live.label || (activeJobs
@@ -624,7 +637,7 @@ async function refresh() {
         livePill.classList.toggle('is-busy', Boolean(live.jobs || (live.active_rooms || []).length));
         livePill.title = 'Şu an çalışan odalar, ajanlar ve işler; bekleyen onaylar. Dokununca ayrıntı.';
         window.latestTopApprovals = {meczup: pendingMeczup, todayInbox: pendingToday, total: totalApprovals,
-          activeJobs: Number(live.jobs ?? activeJobs)};
+          activeJobs: Number(live.jobs ?? activeJobs), stopped: Number(live.stopped || 0)};
         const modelPill = byId('model-status');
         const model = data.modelStatus || {label: data.gemini ? 'Gemini bağlı' : 'Model bağlı değil · yerel çalışma', level: data.gemini ? 'ok' : 'off'};
         if (modelPill) {
@@ -639,9 +652,10 @@ async function refresh() {
           todayBtn.setAttribute('aria-label', 'Bugün' + (totalApprovals ? ' · ' + totalApprovals + ' onay bekliyor' : ''));
         }
       }
-      if (firstConnection && typeof window.refreshPersonalHome === 'function') window.refreshPersonalHome();
+      if (firstConnection && typeof showMeczupChat === 'function') showMeczupChat('', false, false).catch(error => notify(error.message, true));
     }
-    const next = JSON.stringify(data.tasks);
+    window.latestAgentJobs = data.agentJobs || [];  // L7 (K9): ajan kartı
+    const next = JSON.stringify([data.tasks, window.latestAgentJobs]);
     if (next !== signature || liveChanged) { tasks = data.tasks; signature = next; render(); }
   } catch (error) {
     byId('connection').textContent = 'Bağlantı yok';
@@ -680,11 +694,6 @@ function openDesk(panel, label) {
     else dialog.show();
   }
 }
-// M17 (GEL-026-A2): ayrı görev formu yok. "Yeni talimat" Meczup sohbetini açar; oda ve ajana iş kendi
-// sohbetinde emir kipiyle verilir (tek kutu + köşede model).
-byId('toggle-composer').addEventListener('click', () => {
-  if (typeof showMeczupChat === 'function') showMeczupChat('');
-});
 const deskDialog = byId('desk-dialog');
 deskDialog.addEventListener('pointerdown', () => {
   if (typeof chatWorkspace !== 'undefined') chatWorkspace.raise(deskDialog);
@@ -853,21 +862,21 @@ const roomButtons = new Map();
 let roomQueue;
 let chosenAgent = null;
 let agentAnchor = null;
-const compactGraph = matchMedia("(max-width: 780px)");
+// L20: harita artık ekranın bir bölümünde; dar yerleşimi pencere değil haritanın kendi genişliği belirler.
+const compactGraph = {get matches() { const width = byId('room-graph').clientWidth; return width > 0 && width < 640; }};
 const outerRooms = ['Tasarı', 'Müzisyen', 'Kurgu', 'social', 'marketing', 'analysis', 'finance', 'ledger', 'mail', 'Redaktör'];
 roomQueue = [...outerRooms];
-const graphLabels = {social:'Sosyal Medya', marketing:'Pazarlama', mail:'İş Birlikleri'};
 const agentIcons = {
-  'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤', 'Kitap Yayıncısı':'↥',
+  'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤',
   'Müzisyen':'♫', 'Aranjör':'♯', 'Ses Prodüktörü':'≋', 'Müzik Yayıncısı':'♬',
   'Ressam':'◈', 'Görsel Yönetmen':'◐', 'Video Kurgucusu':'▸',
-  'Proje Yürütücüsü':'▦', 'Araştırmacı':'⌕', 'Sosyal Medya Yayıncısı':'⇗',
+  'Proje Yürütücüsü':'▦', 'Araştırmacı':'⌕',
   'Sosyal Medya Koordinatörü':'⌘', 'YouTube':'▸', 'Instagram':'◉', 'TikTok':'♪', 'X':'𝕏',
-  'Gelen Kutusu Sorumlusu':'✉︎', 'İş Birliği Sorumlusu':'↔', 'Sponsorluk Sorumlusu':'◇',
+  'Gelen Kutusu Sorumlusu':'✉︎', 'İş Birliği Sorumlusu':'↔',
   'Bütçe Takipçisi':'₺', 'Borsa Takibi · İleride':'⌁', 'Al-Sat Botu · İleride':'↕',
-  'Kampanya Stratejisti':'✷', 'SEO ve GEO Uzmanı':'⌕', 'ASO ve Mobil Reklam Uzmanı':'▣',
-  'Reklam ve Bütçe Uzmanı':'₺', 'AdSense ve Gelir Uzmanı':'↗', 'Tanıtım İş Birlikleri Uzmanı':'↔',
-  'Makro Analist':'⌁', 'Strateji Araştırmacısı':'↕', 'Performans Analisti':'▥', 'Gündem Editörü':'▤', 'Fırsat Takipçisi':'✦'
+  'Kampanya Stratejisti':'✷', 'SEO ve GEO Uzmanı':'⌕',
+  'Reklam ve Bütçe Uzmanı':'₺', 'AdSense ve Gelir Uzmanı':'↗',
+  'Makro Analist':'⌁', 'Strateji Araştırmacısı':'↕', 'Performans Analisti':'▥', 'Fırsat Takipçisi':'✦'
 };
 const branchText = {
   Redaktör:'A · a · e · z · A · a · e', Müzisyen:'♪ · ♫ · ♩ · ♪ · ♫',
@@ -915,16 +924,17 @@ function graphBranch(key, start, end, sequence, index, focused, agent) {
 
 function paintGraph(key, agents) {
   const focused = key !== 'Meczup';
+  const tall = compactGraph.matches && byId('room-graph').clientHeight > 520;  // L20: harita dar ve uzun sütunda
   const narrow = focused && compactGraph.matches;
   const graph = byId('room-graph');
   graphHeight = narrow ? 760 : 460;
   graph.classList.toggle('is-focused', focused);
   graph.classList.toggle('is-narrow', narrow);
-  const root = focused ? (narrow ? {x:360, y:177} : {x:184, y:228}) : graphCenter;
-  const roomCenter = narrow ? {x:360, y:482} : {x:493, y:194};
+  const root = focused ? (narrow ? {x:360, y:196} : {x:184, y:228}) : graphCenter;
+  const roomCenter = narrow ? {x:360, y:530} : {x:493, y:194};
   const hub = byId('graph-hub');
   hub.dataset.graphRoom = 'Meczup';
-  hub.disabled = !focused;
+  hub.disabled = false;  // L20: oda haritasında dokununca Meczup sohbeti açılır
   hub.setAttribute('aria-label', focused ? 'Meczup ve tüm odalara dön' : 'Meczup');
   byId('back-to-rooms').hidden = !focused;
   placeGraphNode(hub, root);
@@ -937,8 +947,8 @@ function paintGraph(key, agents) {
     const angle = focused
       ? ((narrow ? 145 : 55) + slot * 250 / (neighboringRooms.length - 1)) * Math.PI / 180
       : slot * 2 * Math.PI / outerRooms.length - Math.PI / 2;
-    const radiusX = focused ? (narrow ? 220 : 132) : 248;
-    const radiusY = focused ? 133 : 157;
+    const radiusX = focused ? (narrow ? 250 : 132) : tall ? 268 : 248;
+    const radiusY = focused ? (narrow ? 142 : 133) : tall ? 178 : 157;
     const end = room === key ? roomCenter : {
       x:root.x + radiusX * Math.cos(angle), y:root.y + radiusY * Math.sin(angle)
     };
@@ -958,7 +968,7 @@ function paintGraph(key, agents) {
     const angle = agents.length === 1 ? (narrow ? Math.PI / 2 : 0)
       : ((narrow ? -38 : -132) + index * (narrow ? 256 : 264) / (agents.length - 1)) * Math.PI / 180;
     const end = {
-      x:roomCenter.x + (narrow ? 220 : 135) * Math.cos(angle),
+      x:roomCenter.x + (narrow ? 230 : 135) * Math.cos(angle),
       y:roomCenter.y + (narrow ? 114 : 125) * Math.sin(angle)
     };
     const icon = agentIcons[name] || '◇';
@@ -1012,7 +1022,7 @@ function initializeGraph() {
     node.setAttribute('aria-label', rooms[key].name);
     node.setAttribute('aria-controls', 'graph-agents');
     node.append(element('span', roomSymbols[key], 'graph-icon'),
-      element('span', graphLabels[key] || rooms[key].name, 'graph-label'));
+      element('span', rooms[key].name, 'graph-label'));
     roomButtons.set(key, node);
     byId('graph-nodes').append(node);
   }
@@ -1035,6 +1045,7 @@ function selectRoom(key, moveFocus = false) {
   byId('map-title').textContent = key === 'Meczup' ? 'Çalışma odaları' : room.name;
   byId('queue-title').textContent = key === 'Meczup' ? 'Görevler' : room.name + ' görevleri';
   closeAgent();
+  renderRoomAbout(key).catch(() => {});
   paintGraph(key, roomAgents(key));
   if (moveFocus) (roomButtons.get(previous) || byId('graph-nodes').querySelector('button'))?.focus({preventScroll:true});
   // Oda açılınca "Odaya görev ver / Odayla konuş" satırı görünür alana gelsin (bölüm kaydırılmışsa gizli kalıyordu).
@@ -1061,23 +1072,29 @@ function showTasks() {
 }
 
 const activeJobStates = new Set(['Kuyrukta', 'Çalışıyor', 'Onay bekliyor']);
-const jobDay = new Intl.DateTimeFormat('en-CA', {year:'numeric', month:'2-digit', day:'2-digit'});
-const jobTime = new Intl.DateTimeFormat('tr-TR', {dateStyle:'medium', timeStyle:'short'});
+const jobTime = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeStyle:'short'});
 
-function jobDateKey(value) {
-  const parts = Object.fromEntries(jobDay.formatToParts(new Date(value)).map(part => [part.type, part.value]));
-  return parts.year + '-' + parts.month + '-' + parts.day;
-}
 
-function agentJob(task, showDate = false) {
-  const item = button('', () => {
+// L7 (K9): ajan kartındaki iş — eski ajan görevi ya da sohbetten/Meczup zincirinden verilen ekip işi
+// (``job.chat``: dokununca sonucun döndüğü sohbet açılır).
+function openAgentEntry(entry) {
+  if (!entry.agent) {
     showTasks();
-    const card = Array.from(byId('task-list').children).find(entry => entry.dataset.id === task.id);
+    const card = Array.from(byId('task-list').children).find(item => item.dataset.id === entry.id);
     if (card) {
       card.open = true;
       card.scrollIntoView({block:'nearest'});
     }
-  });
+    return;
+  }
+  const scope = entry.chat ? entry.chat.split(':') : null;
+  if (scope && scope.length === 4 && typeof showConversation === 'function') return showConversation(scope[2], scope[3], scope[1]);
+  if (typeof openTodayItem === 'function') return openTodayItem(entry.run ? {kind: 'hierarchy', id: entry.run, work: entry.work}
+    : {kind: 'team', id: entry.id, work: entry.work});
+}
+
+function agentJob(task, showDate = false) {
+  const item = button('', () => openAgentEntry(task));
   item.className = 'agent-job';
   const status = showDate ? task.state + ' · ' + jobTime.format(new Date(task.created)) : task.state;
   item.append(element('span', task.title), element('small', status));
@@ -1087,22 +1104,22 @@ function agentJob(task, showDate = false) {
 function renderAgentWork(name) {
   const canAssign = activeAgents.has(name);
   const entries = canAssign ? tasks.filter(task => task.roles.includes(agentTaskRole(name))) : [];
+  const teamJobs = (window.latestAgentJobs || []).filter(job => job.agent === name);
   const work = byId('agent-work');
-  const current = entries.filter(task => activeJobStates.has(task.state));
-  work.replaceChildren(...(current.length ? current.map(task => agentJob(task)) : [
-    element('p', canAssign ? 'Şu anda açık iş yok.' : 'Görev akışı henüz bağlı değil.')
+  const current = [...teamJobs.filter(job => job.active).map(job => agentJob(job)),
+    ...entries.filter(task => activeJobStates.has(task.state)).map(task => agentJob(task))];
+  work.replaceChildren(...(current.length ? current : [
+    element('p', 'Şu anda açık iş yok.')
   ]));
 
   const history = byId('agent-history');
-  history.hidden = !canAssign;
-  const date = byId('agent-date').value;
-  byId('agent-clear-date').hidden = !date;
-  const earlier = entries.filter(task => !activeJobStates.has(task.state) &&
-    (!date || jobDateKey(task.created) === date));
+  history.hidden = !canAssign && !teamJobs.length;
+  const earlier = [...teamJobs.filter(job => !job.active).map(job => agentJob(job, true)),
+    ...entries.filter(task => !activeJobStates.has(task.state)).map(task => agentJob(task, true))];
   const list = byId('agent-history-list');
   const scroll = list.scrollTop;
-  list.replaceChildren(...(earlier.length ? earlier.map(task => agentJob(task, true)) : [
-    element('p', date ? 'Bu tarihte kayıtlı iş yok.' : 'Henüz geçmiş iş yok.')
+  list.replaceChildren(...(earlier.length ? earlier : [
+    element('p', 'Henüz geçmiş iş yok.')
   ]));
   list.scrollTop = scroll;
   positionAgentBubble();
@@ -1115,15 +1132,22 @@ function positionAgentBubble() {
   const anchor = agentAnchor.getBoundingClientRect();
   const width = bubble.offsetWidth;
   const height = bubble.offsetHeight;
-  const above = anchor.top - graph.top - height - 8;
-  const below = anchor.bottom - graph.top + 8;
-  const preferAbove = anchor.top - graph.top < graph.height / 2;
-  const aboveFits = above >= 8;
-  const belowFits = below + height <= graph.height - 8;
-  const y = aboveFits && (preferAbove || !belowFits) ? above : below;
-  const x = anchor.left + (anchor.width - width) / 2 - graph.left;
-  bubble.style.setProperty('--agent-left', Math.max(8, Math.min(x, graph.width - width - 8)) + 'px');
-  bubble.style.setProperty('--agent-top', Math.max(8, Math.min(y, graph.height - height - 8)) + 'px');
+  // L20 (Ö25): kart ajanın dört yanından ve haritanın boş köşelerinden, düğümleri en az örten yere oturur.
+  const left = anchor.left - graph.left, top = anchor.top - graph.top;
+  const midX = left + (anchor.width - width) / 2;
+  const spots = [[midX, top + anchor.height + 8], [midX, top - height - 8], [left + anchor.width + 8, top], [left - width - 8, top],
+    [graph.width - width - 8, 8], [graph.width - width - 8, graph.height - height - 8]];
+  const nodes = [...document.querySelectorAll('#room-graph .graph-node')].map(node => node.getBoundingClientRect());
+  let best = null;
+  for (const [wantX, wantY] of spots) {
+    const x = Math.max(8, Math.min(wantX, graph.width - width - 8)), y = Math.max(8, Math.min(wantY, graph.height - height - 8));
+    const covered = nodes.reduce((sum, node) => sum +
+      Math.max(0, Math.min(x + width, node.right - graph.left) - Math.max(x, node.left - graph.left)) *
+      Math.max(0, Math.min(y + height, node.bottom - graph.top) - Math.max(y, node.top - graph.top)), 0);
+    if (!best || covered < best.covered - 1) best = {x, y, covered};
+  }
+  bubble.style.setProperty('--agent-left', best.x + 'px');
+  bubble.style.setProperty('--agent-top', best.y + 'px');
 }
 
 function selectAgent(name, selected) {
@@ -1135,137 +1159,99 @@ function selectAgent(name, selected) {
   }
   byId('agent-name').textContent = name;
   byId('agent-history').open = false;
-  byId('agent-date').value = '';
   const bubble = byId('agent-detail');
   agentWindow?.use(JSON.stringify([selectedRoom, name]), true);
   bubble.hidden = false;
+  byId('agent-about').replaceChildren();
   renderAgentWork(name);
+  // L20 (Ö25): kart önce ajanın ne yaptığını söyler; karnesi ve açık becerileri altında.
+  api(queryPath('/api/oda-kart', {room:selectedRoom, agent:name})).then(card => {
+    if (chosenAgent !== name) return;
+    const about = [element('p', card.work, 'agent-does')];
+    if (card.record) about.push(element('p', card.record));
+    if (card.skills?.length) about.push(element('p', 'Becerileri: ' + card.skills.join(', ')));
+    byId('agent-about').replaceChildren(...about);
+    positionAgentBubble();
+  }).catch(() => {});
+}
+
+// L20 (Ö25): oda ekranı odanın işini, elindeki işi ve Araştırmacı'nın odaya verdiği son bulguları söyler.
+async function renderRoomAbout(key) {
+  const box = byId('room-about');
+  box.hidden = true;
+  if (key === 'Meczup' || !connected) return;
+  const card = await api(queryPath('/api/oda-kart', {room:key}));
+  if (selectedRoom !== key) return;
+  const lines = [element('p', card.work + (card.record ? ' ' + card.record : ''), 'room-does')];
+  if (card.active.length) lines.push(element('p', 'Sürüyor: ' + card.active.map(job => job.title + ' (' + job.agent + ' · ' + job.state + ')').join(' · ')));
+  if (card.findings.length) {
+    const found = element('p', 'Son bulgular: ');
+    card.findings.forEach((item, index) => {
+      if (index) found.append(' · ');
+      const text = item.title + (item.publisher ? ' (' + item.publisher + ')' : '');
+      const link = element(item.url.startsWith('https://') ? 'a' : 'span', text);
+      if (link.tagName === 'A') { link.href = item.url; link.target = '_blank'; link.rel = 'noopener'; }
+      if (item.note) link.title = item.note;
+      found.append(link);
+    });
+    lines.push(found);
+  }
+  box.replaceChildren(...lines);
+  box.hidden = false;
 }
 window.addEventListener('resize', positionAgentBubble);
 
 // M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
 
-const weeklyTemplate = [
-  [
-    "Pazartesi",
-    "Kitap",
-    "Meczup için redaksiyon notlarını çıkar."
-  ],
-  [
-    "Salı",
-    "Müzik",
-    "Eşik’in ana kayıt ve künye teslimini kontrol et."
-  ],
-  [
-    "Çarşamba",
-    "YouTube",
-    "Uzun video ile Shorts’un başlık ve kapaklarını hazırla."
-  ],
-  [
-    "Çarşamba",
-    "Instagram",
-    "Reels ve hikâye taslağını gözden geçir."
-  ],
-  [
-    "Perşembe",
-    "TikTok",
-    "Dikey kesitin açılışını ve altyazısını kontrol et."
-  ],
-  [
-    "Perşembe",
-    "X",
-    "Onaylı dizeyle duyuru taslağını hazırla."
-  ],
-  [
-    "Cuma",
-    "İş birlikleri",
-    "Yanıt bekleyen sponsorluk tekliflerini sırala."
-  ],
-  [
-    "Cuma",
-    "Muhasebe",
-    "Haftalık gelir, gider ve bekleyen ödemeleri özetle."
-  ],
-  [
-    "Cuma",
-    "Performans",
-    "İzlenme ve izlenme süresini mecra bazında karşılaştır."
-  ]
-];
-const bulletinArchive = {
-  "date": "2026-11-11",
-  "entries": [
-    {
-      "title": "Salt’ta 15 Yıl: Sergi Afişleri",
-      "note": "16 Eylül–27 Aralık 2026 · Salt Beyoğlu",
-      "first": "Salt’ın seçkisinden tek afiş belirle, tasarımcı künyesini ve görsel kullanım koşullarını incele.",
-      "source": "Salt",
-      "url": "https://saltonline.org/tr/salt-ta-15-yil-sergi-afisleri-3091"
-    },
-    {
-      "title": "Sesli Karşılaşmalar: Yaşsız Zaman",
-      "note": "13 Kasım 2026 · 19.00 · Müze Gazhane",
-      "first": "Eşik’ten onaylı bir dizeyi önce yalın sesle, sonra akustik gitarla söyleyen kısa bir kesit tasarla. Kendi görüntülerini ve ses kaydını kullan.",
-      "source": "Kültür İstanbul",
-      "url": "https://kultur.istanbul/etkinlik/sesli-karsilasmalar/"
-    },
-    {
-      "title": "TBD–Halıcı Bilgisayarla Beste Yarışması",
-      "note": "14 Kasım 2026 · 17.00",
-      "first": "Altyapı ses dosyası ve kesintisiz performans videosu isteniyor. Kullanım ve yayın maddelerini, sahneye katılımı şartnamede incele.",
-      "source": "Düzenleyicinin katılım koşulları",
-      "url": "https://beste.halici.com.tr/2026/kosullar/"
-    },
-    {
-      "title": "2027 Yelkensiz Şiir Ödülü",
-      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
-      "first": "Meczup kitabının tam metnini paylaşmadan, seçilecek 1–3 şiir için telif ve kitapta yeniden basım koşulunu düzenleyiciyle doğrula.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/2027-yelkensiz-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "2027 Ceyhun Atuf Kansu Şiir Ödülü",
-      "note": "1 Ocak 2027 · Basılı 5 nüsha teslim",
-      "first": "Yayımlanmamış Meczup dosyasını buluta yüklemeden, Mizanpajcı ile 5 basılı prova kopyası hazırlık takvimini ve teslim adresini kontrol et.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/2027-ceyhun-atuf-kansu-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "Ekolojik Öykü ve Şiir Ödülü",
-      "note": "15 Mart 2027 · E-posta ile başvuru",
-      "first": "AI katkısı olmayan, tamamen insan yazımı ve yayımlanmamış uygun temalı şiir olup olmadığını yerel arşivde kontrol et.",
-      "source": "Edebiyat Haber · İkincil kaynak · Düzenleyici teyidi gerekli",
-      "url": "https://www.edebiyathaber.net/ekolojik-oyku-ve-siir-odulu-basvurulari-acildi/"
-    },
-    {
-      "title": "MESAM 40. Yıl Beste Yarışması",
-      "note": "30 Kasım 2026 · 18.00",
-      "first": "Güfte uzunluğu, süre, rumuz, belgeler ve kullanım şartları kaynakta kontrol edilmeli.",
-      "source": "MESAM şartnamesi",
-      "url": "https://yarisma.mesam.org.tr/sartname.pdf"
-    },
-    {
-      "title": "Kemal Özer Şiir Ödülü",
-      "note": "31 Ocak 2027 · Saat duyuruda belirtilmemiş",
-      "first": "İkincil kaynak. Takvim, ücret, teslim biçimi ve yayın koşulları Artshop ile teyit edilmeli.",
-      "source": "Edebiyat Haber · Düzenleyici bülteninin aktarımı",
-      "url": "https://www.edebiyathaber.net/kemal-ozer-siir-odulu-basvurulari-devam-ediyor/"
-    }
-  ]
-};
+// L12 (K10): koddaki örnek haftalık plan ve 11 Kasım tarihli gündem arşivi kalktı; iki pencere de canlı veriden.
+// Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar ve Meczup'un işine yarar dediği kaynaklar.
+const RESOURCE_LIMIT = 8;
+const dayName = value => new Intl.DateTimeFormat(ekranYereli(), {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
 
-function showRoomResource(key) {
+async function weeklyEntries() {
+  const {items} = await api('/api/bugun');
+  const now = Date.now(), end = now + 7 * 86400000;
+  return items
+    .filter(item => item.due && !Number.isNaN(Date.parse(item.due)) && Date.parse(item.due) >= now - 86400000 && Date.parse(item.due) <= end)
+    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
+    .slice(0, RESOURCE_LIMIT * 2)
+    .map(item => ({title:dayName(item.due) + (item.work_title ? ' · ' + item.work_title : ''), note:[item.title, item.status].filter(Boolean).join(' · ')}));
+}
+
+async function agendaEntries() {
+  const [{items}, sources] = await Promise.all([api('/api/firsatlar'), api('/api/rutinler')]);
+  const today = new Date().toISOString().slice(0, 10);
+  const open = items.filter(o => !o.archived && (!o.due || o.due >= today)).slice(0, RESOURCE_LIMIT)
+    .map(o => ({title:o.title, note:o.due ? 'Son gün: ' + dayName(o.due + 'T12:00:00Z') : 'Son günü belirtilmemiş',
+                first:o.reason || o.note || '', source:'Kaynağı aç', url:o.url}));
+  const useful = (sources.events || []).filter(e => e.useful && !e.opportunity).slice(0, RESOURCE_LIMIT)
+    .map(e => ({title:e.title, note:[e.publisher, e.published_label].filter(Boolean).join(' · '),
+                first:e.meczup_note || '', source:'Kaynağı aç', url:e.url}));
+  return [...open, ...useful];
+}
+
+async function showRoomResource(key) {
   if (key !== 'Tasarı' && key !== 'analysis') return;
   const list = byId('resource-items');
+  const status = byId('resource-status');
   const weekly = key === 'Tasarı';
   byId('resource-title').textContent = weekly ? 'Haftalık iş planı' : 'Gündem ve Fırsatlar';
-  byId('resource-status').textContent = weekly
-    ? 'Örnek haftalık plan'
-    : 'Arşiv · ' + new Intl.DateTimeFormat('tr-TR', {dateStyle:'long', timeZone:'UTC'}).format(new Date(bulletinArchive.date));
-  const entries = weekly ? weeklyTemplate.map(([day, area, note]) => ({title:day + ' · ' + area, note})) : bulletinArchive.entries;
+  status.textContent = 'Yükleniyor…';
+  list.replaceChildren();
+  let entries = [];
+  try {
+    entries = weekly ? await weeklyEntries() : await agendaEntries();
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+  status.textContent = entries.length
+    ? (weekly ? 'Önümüzdeki 7 günün tarihli işleri' : 'Açık fırsatlar ve Meczup’un işine yarar dediği kaynaklar')
+    : (weekly ? 'Önümüzdeki 7 gün için tarihli iş yok.' : 'Şu an açık fırsat ya da Meczup’un işine yarar dediği kaynak yok.');
   list.replaceChildren(...entries.map(entry => {
     const card = element('article', '', 'resource-entry');
-    card.append(element('h3', entry.title), element('p', entry.note));
+    card.append(element('h3', entry.title));
+    if (entry.note) card.append(element('p', entry.note));
     if (entry.first) card.append(element('p', entry.first));
     if (entry.url?.startsWith('https://')) {
       const source = element('a', entry.source || 'Kaynak');
@@ -1279,7 +1265,11 @@ function showRoomResource(key) {
   }
 }
 
-byId('graph-hub').addEventListener('click', () => selectRoom('Meczup', true));
+byId('graph-hub').addEventListener('click', () => {
+  // L20: haritanın ortasındaki Meczup'a dokununca sohbeti açılır; oda açıkken önce bütün odalara dönülür.
+  if (selectedRoom === 'Meczup') chatWorkspace.meczupWindow(true);
+  else selectRoom('Meczup', true);
+});
 byId('back-to-rooms').addEventListener('click', () => selectRoom('Meczup', true));
 if (!isPhone) {
   const pairingDialog = byId('phone-pairing');
@@ -1356,7 +1346,12 @@ if (!isPhone) {
   revokePairing.addEventListener('click', () => changePhonePairing('revoke'));
   initializeGraph();
   selectRoom('Meczup');
-  compactGraph.addEventListener('change', () => selectRoom(selectedRoom));
+  let wasCompact = compactGraph.matches;
+  new ResizeObserver(() => {
+    if (!byId('room-graph').clientWidth || compactGraph.matches === wasCompact) return;
+    wasCompact = compactGraph.matches;
+    selectRoom(selectedRoom);
+  }).observe(byId('room-graph'));
   for (const [id, key] of [['open-weekly','Tasarı'], ['open-bulletin','analysis']]) {
     byId(id).addEventListener('click', () => {
       showRoomResource(key);
@@ -1365,12 +1360,6 @@ if (!isPhone) {
   }
   byId('open-tasks').addEventListener('click', showTasks);
   byId('agent-history').addEventListener('toggle', positionAgentBubble);
-  byId('agent-date').addEventListener('change', () => renderAgentWork(chosenAgent));
-  byId('agent-clear-date').addEventListener('click', () => {
-    byId('agent-date').value = '';
-    renderAgentWork(chosenAgent);
-    byId('agent-date').focus();
-  });
   document.addEventListener('click', event => {
     if (deskDialog.open || event.target.closest('#agent-detail, .agent-object')) return;
     if (chosenAgent) closeAgent();

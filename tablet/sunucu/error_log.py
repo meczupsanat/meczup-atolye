@@ -22,6 +22,10 @@ MAX_ROWS = 300
 ORIGINS = {'server': 'Sunucu', 'web': 'Ekran', 'phone': 'Telefon', 'worker': 'Arka plan işi',
            'android': 'Android (yerel)'}
 CRASH_FILE = 'android-crash.txt'  # TabletActivity/WorkshopService CrashLog yazar; açılışta bir kez okunur
+# L15 (Ö29): karşı taraf bağlantıyı kapattı (sayfa kapandı, ekran kapandı, telefon ağdan çıktı).
+# Atölye'nin hatası değil; kayda yazılmaz, yazılmışsa açılışta temizlenir.
+CLIENT_GONE = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
+_CLIENT_GONE_PREFIXES = tuple(cls.__name__ + ':' for cls in CLIENT_GONE)
 STATE_LABELS = {'new': 'Yeni', 'drafted': 'Taslak hazır', 'ignored': 'Yoksayıldı'}
 
 _REDACTIONS = (
@@ -63,6 +67,8 @@ def initialize(db):
       );
       CREATE INDEX IF NOT EXISTS app_errors_seen ON app_errors(last_seen);
     ''')
+    for prefix in _CLIENT_GONE_PREFIXES:
+        db.execute("DELETE FROM app_errors WHERE origin='server' AND message LIKE ?", (prefix + '%',))
 
 
 def _ready(db):
@@ -86,6 +92,8 @@ def record(db, *, origin, message, stack='', screen='', steps=None, location='',
         if not _ready(db):
             return None
         origin = origin if origin in ORIGINS else 'web'
+        if origin == 'server' and str(message or '').startswith(_CLIENT_GONE_PREFIXES):
+            return None
         message = scrub(message, 400) or 'Bilinmeyen hata'
         stack = _clean_stack(stack)
         location = scrub(location, 200)
@@ -113,6 +121,15 @@ def record(db, *, origin, message, stack='', screen='', steps=None, location='',
         return identity
     except Exception:
         return None
+
+
+def geri(db, identity):
+    """C15: sahibin sohbette bildirdiği hata kaydı geri alınır; aynı hata başka kez de görüldüyse yalnız bu bildirim düşer."""
+    if not _ready(db):
+        return False
+    if db.execute('UPDATE app_errors SET count=count-1 WHERE id=? AND count>1', (identity,)).rowcount:
+        return True
+    return bool(db.execute('DELETE FROM app_errors WHERE id=?', (identity,)).rowcount)
 
 
 def record_exception(db, exc, *, origin='server', screen='', location=''):
@@ -147,6 +164,14 @@ def local_reason(exc):
         return 'İstek beklenmeyen biçimde geldi.'
     if isinstance(exc, FileNotFoundError):
         return 'Gerekli bir dosya bulunamadı.'
+    try:
+        from urllib.error import HTTPError, URLError
+    except ImportError:  # pragma: no cover
+        HTTPError = URLError = ()
+    if HTTPError and isinstance(exc, HTTPError):
+        return f'Karşı sunucu HTTP {exc.code} hatası döndürdü.'
+    if URLError and isinstance(exc, URLError):
+        return plain(str(getattr(exc, 'reason', '') or exc)) if _RAW.search(str(exc)) else 'Ağa ulaşılamadı.'
     if isinstance(exc, (TimeoutError,)):
         return 'Bağlantı zaman aşımına uğradı.'
     if isinstance(exc, ConnectionError):
@@ -157,6 +182,48 @@ def local_reason(exc):
         if isinstance(exc, PermissionError):
             return 'Dosyaya erişim izni yok.'
         return 'Dosya ya da ağ işlemi tamamlanamadı.'
+    return 'Beklenmeyen bir hata oluştu.'
+
+
+# L15 (Ö59): "Türkçe seçiliyse her şey Türkçe". Sistemden gelen ham İngilizce hata metni
+# ("[Errno -2] Name or service not known", "<urlopen error …>", "URLError") ekrana böyle çıkmaz.
+_RAW = re.compile(r'\[Errno|urlopen error|HTTP Error|\b[A-Z][A-Za-z]*(?:Error|Exception)\b|timed out|'
+                  r'Name or service|nodename|getaddrinfo|Temporary failure|Connection (?:refused|reset|aborted)|'
+                  r'Broken pipe|Network is unreachable|No route to host|CERTIFICATE|SSL|No space left|'
+                  r'Permission denied|No such file', re.I)
+_PLAIN = (
+    (re.compile(r'HTTP Error (\d{3})|HTTP (\d{3})'), None),
+    (re.compile(r'Name or service|nodename|getaddrinfo|Temporary failure in name|gaierror', re.I),
+     'Adres bulunamadı (ağ yok ya da adres yanlış).'),
+    (re.compile(r'timed out|Timeout', re.I), 'Bağlantı zaman aşımına uğradı.'),
+    (re.compile(r'Connection refused|ConnectionRefused', re.I), 'Karşı sunucu bağlantıyı reddetti.'),
+    (re.compile(r'Connection reset|Connection aborted|ConnectionReset|ConnectionAborted|Broken ?pipe', re.I),
+     'Bağlantı koptu.'),
+    (re.compile(r'CERTIFICATE|SSL', re.I), 'Güvenli bağlantı kurulamadı (sertifika).'),
+    (re.compile(r'Network is unreachable|No route to host|urlopen error|URLError', re.I), 'Ağa ulaşılamadı.'),
+    (re.compile(r'No space left', re.I), 'Cihazda yer kalmadı.'),
+    (re.compile(r'Permission denied|PermissionError', re.I), 'Dosyaya erişim izni yok.'),
+    (re.compile(r'No such file|FileNotFoundError', re.I), 'Gerekli bir dosya bulunamadı.'),
+    (re.compile(r'JSONDecodeError|Expecting value|ParseError|not well-formed', re.I),
+     'Gelen cevap beklenen biçimde değildi.'),
+    (re.compile(r'\bOSError\b|\[Errno'), 'Dosya ya da ağ işlemi tamamlanamadı.'),
+)
+
+
+def plain(value):
+    """Ekrana gidecek tek satır Türkçe neden. Hata nesnesi ya da saklanmış metin alır; Atölye'nin kendi
+    Türkçe cümlesi olduğu gibi kalır, ham sistem metni Türkçe karşılığına çevrilir."""
+    if isinstance(value, BaseException):
+        return local_reason(value)
+    text = ' '.join(str(value or '').split())
+    if not text or not _RAW.search(text):
+        return text
+    for pattern, reason in _PLAIN:
+        hit = pattern.search(text)
+        if hit:
+            if reason is None:
+                return f'Karşı sunucu HTTP {hit.group(1) or hit.group(2)} hatası döndürdü.'
+            return reason
     return 'Beklenmeyen bir hata oluştu.'
 
 

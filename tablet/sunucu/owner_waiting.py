@@ -63,10 +63,11 @@ def chat_questions(db, work='', now=None):
         return []
     import meczup_intent
     import meczup_routing
+    import tekrar
     now = now or datetime.now(timezone.utc)
     since = (now - timedelta(days=OFFER_DAYS)).isoformat()
-    rows = db.execute("SELECT * FROM meczup_chat_launches WHERE state='offered' AND created>=? "
-                      "ORDER BY created DESC LIMIT 20", (since,)).fetchall()
+    rows = db.execute("SELECT * FROM meczup_chat_launches WHERE state='offered' AND created>=? AND reason!=? "  # B11: iş yapılmış, bekleyen yok
+                      "ORDER BY created DESC LIMIT 20", (since, tekrar.NEDEN)).fetchall()
     titles = {r['id']: r['title'] for r in db.execute('SELECT id,title FROM works')} if _has(db, 'works') else {}
     choice = None
     out = []
@@ -146,6 +147,59 @@ def stopped_decisions(db):
     return out
 
 
+# ---- İnşirah: yarım iş birikince yeni öneri durur (B1, ADR-030 madde 8) ----------------------------
+
+YARIM_ESIK = 5  # GEL-027 §5: bu kadar yarım iş varken Atölye yenisini önermez
+
+
+def yarim_isler(db):
+    """Süren, duran, plan bekleyen ve sahibin cevabını bekleyen işler ile cevaplanmamış öneriler; en eskisi başta."""
+    out = []
+    if _has(db, 'hierarchy_chains'):
+        import anlama
+        out = [{'ad': anlama.is_adi(db, r['run']), 'bekliyor': r['state'] != 'running', 'created': r['updated']} for r in db.execute(
+            "SELECT run,state,updated FROM hierarchy_chains WHERE state IN ('running','awaiting_owner_approval','awaiting_owner')")]
+    out += [{'ad': w['title'], 'bekliyor': False, 'created': w['created']} for w in plan_waits(db)]
+    if _has(db, 'trend_project_pitches'):
+        out += [{'ad': r['title'], 'bekliyor': True, 'oneri': True, 'created': r['created']}
+                for r in db.execute("SELECT title,created FROM trend_project_pitches WHERE state='pending'")]
+    return sorted(out, key=lambda i: i['created'])
+
+
+def oneri_dursun(db):
+    """Atölye kendiliğinden yeni iş önermesin mi? Gündem izleme, paylaşım ve sahibin verdiği iş buna bakmaz."""
+    return len(yarim_isler(db)) >= YARIM_ESIK
+
+
+def bekleyeni_hatirlat(db, now=None):
+    """Bir öneri tutulunca Meczup bekleyen işleri söyler: günde en çok bir kez, sahip önceki hatırlatmadan sonra bir şey
+    yazmadıysa hiç."""
+    import chain_voice
+    import vade
+    now = now or datetime.now(timezone.utc)
+    items = yarim_isler(db)
+    waits, offers = [i for i in items if i['bekliyor'] and not i.get('oneri')], sum(bool(i.get('oneri')) for i in items)
+    if not waits and not offers or not _has(db, 'meczup_conversation'):
+        return False
+    last = db.execute("SELECT MAX(created) FROM meczup_conversation WHERE model=?", (HATIRLATMA,)).fetchone()[0]
+    if last and (last >= (now - timedelta(days=1)).isoformat() or not db.execute(
+            "SELECT 1 FROM meczup_conversation WHERE mode!='bildirim' AND created>? LIMIT 1", (last,)).fetchone()):
+        return False
+
+    def line(item):
+        days = (vade.today(now) - vade.today(datetime.fromisoformat(item['created']))).days
+        return f"“{studio.clip(item['ad'], 70)}”" + (f' ({days} gündür)' if days > 0 else '')
+    more = f' ve {len(waits) - 4} tane daha' if len(waits) > 4 else ''
+    asks = [f"Senden cevap bekleyenler: {', '.join(line(i) for i in waits[:4])}{more}."] if waits else []
+    asks += [f"Kararını bekleyen {offers} önerim {'de ' if waits else ''}var."] if offers else []
+    return chain_voice.post(db, 'yarim:' + now.isoformat(), f'Masada {len(items)} yarım iş var; önce bunlar bitsin diye yeni iş önermiyorum. '
+                            f"{' '.join(asks)} Gündeme bakmayı ve paylaşımları "
+                            'sürdürüyorum; senin vereceğin iş de beklemez.', kind=HATIRLATMA)
+
+
+HATIRLATMA = 'hatirlatma'
+
+
 # ---- Bildirim ------------------------------------------------------------------------------------
 
 def decisions(db):
@@ -173,7 +227,7 @@ def decisions(db):
             add('paket:' + row['run'], ROOM_LABELS.get(row['supervisor'], row['supervisor']) if direct else 'Meczup',
                 'Son paket: ' + chain_voice._goal_text(db, row['goal']))
     simple = (
-        ('character_posts', "state='pending_approval'", 'paylasim', 'Sosyal Medya', "'Paylaşım: ' || title"),
+        ('character_posts', "state='pending_approval' GROUP BY COALESCE(NULLIF(card,''),id)", 'paylasim', 'Sosyal Medya', "'Paylaşım: ' || title"),
         ('live_comments', "state='pending_approval'", 'yorum', 'Sosyal Medya', "'Yorum yanıtı: ' || substr(body,1,60)"),
         ('publication', "status='Onay bekliyor'", 'yayin', 'Sosyal Medya', "'Yayın: ' || title"),
         ('specialist_suggestions', "state='proposed'", 'uzman', 'Meczup', "'Uzman önerisi: ' || suggested_agent"),
@@ -184,7 +238,7 @@ def decisions(db):
     for table, where, prefix, source, title in simple:
         if not _has(db, table):
             continue
-        key_column = 'id'
+        key_column = "COALESCE(NULLIF(card,''),id)" if table == 'character_posts' else 'id'  # ADR-041: haber başına tek kart
         try:
             for row in db.execute(f'SELECT {key_column} AS k, {title} AS t FROM {table} WHERE {where} LIMIT 30'):
                 add(f"{prefix}:{row['k']}", source, row['t'])
@@ -193,7 +247,9 @@ def decisions(db):
     try:  # M4: otomasyon önerileri (güven önerileri dahil; anahtar "guven:<birim>" ya da "oto:<kimlik>")
         import owner_actions
         for item in owner_actions.pending(db, 'tablet'):
-            add(item['key'], item['from'], 'Otomasyon önerisi: ' + item['title'])
+            # L13: sürüm güncellemesi bildirimde de otomasyon önerisi diye gelmez.
+            add(item['key'], item['from'], item['title'] if item['remedy'] in ('guncelleme', 'guncelleme_sor')
+                else 'Otomasyon önerisi: ' + item['title'])
     except Exception:
         pass
     try:

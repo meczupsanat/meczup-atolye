@@ -10,16 +10,25 @@ from urllib.parse import urlsplit
 
 ROOMS = {
     'Müzisyen': ('Müzisyen', 'Aranjör', 'Ses Prodüktörü', 'Müzik Yayıncısı'),
-    'Redaktör': ('Şair', 'Yazar', 'Editör', 'Redaktör', 'Mizanpajcı', 'Kitap Yayıncısı'),
+    'Redaktör': ('Şair', 'Yazar', 'Editör', 'Redaktör', 'Mizanpajcı'),
     'Kurgu': ('Ressam', 'Görsel Yönetmen', 'Video Kurgucusu'),
     'Tasarı': ('Proje Yürütücüsü', 'Araştırmacı'),
-    'analysis': ('Performans Analisti', 'Gündem Editörü', 'Fırsat Takipçisi'),
+    'analysis': ('Performans Analisti', 'Fırsat Takipçisi'),
     'finance': ('Makro Analist', 'Strateji Araştırmacısı'),
-    'social': ('Sosyal Medya Yayıncısı', 'Sosyal Medya Koordinatörü', 'YouTube', 'Instagram', 'TikTok', 'X'),
-    'marketing': ('Kampanya Stratejisti', 'SEO ve GEO Uzmanı', 'ASO ve Mobil Reklam Uzmanı',
-                  'Reklam ve Bütçe Uzmanı', 'AdSense ve Gelir Uzmanı', 'Tanıtım İş Birlikleri Uzmanı'),
-    'mail': ('Gelen Kutusu Sorumlusu', 'İş Birliği Sorumlusu', 'Sponsorluk Sorumlusu'),
+    'social': ('Sosyal Medya Koordinatörü', 'YouTube', 'Instagram', 'TikTok', 'X'),
+    'marketing': ('Kampanya Stratejisti', 'SEO ve GEO Uzmanı', 'Reklam ve Bütçe Uzmanı', 'AdSense ve Gelir Uzmanı'),
+    'mail': ('Gelen Kutusu Sorumlusu', 'İş Birliği Sorumlusu'),
     'ledger': ('Bütçe Takipçisi',),
+}
+# ADR-030, madde 6: altı ajan başka ajana katıldı. Eski ajan → (eski odası, yeni odası, yeni sahibi). Kayıtların taşınması
+# ``ajan_birlesimi``; eski adıyla söylenen ya da eski bir kayıtta duran iş ``sahip`` ile yeni sahibine gider.
+BIRLESEN = {
+    'Sponsorluk Sorumlusu': ('mail', 'mail', 'İş Birliği Sorumlusu'),
+    'Tanıtım İş Birlikleri Uzmanı': ('marketing', 'mail', 'İş Birliği Sorumlusu'),
+    'ASO ve Mobil Reklam Uzmanı': ('marketing', 'marketing', 'Reklam ve Bütçe Uzmanı'),
+    'Sosyal Medya Yayıncısı': ('social', 'social', 'Sosyal Medya Koordinatörü'),
+    'Gündem Editörü': ('analysis', 'Tasarı', 'Araştırmacı'),
+    'Kitap Yayıncısı': ('Redaktör', 'Redaktör', 'Mizanpajcı'),
 }
 PLATFORMS = ('YouTube', 'Instagram', 'TikTok', 'X')
 METHODS = {
@@ -33,32 +42,29 @@ METHODS = {
     'Şair': 'İmge, ritim ve söyleyişe dair gerekçeli alternatifler sun.',
     'Yazar': 'Anlatı omurgasını, sahne duygusunu ve üretim sürecinin doğal akışını kur.',
     'Redaktör': 'Yazarın ses ritmini, dize/kıta yapısını, Türkçe karakterleri ve italikleri koruyarak denetle.',
-    'Mizanpajcı': 'Sayfa dengesi, kıta boşlukları, tipografi ve basım/DOCX/A5 prova düzenini planla.',
-    'Kitap Yayıncısı': 'Asıl nüshayı (son hal) koruyarak baskı/yayınevi şartları, yayımlanmamışlık ve künye uyumunu denetle.',
-    'Ressam': 'Yüzü açığa çıkmayan siluet, kömür siyahı/lacivert yağlı boya dokusu ve sakin amber lamba paletini koru.',
-    'Görsel Yönetmen': 'Oda/nesne sürekliliğini (D01, D02, T01, K01, C01, G01), kamera nefesini ve sahne geçişlerini denetle.',
+    'Mizanpajcı': 'Sayfa dengesini, boşlukları, tipografiyi ve basım/DOCX/A5 prova düzenini planla; künyeyi, baskı ve yayınevi şartlarını denetle.',
+    'Ressam': 'Konunun dünyasına uyan tarzı, ışığı, dokuyu ve paleti seç, nedenini yaz; kareyi üretime hazır tarif et.',
+    'Görsel Yönetmen': 'Kompozisyonu, öğelerin kareden kareye tutarlılığını, kamerayı ve sahne geçişlerini denetle.',
     'Video Kurgucusu': 'Ses ritmi (BPM/zarf), 2.5D kareler, Flow klipleri ve doğrulanmış altyazı zamanlamasını senkronla.',
     'Proje Yürütücüsü': 'Hedefi ölçülebilir oda adımlarına, süreye, kabul ölçütüne ve tek son onay paketine dönüştür.',
-    'Araştırmacı': 'Kanıt, yorum ve açık kalan soruları ayrı tut.',
+    'Araştırmacı': 'Kanıt, yorum ve açık kalan soruları ayrı tut. Gündem ve haberde tarihi ve kaynağı kontrol et, ilgili içerik fikrini gerekçelendir.',
     'Performans Analisti': 'Dönemi, veri kaynağını ve ölçütü belirt. Veri eksikse ölçüm öner. Nedensellik varsayma.',
-    'Gündem Editörü': 'Haberin tarihini ve kaynağını kontrol etmek için gereken adımları yaz. İlgili içerik fikrini gerekçelendir.',
     'Fırsat Takipçisi': 'Başvuru tarihi, uygunluk ve teslim koşulları için düzenleyicinin kaynağını iste.',
     'Bütçe Takipçisi': 'Gelir, gider, ödeme ve tahmini maliyeti ayır. Para birimlerini toplama; kayıt ve belge eksiklerini belirt.',
     'Gelen Kutusu Sorumlusu': 'Verilen yazışmaları sınıflandır, yanıta ihtiyaç duyanları işaretle ve yanıt taslağı hazırla.',
-    'İş Birliği Sorumlusu': 'Karşılıklı katkıyı, teslimi ve anlaşılması gereken koşulları yaz.',
-    'Sponsorluk Sorumlusu': 'Teklif, teslim ve ölçüm koşullarını gerekçeli bir taslakta belirt.',
-    'Sosyal Medya Koordinatörü': 'Mecraya göre yayın sırasını, içerik biçimini ve kontrol adımını planla.',
-    'Sosyal Medya Yayıncısı': 'Başlık, paylaşım metni ve yayın öncesi kontrol listesi hazırla.',
+    'İş Birliği Sorumlusu': 'Karşılıklı katkıyı, teslimi ve anlaşılması gereken koşulları yaz. Sponsorlukta teklif, teslim ve ölçüm koşullarını belirt; '
+                           'ortak tanıtımda basına ve ortağa gidecek duyuru taslağını hazırla.',
+    'Sosyal Medya Koordinatörü': 'Mecraya göre yayın sırasını, içerik biçimini ve kontrol adımını planla. Başlık, paylaşım metni ve '
+                                'yayın öncesi kontrol listesi hazırla.',
     'YouTube': 'YouTube uzun/Shorts başlığı, çok dilli SRT izleri, kapak, seri listesi ve görünürlük adımını hazırla.',
     'Instagram': 'Reels dikey kadrajı, ilk saniye görsel kancası ve açıklama ritmini hazırla.',
     'TikTok': 'Dikey kesit akışı, altyazı güvenli alanı ve gelen kutusu teslim metnini hazırla.',
     'X': '280 karakter sınırı içinde özlü anlatı, görsel/kesit eşleşmesi ve seri dizisini hazırla.',
     'Kampanya Stratejisti': 'Eserin ruhuna uygun organik tanıtım, PR ve ölçülebilir kampanya hipotezi kur.',
     'SEO ve GEO Uzmanı': 'Çok dilli arama niyeti, başlık/açıklama terimleri ve keşfedilebilirlik yapısını düzenle.',
-    'ASO ve Mobil Reklam Uzmanı': 'Mobil vitrin, hedef kitle sinyali ve kreatif varyant testlerini planla.',
-    'Reklam ve Bütçe Uzmanı': 'Otomatik harcama yapmadan bütçe tavanlı, zarar sınırlı medya/reklam planı oluştur.',
+    'Reklam ve Bütçe Uzmanı': 'Otomatik harcama yapmadan bütçe tavanlı, zarar sınırlı medya/reklam planı oluştur. Mobil uygulamada vitrini, '
+                              'hedef kitle sinyalini ve kreatif varyant testlerini planla.',
     'AdSense ve Gelir Uzmanı': 'Kanal/yayın gelir kaynaklarını, telif haklarını ve sürdürülebilirlik dengesini izle.',
-    'Tanıtım İş Birlikleri Uzmanı': 'Basın, müzik listesi, edebiyat/kültür mecraları ve ortak paylaşım PR taslaklarını hazırla.',
 }
 
 
@@ -68,6 +74,12 @@ def stamp():
 
 def identifier():
     return uuid.uuid4().hex
+
+
+def sahip(room, agent):
+    """İşin bugünkü sahibi: birleşen ajanın adı söylenirse yeni odası ve yeni ajanı, yoksa verilen çift."""
+    old = BIRLESEN.get(agent)
+    return (old[1], old[2]) if old and room in ('', None, old[0]) else (room, agent)
 
 
 def init(db):
@@ -201,7 +213,7 @@ def scope(db, data):
     work = field(data, 'work', 32)
     row = work_row(db, work)
     room = field(data, 'room', 30)
-    agent = field(data, 'agent', 64, False)
+    room, agent = sahip(room, field(data, 'agent', 64, False))
     if room not in json.loads(row['rooms']) or (agent and agent not in ROOMS[room]):
         raise ValueError('Bu eser için oda veya ajan erişimini kontrol et.')
     return work, room, agent
@@ -212,7 +224,7 @@ def chat_scope(db, data):
     if work:
         return scope(db, data)
     room = field(data, 'room', 30)
-    agent = field(data, 'agent', 64, False)
+    room, agent = sahip(room, field(data, 'agent', 64, False))
     if room not in ROOMS or (agent and agent not in ROOMS[room]):
         raise ValueError('Oda veya ajan seçimini kontrol et.')
     return '', room, agent
@@ -413,6 +425,11 @@ def chat_context(db, data, root, load_methods=None):
         import finance_desk  # S10: kayıtlı piyasa verisi + karne + öngörü satırı kuralı (önizlemeyle aynı kalır)
         market = finance_desk.chat_context(db)
         finance_rule = finance_desk.chat_rule()
+    import oda_verisi  # B10: oda sohbette de kendi kaydını görür (finansınki yukarıda)
+    kayit = oda_verisi.istem(db, room, work, sabit=True) if room and room != 'finance' else {}
+    import meczup_self  # B4: itiraz kuralı oda sohbetinde de aynı
+    import sanat  # C1
+    dna = sanat.seri(db, work)
     prompt = (
         'Türkçe yanıt ver. Önerini hazırlarken yeni mesajla ilgili Karar, Yöntem ve Ajan notu '
         'kayıtlarındaki çalışma tercihlerini ve onaylı ajan yöntemlerini uygula. '
@@ -426,12 +443,13 @@ def chat_context(db, data, root, load_methods=None):
         'İlgili olan ajanlar konuşsun, kısa ve gerekçeli katkı versin. '
         'Birebir sohbette yalnızca seçili ajan konuşsun. Bir bilgiye dayandığında kayıt numarasını [1] biçiminde yaz. '
         'Çelişen kayıt veya eksik kanıt varsa belirt. Dosyayı tamamen okuduğunu varsayma. '
+        + meczup_self.DURUSTLUK + ' '
         + (finance_rule if market is not None else '')
         + _action_rule() +
         'Yanıt yalnızca [{"agent":"...","text":"..."}] biçiminde JSON olsun.\n'
         + json.dumps({
             'eser': work_title,
-            'ajanlar': {name: METHODS.get(name, 'Uzmanlığının ilgili olduğu konularda gerekçeli katkı ver.') for name in roles},
+            'ajanlar': {name: sanat.yontem(name, dna) or 'Uzmanlığının ilgili olduğu konularda gerekçeli katkı ver.' for name in roles},
             'onaylı_ajan_yöntemleri': methods,
             'uzmanlaşma': specializations,
             'hafıza': [{'no': index, 'tür': item['kind'], 'not': item['note'], 'tarih': item['created'], 'kaynak': item['url']}
@@ -442,7 +460,8 @@ def chat_context(db, data, root, load_methods=None):
             **({'hafıza_katmanları': layered} if layered else {}),
             **({'seçilen_beceriler': selected_skills} if selected_skills else {}),
             **({'meczup_onayli_kisisel_ilkeler': personal_context} if personal_context else {}),
-            **({'piyasa_masasi': market} if market else {})
+            **({'piyasa_masasi': market} if market else {}),
+            **({'odanin_verisi': kayit} if kayit else {})
         }, ensure_ascii=False, indent=1)
     )
     counts = {'memory_count': len(relevant), 'history_count': len(history), 'asset_count': len(text_assets),
@@ -468,9 +487,25 @@ def local_replies(roles, memories):
     return [{'agent': roles[0], 'text': 'Kayıtlı çalışma bağlamı\n\n' + notes}]
 
 
+def _loose_replies(text, roles):
+    """L20 (Ö26): model konuşma biçimini tutturamadıysa cevabı kaybolmaz; düz metin ilk ajanın sözü sayılır."""
+    if text[:1] in '[{':  # yarım kalmış ya da bozuk JSON: okunabilen "text" alanları
+        found = []
+        for match in re.finditer(r'"text"\s*:\s*("(?:[^"\\]|\\.)*")', text):
+            try:
+                part = json.loads(match.group(1), strict=False).strip()
+            except ValueError:
+                continue
+            if part:
+                before = re.findall(r'"agent"\s*:\s*"([^"]*)"', text[:match.start()])
+                found.append({'agent': before[-1] if before and before[-1] in roles else roles[0], 'text': part[:4000]})
+        return found[:max(1, len(roles))]
+    return [{'agent': roles[0], 'text': text[:4000]}] if text else []
+
+
 def parse_replies(raw, roles):
+    text = str(raw or '').strip()
     try:
-        text = raw.strip()
         if text.startswith('```') and text.endswith('```'):
             text = text.split('\n', 1)[1].rsplit('```', 1)[0]
         values = json.loads(text)
@@ -482,8 +517,11 @@ def parse_replies(raw, roles):
         if not answers:
             raise ValueError()
         return answers[:len(roles)]
-    except (ValueError, IndexError):
-        raise RuntimeError('Ajan yanıtı beklenen konuşma biçiminde gelmedi. Yeniden deneyebilirsin.') from None
+    except (ValueError, IndexError, TypeError):
+        answers = _loose_replies(text, roles)
+        if not answers:
+            raise RuntimeError('Ajandan boş yanıt geldi. Yeniden deneyebilirsin.') from None
+        return answers
 
 
 def save_turn(db, context, answers):
@@ -491,14 +529,19 @@ def save_turn(db, context, answers):
     turn = identifier()
     refs = [{'id': item['id'], 'kind': item['kind'], 'note': item['note'], 'url': item['url'], 'created': item['created']}
             for item in memories]
-    db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
-               (turn, work, room, agent, message, json.dumps(answers), json.dumps(refs), stamp()))
-    import scope_brake
-    scope_brake.capture_answers(db, answers, source='Oda sohbeti', work=work, room=room)  # S21
-    if room == 'finance':
-        import finance_desk  # S10: öngörü/öneri satırları tarihli kayda (0 token)
+    import finance_desk
+    if room == 'finance':  # S10: öngörü/öneri satırları tarihli kayda (0 token)
         for answer in answers:
             finance_desk.capture(db, answer.get('text', ''), source='sohbet', origin=turn, agent=answer.get('agent') or 'Makro Analist')
+    import meczup_self
+    # L8: sohbette ham satır görünmez — Finans'ta ÖNGÖRÜ → yerine "kayda geçti" (Ö49); SUNO →/FLOW → hiç (Ö32).
+    shown = [{**a, 'text': meczup_self.hide_production_lines(
+                 finance_desk.plain(a.get('text', ''), db) if room == 'finance' else a.get('text', ''))}
+             if isinstance(a, dict) else a for a in answers]
+    db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
+               (turn, work, room, agent, message, json.dumps(shown), json.dumps(refs), stamp()))
+    import scope_brake
+    scope_brake.capture_answers(db, answers, source='Oda sohbeti', work=work, room=room)  # S21
     import agent_skills
     agent_skills.record_conversation(db, turn, work, room, agent, context[6].get('skills', []))
     import agent_specialization
@@ -619,6 +662,10 @@ def save_publication(db, data, x_account, youtube_account=None, social_accounts=
         title, body = render_publication_template(db, work, due, title, body)
     if mode == 'live' and len(body) > 280:
         raise ValueError('Hazırlanan X gönderisi 280 karakteri aşıyor.')
+    import autonomy_policy  # A11: kitabın dizeleri hangi eserden çıkarsa çıksın sayılır
+    leak = autonomy_policy.check_sealed_book_leak(db, work or '', f'{title}\n{body}')
+    if leak['blocked']:
+        raise ValueError(leak['reason'])
     publication = insert_publication(db, platform, account, title, body, work, asset, due, series, mode)
     if copy_source:
         db.execute('INSERT INTO publication_copies VALUES (?,?)', (publication, copy_source))
@@ -675,7 +722,8 @@ def publication_action(db, data, connected_account=None):
         return changed
     if action == 'cancel':
         return db.execute("""UPDATE publication SET status='İptal edildi' WHERE id=?
-                            AND (status IN ('Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada')
+                            AND (status IN ('Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada',
+                                            'Kaynak bekliyor')
                                  OR (mode='instagram_reel' AND status IN ('Platform işliyor','Durum sorgulanıyor')))""", (publication,)).rowcount
     if action == 'reconcile':
         entry = db.execute('SELECT platform,mode,status FROM publication WHERE id=?', (publication,)).fetchone()
@@ -702,6 +750,8 @@ def publication_action(db, data, connected_account=None):
             'Instagram': {'instagram.com', 'www.instagram.com'},
             'TikTok': {'tiktok.com', 'www.tiktok.com', 'studio.tiktok.com'},
             'X': {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'},
+            'Threads': {'threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'},
+            'Facebook': {'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'},
         }
         if link and urlsplit(link).hostname not in allowed_hosts.get(entry['platform'], set()):
             raise ValueError('Bu yayının platformuna ait bağlantıyı gir.')
@@ -739,7 +789,7 @@ def recover_publications(db):
         UPDATE publication SET status='Yayın saati geçti',
             result='Atölye yeniden açıldığında yayın saati geçmişti. Yeni bir saatle taslak oluşturup onayla.'
         WHERE status='Planlandı' AND due<=?
-        AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft')
+        AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page')
     """, (stamp(),))
 
 
@@ -749,7 +799,7 @@ def advance_publications(db):
     missed = (current - timedelta(minutes=5)).isoformat(timespec='microseconds')
     lead = (current + timedelta(hours=24)).isoformat(timespec='microseconds')
     db.execute("UPDATE publication SET status='Onay süresi doldu' WHERE status='Onay bekliyor' AND due<=?", (instant,))
-    db.execute("UPDATE publication SET status='Yayın saati geçti' WHERE status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft') AND due<?", (missed,))
+    db.execute("UPDATE publication SET status='Yayın saati geçti' WHERE status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<?", (missed,))
     for rule in rows(db.execute('SELECT * FROM publication_routine WHERE active=1 AND next_due<=?', (lead,))):
         following = datetime.fromisoformat(rule['next_due'])
         step = timedelta(days=rule['cadence'])
@@ -763,10 +813,10 @@ def advance_publications(db):
             due = (following + step).isoformat(timespec='microseconds')
         db.execute('UPDATE publication_routine SET next_due=? WHERE id=?', (due, rule['id']))
     db.execute("""UPDATE publication SET status=CASE WHEN mode='test' THEN 'Test tamamlandı'
-                  ELSE 'Elle yayın bekliyor' END WHERE status='Planlandı' AND mode NOT IN ('live','youtube_private','instagram_reel','tiktok_draft') AND due<=?""", (instant,))
+                  ELSE 'Elle yayın bekliyor' END WHERE status='Planlandı' AND mode NOT IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<=?""", (instant,))
     row = db.execute(
         "SELECT * FROM publication LEFT JOIN publication_youtube ON publication.id=publication_youtube.publication "
-        "WHERE status='Yeniden sırada' OR (status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft') AND due<=?) ORDER BY due LIMIT 1",
+        "WHERE status='Yeniden sırada' OR (status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<=?) ORDER BY due LIMIT 1",
         (instant,)
     ).fetchone()
     if row:
@@ -775,42 +825,17 @@ def advance_publications(db):
     return None
 
 
-def backtest(db, data, root):
-    import csv
+def simulate_average_cross(price, *, fast, slow, cost, slippage=0, holdout=False):
+    """Hareketli ortalama denemesi (kısa > uzun → alımda). `price`: [(açılış, kapanış, gün)], artan gün.
+    Dünkü kapanışın sinyali ertesi açılışta uygulanır. CSV denemesi ve Finans masası (L18) aynı çekirdeği kullanır."""
     from collections import deque
     from math import isfinite
 
-    work, room, _ = scope(db, data)
-    if room != 'finance':
-        raise ValueError('Bu deneme Finans odasında çalışır.')
-    asset = field(data, 'asset', 32)
-    row = db.execute('SELECT * FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
-    if not row or row['url'] or not row['name'].lower().endswith('.csv') or row['size'] > 1024 * 1024:
-        raise ValueError('En fazla 1 MB boyutunda tarih,open,close sütunlu bir CSV seç.')
-    fast, slow, cost = (data.get(key) for key in ('fast', 'slow', 'cost'))
-    slippage=data.get('slippage',0)
     if type(slippage) is not int or not 0<=slippage<=1000:raise ValueError('Fiyat kayması geçersiz.')
     if any(type(value) is not int for value in (fast, slow, cost)) or not 2 <= fast < slow <= 250 or not 0 <= cost <= 1000:
         raise ValueError('Ortalama pencereleri veya maliyet geçersiz.')
-    price = []
-    previous = None
-    try:
-        with (root / asset).open(encoding='utf-8-sig', newline='') as handle:
-            reader = csv.DictReader(handle)
-            for item in reader:
-                day = datetime.strptime(item.get('tarih') or item['date'], '%Y-%m-%d')
-                opening, close = float(item['open']), float(item['close'])
-                if (previous and day <= previous) or not all(isfinite(v) and 1e-8 <= v <= 1e12 for v in (opening, close)):
-                    raise ValueError()
-                price.append((opening, close, day.date().isoformat()))
-                previous = day
-                if len(price) > 20000:
-                    raise ValueError()
-    except (ValueError, TypeError, KeyError, csv.Error, UnicodeError):
-        raise ValueError('CSV tarih,open,close sütunlarını ve artan tarih sırasını kontrol et.') from None
     if len(price) <= slow + 1:
         raise ValueError('Uzun ortalama penceresinden sonra en az iki veri satırı gerekli.')
-    holdout = data.get('holdout', False)
     if type(holdout) is not bool:
         raise ValueError('Doğrulama seçimini kontrol et.')
     start = len(price) * 7 // 10 if holdout else slow
@@ -842,9 +867,45 @@ def backtest(db, data, root):
         if not isfinite(equity):
             raise ValueError('Veri aralığı sayısal hesaplama sınırını aşıyor.')
     benchmark = (price[-1][1] / price[start][0]) * (1 - fee)**2*(1-slippage/10000)/(1+slippage/10000)
-    result = {'net': round((equity / 10000 - 1) * 100, 2), 'benchmark': round((benchmark - 1) * 100, 2),
+    return {'net': round((equity / 10000 - 1) * 100, 2), 'benchmark': round((benchmark - 1) * 100, 2),
               'drawdown': round(drawdown * 100, 2), 'trades': trades, 'bars': len(price),
               'holdout': holdout, 'evaluated_bars': len(price) - start, 'fills': list(fills),'commission_bps':cost,'slippage_bps':slippage}
+
+
+def backtest(db, data, root):
+    import csv
+    from math import isfinite
+
+    work, room, _ = scope(db, data)
+    if room != 'finance':
+        raise ValueError('Bu deneme Finans odasında çalışır.')
+    asset = field(data, 'asset', 32)
+    row = db.execute('SELECT * FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
+    if not row or row['url'] or not row['name'].lower().endswith('.csv') or row['size'] > 1024 * 1024:
+        raise ValueError('En fazla 1 MB boyutunda tarih,open,close sütunlu bir CSV seç.')
+    fast, slow, cost = (data.get(key) for key in ('fast', 'slow', 'cost'))
+    slippage=data.get('slippage',0)
+    if type(slippage) is not int or not 0<=slippage<=1000:raise ValueError('Fiyat kayması geçersiz.')
+    if any(type(value) is not int for value in (fast, slow, cost)) or not 2 <= fast < slow <= 250 or not 0 <= cost <= 1000:
+        raise ValueError('Ortalama pencereleri veya maliyet geçersiz.')
+    price = []
+    previous = None
+    try:
+        with (root / asset).open(encoding='utf-8-sig', newline='') as handle:
+            reader = csv.DictReader(handle)
+            for item in reader:
+                day = datetime.strptime(item.get('tarih') or item['date'], '%Y-%m-%d')
+                opening, close = float(item['open']), float(item['close'])
+                if (previous and day <= previous) or not all(isfinite(v) and 1e-8 <= v <= 1e12 for v in (opening, close)):
+                    raise ValueError()
+                price.append((opening, close, day.date().isoformat()))
+                previous = day
+                if len(price) > 20000:
+                    raise ValueError()
+    except (ValueError, TypeError, KeyError, csv.Error, UnicodeError):
+        raise ValueError('CSV tarih,open,close sütunlarını ve artan tarih sırasını kontrol et.') from None
+    result = simulate_average_cross(price, fast=fast, slow=slow, cost=cost, slippage=slippage,
+                                    holdout=data.get('holdout', False))
     entry = identifier()
     db.execute('INSERT INTO strategy_test VALUES (?,?,?,?,?,?,?,?)',
                (entry, work, asset, fast, slow, cost, json.dumps(result), stamp()))

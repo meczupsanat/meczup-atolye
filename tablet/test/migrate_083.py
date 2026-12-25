@@ -10,7 +10,7 @@ delivery from 0.83 can still be approved after the upgrade.
 D11 (SON_HAL 8c): the first-open work of the new version is checked on the same
 real 0.83 data — D4 pre-upgrade copy + upgrade record + one Meczup line, S31
 (0.83 "Karar" notes marked trial, never moved; no scorecard history), S6 start
-memory waiting for the owner, S24 automatic series link once it is loaded,
+memory loaded on its own (B6), S24 automatic series link,
 S27 moving a pending job off a retired model (and undo), the one-time 6e
 book-text notice, and S23 still moving a *new* "Karar" note.
 """
@@ -113,14 +113,12 @@ with atolye.database() as db:
     assert db.execute("SELECT 1 FROM memory WHERE id=?",(sample['karar'],)).fetchone()
     assert db.execute("SELECT 1 FROM trust_meta WHERE key='backfill'").fetchone()
     assert db.execute('SELECT COUNT(*) FROM outcome_ledger').fetchone()[0]==0
-    # S6: the start memory waits for the owner; nothing loaded on its own.
+    # S6/B6: the start memory loads itself on first open, without asking.
     seed = memory_seed.state(db)
-    assert seed['state']=='pending' and len(seed['items'])==17 and not seed['loaded'], seed['state']
-    # S24: no series decision yet -> no link; after the owner loads the start memory, Eşik links itself.
-    assert not db.execute('SELECT 1 FROM memory_series_link_reviews').fetchone()
-    memory_seed.load(db, {'confirmed': True})
-    linked = memory_unify.auto_run(db)['linked']
-    assert [(l['work'], l['series']) for l in linked]==[(sample['esik'],'Ses ve Yankı')], linked
+    assert seed['state']=='loaded' and len(seed['loaded'])==17, seed
+    # S24: the loaded series decisions name Eşik, so it links itself on the same open.
+    links = [tuple(r) for r in db.execute('SELECT work,series FROM memory_series_link_reviews').fetchall()]
+    assert links==[(sample['esik'],'ses ve yanki')], links
     assert db.execute('SELECT series FROM project_profiles WHERE work=?',(sample['esik'],)).fetchone()[0]=='Ses ve Yankı'
     assert memory_unify.auto_run(db)['linked']==[]
     # S23 forward: a "Karar" note written after the upgrade still becomes a scoped decision.

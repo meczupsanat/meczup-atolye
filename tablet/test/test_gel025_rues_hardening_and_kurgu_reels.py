@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import autonomy_policy
 import character_engine
 import meczup_dialogue
@@ -36,7 +37,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             })
             # Set updated timestamp to Day 1
             day1 = '2027-03-01T10:00:00+00:00'
-            day2 = '2027-03-02T00:05:00+00:00'
+            day2 = '2027-03-02T08:05:00+00:00'  # Pasifik gece yarısı geçti (B2: UTC'de gün dönmesi yetmez)
             db.execute("UPDATE orchestra_free_limits SET updated=? WHERE resource='gemini_free'", (day1,))
 
             # Day 1: 8 -> 9 reaches 99% ceiling (floor(10*0.99)=9)
@@ -55,13 +56,16 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             # Set back to ceiling on Day 2 and verify model_usage.reserve resets on Day 3
             db.execute("UPDATE orchestra_free_limits SET used_units=9, updated=? WHERE resource='gemini_free'", (day2,))
 
+        # L5: ücretsiz kaynak freni ücretsiz çağrıyı (üst sınır 0) sayar; ücretli çağrı frene sayılmaz.
         with self.assertRaises(RuntimeError) as rctx:
-            with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day2):
+            with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 0, now_iso=day2):
                 pass
         self.assertIn('%99 tavanına', str(rctx.exception))
+        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day2):
+            pass
 
-        day3 = '2027-03-03T08:00:00+00:00'
-        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 1000, now_iso=day3) as usage_id:
+        day3 = '2027-03-03T08:00:00+00:00'  # Pasifik gece yarısı (kota yenilenmesi)
+        with model_usage.reserve(atolye.database, self.fx.work, 'test', 'test', 'gemini-3.8-flash', 0, now_iso=day3) as usage_id:
             self.assertTrue(usage_id)
         with atolye.database() as db:
             row = db.execute("SELECT used_units FROM orchestra_free_limits WHERE resource='gemini_free'").fetchone()
@@ -202,11 +206,9 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             'layer2_work_cap_micros': 200_000,     # $0.20/work
         })
         now_iso = '2027-04-10T12:00:00+00:00'
-        # Single call exceeding $0.20 per-work cap MUST fail before API execution
-        with self.assertRaises(RuntimeError) as ctx_w:
-            with model_usage.reserve(atolye.database, self.fx.work, 's1', 'test', 'gemini-3.1-pro-preview', 250_000, now_iso=now_iso):
-                pass
-        self.assertIn('eser başı ücretli model üst sınırı', str(ctx_w.exception))
+        # L5 (soru 7): eser başı tavan kalktı; $0.20'yi aşan tek çağrı aylık tavanın içindeyse geçer.
+        with model_usage.reserve(atolye.database, self.fx.work, 's1', 'test', 'gemini-3.1-pro-preview', 250_000, now_iso=now_iso):
+            pass
 
         # Spend $0.15 on work A + $0.30 on work B (total $0.45 in 2027-04) -> $0.10 on work C exceeds $0.50 monthly cap!
         work_b = self.fx.api('/api/eser', {'title': 'Eser B', 'kind': 'Şarkı', 'rooms': ['Müzisyen']})['id']
@@ -300,7 +302,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         with atolye.database() as db:
             res_mp4 = character_engine.generate_post(
                 db, {'topic': 'Gece lambası altında sakin müzik notu', 'platforms': ['Instagram', 'YouTube']},
-                root=atolye.asset_root(),
+                root=atolye.asset_root(), model_call=lambda _: '{"Instagram": "Lamba sönmeden bir nota daha.", "YouTube": "Bu videoda gece kaydı var.", "X": "Kart testi."}',
             )
             ig_post = next(p for p in res_mp4['posts'] if p['platform'] == 'Instagram')
             yt_post = next(p for p in res_mp4['posts'] if p['platform'] == 'YouTube')
@@ -328,14 +330,15 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
             with atolye.database() as db:
                 res_svg = character_engine.generate_post(
                     db, {'topic': 'Tablette FFmpeg yokken Meczup kart testi', 'platforms': ['Instagram', 'X']},
-                    root=atolye.asset_root(),
+                    root=atolye.asset_root(), model_call=lambda _: '{"Instagram": "Lamba sönmeden bir nota daha.", "YouTube": "Bu videoda gece kaydı var.", "X": "Kart testi."}',
                 )
                 ig_svg = next(p for p in res_svg['posts'] if p['platform'] == 'Instagram')
                 x_txt = next(p for p in res_svg['posts'] if p['platform'] == 'X')
                 self.assertEqual(ig_svg['media_kind'], 'svg_card')
                 svg_text = (atolye.asset_root() / ig_svg['media_asset_id']).read_text(encoding='utf-8')
                 self.assertIn('<svg', svg_text)
-                self.assertIn('#e2a452', svg_text)
+                self.assertIn('#8fb7c9', svg_text)  # C1: konusu sanat olmayan kart sade renkte; amber yalnız Ses ve Yankı'da
+                self.assertNotIn('#e2a452', svg_text)
                 self.assertEqual(x_txt['media_asset_id'], '')
 
                 dec_ig_svg = character_engine.decide_post(db, {'id': ig_svg['id'], 'decision': 'approve'})
@@ -364,7 +367,7 @@ class Gel025RuesHardeningAndKurguReelsTest(unittest.TestCase):
         self.assertEqual(len(created), 3)
         self.assertEqual(len(calls), 1, 'Multi-platform 6 Şubat must use ONE single batch LLM call, not 3!')
         self.assertEqual(calls[0][0], 'strong')
-        self.assertTrue(all(p['agent'] == 'Gündem Editörü' and p['used_core_triad'] == 1 for p in created))
+        self.assertTrue(all(p['agent'] == 'Araştırmacı' and p['used_core_triad'] == 1 for p in created))
         by_plat = {p['platform']: p for p in created}
         self.assertIn('YouTube sakin belgesel', by_plat['YouTube']['body'])
         self.assertIn('sessiz saygıyla', by_plat['X']['body'])

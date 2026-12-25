@@ -119,7 +119,7 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
     provider=args.get('provider','gemini');model=studio.field(args,'model',120)
     cap=model_usage.budget(db,work)
     free_ok=(provider=='gemini' and cap is None and model_usage.free_limit_active(db,'gemini_free'))
-    if not cap and not free_ok:raise ValueError('Bu eser için pozitif model bütçesi belirle.')
+    if not free_ok and not model_usage.allowance(db,work):raise ValueError('Bu ayın model bütçesi doldu.' if cap is None else 'Bu eserin kayıtlı model sınırı dolu.')
     if provider=='gateway':
         config=model_gateway.configuration(db,model)
         if not model_gateway.key(config['provider']):raise ValueError('Model hesabı bağlı değil.')
@@ -128,7 +128,7 @@ def model_context(db,work,room,agent,goal,kind,args,root=None):
         if not model_usage.is_priced(model):raise ValueError('Tarifesi kayıtlı Gemini modeli seç.')
         maximum=model_usage.estimate(model,len(prompt.encode())+512+(65792 if args.get('inherit_previous') else 0),model_usage.OUTPUT_LIMIT);version=1
     else:raise ValueError('Kayıtlı model sağlayıcısını seç.')
-    if cap is not None and maximum>cap:raise ValueError('Eser bütçesi bu model çağrısının rezervasyonuna yetmiyor.')
+    if not free_ok and maximum>model_usage.allowance(db,work):raise ValueError('Model bütçesinden kalan bu çağrıya yetmiyor.')
     return {**args,'provider':provider,'model':model,'model_version':version,
             **({'tariff_fingerprint':model_usage.rate_fingerprint(model)} if provider=='gemini' else {}),
             'prompt_snapshot':prompt,'maximum_micros':maximum,'work_budget_micros':cap}
@@ -334,6 +334,32 @@ def retry(db,identity):
     return status(db,identity)
 
 
+def yeniden_acildi(db):
+    """C16: önceki açılışın yürütücüleri öldü; tuttukları iş ve aşama kiraları 15 dakika beklenmeden bırakılır, yarım kalan adım
+    yeniden sıraya girer. Kapanma işin hatası değildir, deneme hakkından düşmez. Uzak aracın ("remote:") kirası onundur, dokunulmaz.
+    Yalnız başka Atölye süreci çalışmıyorken çağrılır (``atolye.surec_kilidi``)."""
+    held=[tuple(r) for r in db.execute("SELECT run,position FROM personal_position_leases UNION SELECT r.id,o.position FROM personal_runs r "
+        "JOIN personal_tool_operations o ON o.run=r.id WHERE r.owner!='' AND r.owner NOT LIKE 'remote:%'")]
+    for run,position in held:
+        # ``initialize`` yarım adımı sıraya koymuş olabilir; başlamış ve bitmemiş adım odur.
+        for op in db.execute("SELECT ordinal,generation FROM personal_tool_operations WHERE run=? AND position=? AND attempt>0 "
+                "AND state IN ('running','pending')",(run,position)).fetchall():
+            # Yarıda kalan istek ücretsiz katmandaysa (ya da hiç gönderilmediyse) yeniden sorulur; ücretli gittiyse belirsizdir, karar sahibindir.
+            request_id=hashlib.sha256((run+':'+str(op['ordinal'])+':'+op['generation']).encode()).hexdigest()[:32]
+            db.execute("DELETE FROM paid_requests WHERE id=? AND state='Belirsiz' AND error LIKE 'Sunucu istek sırasında kapandı%' "
+                "AND NOT EXISTS(SELECT 1 FROM model_usage u JOIN autonomous_goal_steps s ON s.job=u.subject JOIN personal_runs r ON r.goal=s.goal "
+                "WHERE r.id=? AND s.position=? AND u.state='Belirsiz' AND u.created>=paid_requests.created AND COALESCE(u.micros,1)!=0)",
+                (request_id,run,position))
+            db.execute("UPDATE personal_tool_operations SET state='pending',attempt=attempt-1 WHERE run=? AND position=? AND ordinal=?",(run,position,op['ordinal']))
+    db.execute("UPDATE personal_runs SET owner='',lease_until='' WHERE owner!='' AND owner NOT LIKE 'remote:%'")
+    db.execute('DELETE FROM personal_position_leases')
+    db.execute('DELETE FROM local_resource_leases')
+    db.execute("UPDATE meczup_package_reads SET note='' WHERE state='pending' AND note='okunuyor'")
+    import meczup_planner
+    meczup_planner.yeniden_acildi(db)
+    return held
+
+
 def cycle(database,root,*,worker='local',stop=None,model_call=None):
     now=studio.stamp();until=(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat()
     with database() as db:
@@ -524,10 +550,14 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 outputs={out['asset']:out for original,operation in zip(operations,report['operations']) if not chunked or not (json.loads(original['args']).get('_translation_part') or json.loads(original['args']).get('_promotion_input')) for out in operation.get('outputs',[])}
                 if len(outputs)>31:raise ValueError('Bir teslimde en çok 31 araç dosyası olabilir; hedefi aşamalara böl.')
                 current=company_ops.latest_delivery(db,job['id'])
+                # B13: Meczup'un yürüttüğü işte teslim kaydına ajanın yazdığı metin geçer (kural örneği, vade, sonraki
+                # tur ve durum kartı oradan beslenir); yazı yoksa (yalnız dosya) sabit cümle kalır.
+                import chain_keeper
+                written=chain_keeper.teslim(db,root,identity,position,job['room']) if json.loads(run['contract']).get('auto_handoff') else None
                 # c5 kusuru: sahip ses aralığını sabitlediyse teslimi Atölye kendisi doğrular (auto).
                 company_ops.delivery_action(db,{'job':job['id'],'version':current['version'] if current else 0,
-                    'action':'deliver','asset':result['asset'],'note':'Yerel çalışma tamamlandı. Dosyalar ve kaynak özetleri ekte, insan incelemesi bekliyor.'},root,
-                    auto=True,outputs=[a for a,o in outputs.items() if o.get('role')!='Kaynak'])
+                    'action':'deliver','asset':result['asset'],'note':(written or {}).get('not') or 'Yerel çalışma tamamlandı. Dosyalar ve kaynak özetleri ekte, insan incelemesi bekliyor.'},root,
+                    auto=True,yazi=written,outputs=[a for a,o in outputs.items() if o.get('role')!='Kaynak'])
                 delivery=company_ops.latest_delivery(db,job['id'])
                 project_center.bundle_save(db,{'job':job['id'],'version':delivery['version'],'files':[
                     {'asset':result['asset'],'role':'Ana çıktı','rights':'Kontrol gerekiyor'},
@@ -550,6 +580,27 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 return {'kind':'delivered','run':identity}
         # No long SQLite transaction is held while a native tool is working.
         args=json.loads(operation['args'])
+        if operation['tool']=='model_wait':
+            # L4 (K1): model yokken şablon teslim yok. Model şimdi varsa aşamanın gerçek adımları kurulur;
+            # yoksa aşama bekler (onaya bir şey gelmez, ajan hafızasına hata yazılmaz), Meczup kendisi sürdürür.
+            import atelier_hierarchy
+            with database() as db:
+                if atelier_hierarchy.resume_waiting_stage(db,root,run,position,operation,args):
+                    return {'kind':'model_ready','run':identity,'position':position}
+                reason=args.get('reason') or atelier_hierarchy.NO_MODEL
+                db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
+                db.execute("UPDATE personal_runs SET state='blocked',owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),reason,identity))
+            return {'kind':'blocked','run':identity,'reason':reason}
+        if operation['tool']=='cizim':
+            import cizim  # C8: çizim açık ekranda yapılır; ekran kapalıysa iş vazgeçmeden bekler
+            result,reason=cizim.yap(database,root,run,position,args,agent)
+            with database() as db:
+                if result is None:
+                    db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
+                    db.execute("UPDATE personal_runs SET state='blocked',owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),reason,identity))
+                    return {'kind':'blocked','run':identity,'reason':reason}
+                db.execute("UPDATE personal_tool_operations SET state='done',result=?,error='' WHERE run=? AND position=? AND ordinal=?",(json.dumps(result,ensure_ascii=False),identity,position,operation['ordinal']))
+            return {'kind':'tool_completed','run':identity,'tool':operation['tool']}
         if operation['tool'] in MODEL_TOOLS:
             import model_gateway,model_usage,paid_requests,production_quality
             contract=json.loads(run['contract'])
@@ -558,6 +609,15 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     args['effective_prompt']=inherit_previous(db,root,run['goal'],position,args['prompt_snapshot'],stage_sources(run,position))
                     db.execute('UPDATE personal_tool_operations SET args=? WHERE run=? AND position=? AND ordinal=?',(json.dumps(args,ensure_ascii=False,sort_keys=True),identity,position,operation['ordinal']))
             prompt=args.get('effective_prompt',args['prompt_snapshot'])
+            if args.get('_kasa') and args.get('_agent_step'):
+                # L23: oda işe başlarken önce kasaya bakar (dosya okuma ve ağ burada, kilit dışında). Bulunan metin
+                # adıma yazılır: yeniden denemede istem aynı kalır, ağa ikinci kez çıkılmaz.
+                if '_kasa_metni' not in args:
+                    import bilgi_kasasi
+                    args['_kasa_metni']=bilgi_kasasi.ise_basla(database,root,run,position,args,prompt)
+                    with database() as db:
+                        db.execute('UPDATE personal_tool_operations SET args=? WHERE run=? AND position=? AND ordinal=?',(json.dumps(args,ensure_ascii=False,sort_keys=True),identity,position,operation['ordinal']))
+                prompt+=args['_kasa_metni']
             if args.get('chain_previous'):
                 # S25-b: sonraki ajan (ve oda denetimi) aynı aşamadaki önceki ajanın teslimini görür.
                 with database() as db:
@@ -658,6 +718,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     else:
                         output={**output,'deliverable':True}
                     quality=production_quality.text(part)
+                    if args.get('_kasa_metni'):
+                        import bilgi_kasasi
+                        bilgi_kasasi.olc(db,identity,position,part)
                 else:
                     output=project_center.save_file(db,root,run['work'],'ajan-calisma-taslagi.txt',answer.encode(),room,agent)
                     quality=production_quality.text(answer)
@@ -745,6 +808,12 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
             if operation['tool']=='translation_assemble':
                 import episode_translation
                 result=episode_translation.assemble(db,root,identity,room,agent)
+            elif operation['tool']=='oda_kaydi':
+                import oda_verisi  # B8: işin tamamı odanın kaydında (0 token)
+                own=oda_verisi.kendi_isi(db,args.get('goal_text',''))
+                if not own:raise ValueError('Odanın kaydı o arada değişti; işi yeniden ver.')
+                saved=project_center.save_file(db,root,run['work'],f'oda-teslimi-{position+1}.md',own['metin'].encode('utf-8'),room,agent)
+                result={'outputs':[{**saved,'deliverable':True}],'summary':own['metin'][:400]}
             elif operation['tool']=='specialist_synthesis':
                 import atelier_hierarchy
                 w_row=studio.work_row(db,run['work'])

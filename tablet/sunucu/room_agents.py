@@ -11,6 +11,8 @@ Kural: yaratıcı odalarda (Müzik, Yazı, Görsel ve Kurgu) varsayılan iki aja
 diğer odalarda tek ajan; ikinci/üçüncü ajan ancak talimatta o uzmanlığın işareti varsa eklenir.
 Ajana doğrudan verilen iş o ajanda kalır. En çok üç ajan.
 """
+import re
+
 import workspace_tools as studio
 
 MAX_AGENTS = 3
@@ -25,8 +27,7 @@ SIGNALS = {
     'Redaktör': (
         ('Editör', ('açıklama', 'başlık', 'metin', 'bülten', 'akış', 'bölüm', 'senaryo', 'dış ses', 'hikâye', 'hikaye')),
         ('Redaktör', ('redaksiyon', 'dize', 'kıta', 'imla', 'yazım', 'italik', 'şiir', 'güfte', 'altyazı')),
-        ('Mizanpajcı', ('mizanpaj', 'baskı', 'sayfa düzeni', 'a5', 'pdf')),
-        ('Kitap Yayıncısı', ('isbn', 'yayınevi', 'kitap yayın')),
+        ('Mizanpajcı', ('mizanpaj', 'baskı', 'sayfa düzeni', 'a5', 'pdf', 'isbn', 'yayınevi', 'kitap yayın')),
     ),
     'Kurgu': (
         ('Görsel Yönetmen', ('kompozisyon', 'ışık', 'renk', 'atmosfer', 'süreklilik', 'sahne', 'kamera', 'klip', 'kapak')),
@@ -34,19 +35,17 @@ SIGNALS = {
         ('Video Kurgucusu', ('kurgu', 'montaj', 'altyazı', 'zamanlama', 'ritme', 'video')),
     ),
     'Tasarı': (
-        ('Araştırmacı', ('araştır', 'kaynak', 'doğrula', 'trend', 'literatür', 'incele')),
+        ('Araştırmacı', ('araştır', 'kaynak', 'doğrula', 'trend', 'literatür', 'incele', 'gündem', 'haber')),
         ('Proje Yürütücüsü', ('plan', 'takvim', 'adım', 'kabul ölçütü', 'tasarı')),
     ),
     'marketing': (
-        ('Reklam ve Bütçe Uzmanı', ('reklam', 'bütçe', 'cpc', 'cpm')),
+        ('Reklam ve Bütçe Uzmanı', ('reklam', 'bütçe', 'cpc', 'cpm', 'uygulama mağaza')),
         ('SEO ve GEO Uzmanı', ('seo', 'geo', 'anahtar kelime', 'arama')),
-        ('Tanıtım İş Birlikleri Uzmanı', ('iş birliği', 'ortak tanıtım', 'pr ', 'basın', 'bülten')),
     ),
     'social': (
-        ('Sosyal Medya Yayıncısı', ('takvim', 'zamanla', 'yayın saati')),
+        ('Sosyal Medya Koordinatörü', ('takvim', 'zamanla', 'yayın saati')),
     ),
     'analysis': (
-        ('Gündem Editörü', ('gündem', 'trend', 'haber')),
         ('Performans Analisti', ('performans', 'izlenme', 'ölçüm', 'analitik')),
     ),
     'finance': (
@@ -54,7 +53,7 @@ SIGNALS = {
         ('Makro Analist', ('makro', 'faiz', 'enflasyon', 'kur', 'piyasa')),
     ),
     'mail': (
-        ('Sponsorluk Sorumlusu', ('sponsor',)),
+        ('İş Birliği Sorumlusu', ('sponsor', 'iş birliği', 'ortak tanıtım')),
     ),
 }
 
@@ -67,13 +66,12 @@ DEFAULT_CRITIC = {
 
 ROLE_HINT = {
     'Aranjör': 'aranjman', 'Ses Prodüktörü': 'ses ve kayıt', 'Müzik Yayıncısı': 'künye/dağıtım',
-    'Editör': 'akış ve anlatım', 'Redaktör': 'dil ve dize doğruluğu', 'Mizanpajcı': 'mizanpaj',
-    'Kitap Yayıncısı': 'yayın şartları', 'Görsel Yönetmen': 'süreklilik ve kompozisyon',
+    'Editör': 'akış ve anlatım', 'Redaktör': 'dil ve dize doğruluğu', 'Mizanpajcı': 'mizanpaj ve yayın şartları',
+    'Görsel Yönetmen': 'süreklilik ve kompozisyon',
     'Ressam': 'boyalı kare', 'Video Kurgucusu': 'kurgu ve zamanlama', 'Araştırmacı': 'kaynak',
     'Proje Yürütücüsü': 'plan', 'Reklam ve Bütçe Uzmanı': 'bütçe tavanı', 'SEO ve GEO Uzmanı': 'arama',
-    'Tanıtım İş Birlikleri Uzmanı': 'PR', 'Sosyal Medya Yayıncısı': 'takvim',
-    'Gündem Editörü': 'gündem', 'Performans Analisti': 'ölçüm', 'Strateji Araştırmacısı': 'strateji',
-    'Makro Analist': 'makro', 'Sponsorluk Sorumlusu': 'sponsor', 'Müzisyen': 'beste ve söz',
+    'Sosyal Medya Koordinatörü': 'takvim', 'Performans Analisti': 'ölçüm', 'Strateji Araştırmacısı': 'strateji',
+    'Makro Analist': 'makro', 'İş Birliği Sorumlusu': 'iş birliği', 'Müzisyen': 'beste ve söz',
 }
 
 
@@ -81,11 +79,15 @@ def _norm(text):
     return ' ' + str(text or '').casefold().replace('i̇', 'i') + ' '
 
 
+_RESIM = re.compile(r'\b(?:kapa[kğ]|afiş|poster|görsel|illüstrasyon|resi?m|davetiye|pankart)')
+_VIDEO = re.compile(r'\b(?:video|kli[pb]|film|kurgu|montaj|altyazı|sahne|reels|animasyon)')
 POEM_SIGNALS = ('şiir', 'dize', 'mısra', 'kafiye', 'güfte', 'söz yaz')
 
 
 def refine_lead(room, text, lead):
-    """Yazı odasında yedek seçim "Şair"di; şiir işareti yoksa metin işini Yazar üstlenir."""
+    """Yazı odasında yedek seçim "Şair"di; şiir işareti yoksa metin işini Yazar üstlenir. C8: resim isteyen iş Ressam'ındır."""
+    if room == 'Kurgu' and lead == 'Video Kurgucusu' and _RESIM.search(_norm(text)) and not _VIDEO.search(_norm(text)):
+        return 'Ressam'
     if room == 'Redaktör' and lead == 'Şair' and not any(t in _norm(text) for t in POEM_SIGNALS):
         return 'Yazar'
     return lead

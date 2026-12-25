@@ -174,11 +174,17 @@ class MoreJobsSameWay(Fixture):
         self.assertEqual(len(self.calls), 1)
 
     def test_virtual_trade(self):
-        seen = []
-        with patch.object(atolye.paper_portfolio, 'trade', side_effect=lambda db, data: seen.append(data) or {}):
-            self.answers = ['Kaydediyorum.\n⟦kaydet|sanal işlem|Eşik|al BTC 0.01⟧']
-            self.assertIn('Sanal portföye kaydettim: 0.01 BTC-USD alış', self.meczup('0.01 BTC sanal al'))
-        self.assertEqual((seen[0]['symbol'], seen[0]['side'], seen[0]['quantity']), ('BTC-USD', 'Alış', '0.01'))
+        # L18: tek sanal portföy; eser adı gerekmez.
+        import finance_desk
+        import sanal_portfoy
+        with atolye.database() as db:
+            finance_desk.initialize(db)
+            finance_desk.store_series(db, {'BTC': {'2026-12-01': 90000.0}})
+        self.answers = ['Kaydediyorum.\n⟦kaydet|sanal işlem||al BTC 0.01⟧']
+        self.assertIn('Sanal portföye kaydettim: 0.01 Bitcoin alış', self.meczup('0.01 BTC sanal al'))
+        with atolye.database() as db:
+            row = db.execute('SELECT * FROM sanal_portfoy_islem').fetchone()
+        self.assertEqual((row['instrument'], row['side'], row['units'], row['source']), ('BTC', 'al', '0.01', 'sahip'))
 
     def test_result_link_without_open_result_says_so(self):
         self.answers = ['Bakıyorum.\n⟦kaydet|sonuç|Eşik|Kurgu⟧']

@@ -37,13 +37,13 @@ finally:fx.doCleanups()
   const activeTag=await page.evaluate(()=>document.activeElement?.tagName||'');
   assert.notEqual(activeTag,'TEXTAREA');
   assert.equal(await page.locator('#personal-home').isVisible(),false);
-  assert.equal(await page.locator('#desk-dock #start-personal-work').isVisible(),true);
+  assert.equal(await page.locator('#start-personal-work').count(),0,'L20: hedef Meczup’a yazılır, ayrı düğme yok');
   const beforeGraph=await page.locator('#room-graph').boundingBox();
   assert.ok(beforeGraph&&beforeGraph.height>=450,JSON.stringify(beforeGraph));
   await page.getByText('Çalışma araçları',{exact:true}).click();
   assert.equal(await page.locator('#open-atlas').isVisible(),true);
   assert.equal(await page.locator('#open-routines').isVisible(),true);
-  assert.equal(await page.locator('#right-rail #open-providers').count(),1);  // M17: Ayarlar'da
+  assert.equal(await page.locator('#right-rail #open-formats').count(),1);  // M17: Ayarlar'da (L19: sağlayıcı formu yerine dosya biçimleri)
   const afterGraph=await page.locator('#room-graph').boundingBox();
   assert.ok(Math.abs(beforeGraph.y-afterGraph.y)<=1&&Math.abs(beforeGraph.height-afterGraph.height)<=1,JSON.stringify({beforeGraph,afterGraph}));
   await page.getByText('Çalışma araçları',{exact:true}).click();
@@ -58,15 +58,12 @@ finally:fx.doCleanups()
   // S12 (e): boş Bugün dört "0" yerine Meczup'un günlük özetini gösterir.
   assert.equal(todayText.includes('Meczup’un özeti'),true);
   await page.locator('#open-today').click();
-  // Verify Meczup chat dock resizes freely past 300px without #desk-bottom clipping
-  const dockHandle=page.getByRole('separator',{name:'Meczup sohbet alanının yüksekliği'});
-  await dockHandle.focus();
-  for(let i=0;i<6;i++) await page.keyboard.press('ArrowUp');
-  const resizedDock=await page.locator('.chat-frame.is-docked').boundingBox();
-  const bottomBox=await page.locator('#desk-bottom').boundingBox();
-  assert.ok(resizedDock&&resizedDock.height>=300,JSON.stringify(resizedDock));
-  assert.ok(bottomBox&&bottomBox.height>=resizedDock.height,JSON.stringify({resizedDock,bottomBox}));
-  for(let i=0;i<6;i++) await page.keyboard.press('ArrowDown');
+  // L20: sohbet penceresi açılınca konuşma tam boyda görünür (en az 300 px), küçülünce tek satıra iner.
+  await page.evaluate(()=>chatWorkspace.meczupWindow(true));
+  const openBox=await page.locator('#desk-bottom').boundingBox();
+  assert.ok(openBox.height>=500,JSON.stringify(openBox));
+  await page.locator('#meczup-close').click();
+  assert.ok((await page.locator('#desk-bottom').boundingBox()).height<=80);
 
   // Verify workless room/agent chat opens cleanly without 'Bu odaya erişim verilmiş bir eser ekle' wall.
   // M17 (GEL-026-A2): ayrı "Görev ver" yok; tek kutu + köşede model ("Otomatik").
@@ -102,12 +99,14 @@ finally:fx.doCleanups()
     assert.equal(await meczupDlg.getByRole('button',{name:old,exact:true}).count(),0,old);
   // S12 (c): model durumu üst çubukta, anlaşılır dille.
   assert.match(await page.locator('#model-status').textContent(),/Model bağlı değil/);
-  await meczupDlg.getByRole('button',{name:'Dosya ekle',exact:true}).click();
-  await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).waitFor();
-  await page.locator('#desk-close').click();
+  // L6 (K7): sohbetteki "Dosya ekle" tablette de dosyayı sohbete ekler; ayrı "dosya bırak" penceresi açılmaz.
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),
+    meczupDlg.getByRole('button',{name:'Dosya ekle',exact:true}).click()]);
+  assert.equal(chooser.isMultiple(),true);
+  assert.equal(await page.getByRole('heading',{name:'Meczup’a dosya bırak',exact:true}).count(),0);
   // Eski düğmelerin açtığı ekranlar masadan erişilebilir kalır.
-  await page.locator('#start-personal-work').click();
-  await page.getByRole('heading',{name:'Meczup · Birlikte çalışalım',exact:true}).waitFor();
+  await page.evaluate(()=>showPersonalStudio());
+  await page.getByRole('heading',{name:'Süren işler',exact:true}).waitFor();
   await page.locator('#desk-close').click();
   // M3-soru (1): eski elle plan ekranı (Meczup Planı) kalktı; masada girişi yok.
   assert.equal(await page.locator('#open-meczup-plan').count(),0);
@@ -115,27 +114,14 @@ finally:fx.doCleanups()
   await page.locator('#open-works').click();await page.getByRole('button',{name:'Eşik',exact:true}).click();
   await page.getByRole('button',{name:'Meczup’la bu eseri yönet',exact:true}).waitFor();
   await page.locator('details[data-work-other] > summary').click();
-  await page.getByText(/Gelişmiş \/ Manuel araçlar/).waitFor();
+  assert.equal(await page.getByText(/Gelişmiş \/ Manuel araçlar/).count(),0,'elle içinde elle yok (L20)');
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
 
-  // 1. Smart Next Step card + Quick-jump pill -> Orchestra 99% free-tier limit UI + one-click DEVIR handoff
+  // 1. Sıradaki adım kartı. L20 (Ö37): orkestra ve devir kayıtları Atölye'nin içinde kalır, sahibin listesinde yok.
   await section.locator('.next-step-card').waitFor();
-  await section.locator('.quick-pills').getByRole('button',{name:'Orkestra & DEVIR',exact:true}).click();
-  // M3b-5b: %99 freni genel ayar; elle sınır Ayarlar → Kurallar ve kurulum'da (m3b_kurulum_browser). Bölüm ekranında yalnız durum.
-  await page.evaluate(()=>api('/api/orkestra-islem',{action:'free_limit',resource:'gemini_free',label:'Gemini Ücretsiz',limit_units:100,used_units:0}));
-  await section.getByRole('button',{name:'Orkestra & DEVIR',exact:true}).click();
-  await section.getByText('Ücretsiz kaynak %99 freni',{exact:true}).click();
-  await section.getByText(/Gemini Ücretsiz.*0\/99/).waitFor();
-  assert.equal(await section.getByRole('button',{name:'Ücretsiz %99 sınırını kaydet',exact:true}).count(),0);
-  await section.getByText(/Kurallar ve kurulum/).first().waitFor();
-  // S14: otomatik orkestra kayıtları panelde yalnız inceleme için görünür.
-  await section.getByText(/^Otomatik orkestra kayıtları \(\d+\)$/).waitFor();
-  // M17: elle "şimdi yenile" yok; bölüm açılınca güncel özet kendiliğinden gelir.
-  const devirResp=page.waitForResponse(r=>r.url().includes('/api/devir-ozeti'));
-  await section.getByText('Kısa devir özeti (DEVİR)',{exact:true}).click();
-  assert.equal((await devirResp).status(),200);
-  assert.equal(await section.getByRole('button',{name:'Devir özetini şimdi yenile',exact:true}).count(),0);
-  await section.getByText(/DEVİR ÖZETİ · Eşik/).waitFor();
+  assert.equal(await section.locator('.quick-pills').count(),0);
+  assert.equal(await section.locator('option[value="orchestra"]').count(),0);
+  assert.match(await page.evaluate(async()=>{const w=(await api('/api/eserler')).works.find(x=>x.title==='Eşik');return (await api(queryPath('/api/devir-ozeti',{work:w.id}))).markdown;}),/DEVİR ÖZETİ · Eşik/);
 
   // 2. Trend Radar synthesize -> explicit owner approval -> real job
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('trend_radar');
@@ -193,10 +179,10 @@ finally:fx.doCleanups()
   await section.getByText(/Instagram.*840.*veri yok/).waitFor();
 
   // 4b. Interactive YouTube Extras UI (auto-populated private video -> preview publishAt & thumbnail/playlist)
-  await section.getByText(/YouTube zamanlı yayın \(publishAt\), kapak\/seri/).click();
+  await section.getByText('YouTube yayın saati, kapak ve seri',{exact:true}).click();
   // M17-c2: bölüm açılınca zamanlı yayın önizlemesi kendisi gelir.
   const prevSched=page.waitForResponse(r=>r.url().endsWith('/api/youtube-ek-islem')&&r.request().postDataJSON().action==='preview_schedule');
-  await section.getByText('Zamanlı yayın ayarla (publishAt)',{exact:true}).click();
+  await section.getByText('Yayın saatini ayarla',{exact:true}).click();
   assert.equal((await prevSched).status(),200);
   await section.getByText(/vidUi083Tst.*publishAt/).waitFor();
   await section.getByText('Kapak görseli (≤2 MB) ve seri oynatma listesi (PL...)',{exact:true}).click();

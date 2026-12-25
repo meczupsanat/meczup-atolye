@@ -136,21 +136,3 @@ def run(database,root,data,secret,api_key,requester):
     except Exception as exc:
         with database() as db:db.execute("UPDATE audio_adapter_requests SET state=?,error=? WHERE id=? AND state!='Tamamlandı'",('Belirsiz' if called else 'Çağrı başlamadı',str(exc)[:500],identity))
         raise
-
-
-def capabilities(db,key=False):
-    rows={r['provider']:dict(r) for r in db.execute('SELECT * FROM provider_checks')}
-    definitions=[
-      ('Gemini metin','Mevcut sohbet/model kataloğu; dosya seçimi ve ayrı kapsam onayı','https://ai.google.dev/gemini-api/docs'),
-      ('Gemini ses dökümü','Açık WAV paylaşımı + maliyet onayı; gerçek Türkçe/model erişimi ayrıca','https://ai.google.dev/gemini-api/docs/audio'),
-      ('Lyria','Mevcut üretim onayı/tek istek/kurtarma; hesap kotası ayrıca','https://ai.google.dev/gemini-api/docs/music-generation'),
-      ('Google Flow','Brief → dışarıda elle üret → sonuç/maliyet ilişkilendir','https://support.google.com/flow/'),
-      ('Suno','Brief → dışarıda elle üret → dosyayı geri al; belgeli API bağlantısı yok','https://suno.com/'),
-      ('YouTube','Kendi kanal ölçümü/özel yükleme; genel trend kapsamı iddia edilmez','https://developers.google.com/youtube/v3/docs/videos/insert'),
-      ('Instagram','Mevcut hesap Reels yolu; genel hesap/etiket keşfi sınırlı','https://developers.facebook.com/docs/instagram-platform/'),
-      ('TikTok','Mevcut gelen kutusu taslağı; yayımlama ayrı platform kararı','https://developers.tiktok.com/doc/content-posting-api-get-started'),
-      ('X','Mevcut yetkili hesap paylaşımı; kota ve hesap izni ayrıca','https://docs.x.com/'),
-      ('Gmail','İzinli başlık/ileti önizleme; otomatik mesaj gönderimi yok','https://developers.google.com/workspace/gmail/api/guides')]
-    return [{'provider':name,'technical_state':'Testte doğrulandı' if name not in ('Google Flow','Suno') else 'Kullanıcı işlemi gerekiyor',
-             'live_state':rows.get(name,{}).get('state','Kullanıcı işlemi gerekiyor' if key and name.startswith('Gemini') else 'Sağlayıcı erişimi yok'),
-             'note':rows.get(name,{}).get('note',description),'source':url,'checked':rows.get(name,{}).get('checked',''),'method':description} for name,description,url in definitions]

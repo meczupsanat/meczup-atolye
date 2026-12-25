@@ -4,6 +4,7 @@
 #   araçlar sırasıyla  $ANDROID_SDK_ROOT/build-tools/35.0.0  →  PATH (Termux: pkg install aapt apksigner)
 #   →  APK'nın yanındaki apksigner.jar (CI çıktısıyla gelir; java -jar, Termux: pkg install openjdk-17)
 # Parola ortam değişkeninde yoksa (Termux) ekrana yazılmadan sorulur; dosyaya ya da geçmişe yazılmaz.
+# L13: Atölye'nin "Güncelle"si parolayı cihaz kasasından verir (termux_guncelle.sh yalnız buraya geçirir).
 set -euo pipefail
 if [[ $# != 2 ]]; then
     echo 'Kullanım: bash imzala_test_apk.sh app-release-unsigned.apk test-signed.apk' >&2
@@ -58,8 +59,8 @@ export MECZUP_KEY_PASSWORD="${MECZUP_KEY_PASSWORD:-$MECZUP_KEYSTORE_PASSWORD}"
 "${apksigner_cmd[@]}" verify --verbose --print-certs "$stage/signed.apk" > "$stage/verify.txt"
 # Yol haritası 11: apksigner sürümleri satırı farklı yazar ("Signer #1 …", "Signer (minSdkVersion=…) …", iki
 # nokta ya da boşluklu onaltılık, Windows satır sonu). İlk imzacının özeti biçimden bağımsız okunur.
-actual="$(tr -d '\r' < "$stage/verify.txt" | grep -i '^Signer[^:]*certificate SHA-256 digest:' | grep -vi 'stamp' | head -1 \
-          | sed 's/^[^:]*digest:[[:space:]]*//' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]' || true)"
+actual="$(tr -d '\r' < "$stage/verify.txt" | grep -i 'Signer.*certificate SHA-256 digest:' | grep -vi 'stamp' | head -1 \
+          | sed 's/^.*digest:[[:space:]]*//' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]' || true)"
 [[ "$actual" =~ ^[0-9a-f]{64}$ ]] || { echo 'İmzalı APK sertifika özeti okunamadı (apksigner çıktısı beklenmedik).' >&2; exit 1; }
 [[ "$actual" == "$expected" ]] || { echo "Sertifika kurulu APK ile eşleşmedi (okunan: $actual)." >&2; exit 1; }
 version_code="${MECZUP_EXPECTED_VERSION_CODE:-}"

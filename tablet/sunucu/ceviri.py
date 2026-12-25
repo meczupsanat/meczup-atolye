@@ -87,7 +87,8 @@ def prompt(direction, texts):
     target = 'English' if direction == 'en' else 'Turkish (Türkçe)'
     source = 'Turkish' if direction == 'en' else 'English'
     return (
-        f'You translate short user-interface strings of a personal art studio app from {source} into {target}.\n'
+        f'You translate short user-interface strings of a personal workshop app (work, research, publishing and '
+        f'finance assistant) from {source} into {target}.\n'
         'Rules: translate meaning, keep it short and natural for a screen label or sentence. Keep proper names '
         '(products, platforms, services, people, works, series) and established abbreviations exactly as they are, '
         'for example: ' + ', '.join(KEEP) + '. Keep numbers, dates, times, symbols such as · → % and quotation '

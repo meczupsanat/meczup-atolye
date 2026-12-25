@@ -11,6 +11,8 @@
   let lang = 'tr';
   try { lang = localStorage.getItem(KEY) === 'en' ? 'en' : 'tr'; } catch {}
   document.documentElement.lang = lang;
+  // L21 (Ö59): tarih ve sayı biçimleri seçili dilde (English kipte en-GB; Türkçe kipte tr-TR).
+  window.ekranYereli = () => (lang === 'en' ? 'en-GB' : 'tr-TR');
 
   // Modelsiz de İngilizce kalan çekirdek: index.html'deki her metin + dil seçimi.
   const CORE = {
@@ -41,9 +43,10 @@
     'Meczup sohbeti':'Meczup chat', 'Meczup çalışma alanı':'Meczup workspace',
     'Meczup\'un onaylı kişisel çalışma ilkelerini de önizleyerek ekle':'Also add Meczup’s approved personal working principles, with a preview',
     'Meczup’a gönder':'Send to Meczup', 'Meczup’a sohbet mesajı':'Chat message to Meczup',
+    'Sohbeti küçült':'Minimise chat', 'Sohbeti aç':'Open chat', 'Meczup’la konuş veya bir iş ver…':'Talk to Meczup or give a task…',
     'Meczup’la konuş':'Talk to Meczup', 'Meczup’la konuş… Merhaba demek görev başlatmaz.':'Talk to Meczup… Saying hello starts no task.',
     'Meczup’un Hafızası':'Meczup’s Memory', 'Model durumu…':'Model status…',
-    'Model ve platform bağlantıları':'Model and platform connections', 'Ne yapılmasını istiyorsun?':'What do you want done?',
+    'Model ve platform bağlantıları':'Model and platform connections', 'Bağlantılar':'Connections', 'Ne yapılmasını istiyorsun?':'What do you want done?',
     'Notlar':'Notes',
     'Oda değerlendirmesi her teslimde ek bir model çağrısı yapar; ücretsiz katmanda 0 $. İkisi de bu cihazda saklanır.':
       'Room review makes one extra model call per delivery; $0 on the free tier. Both are stored on this device.',

@@ -4,8 +4,11 @@ import json
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 import atelier_hierarchy
+import meczup_intent
+import stopped_runs
 import atolye
 import meczup_final_read
 import personal_runtime
@@ -262,14 +265,33 @@ class SeparateAgentsAndParallelRooms(unittest.TestCase):
         notes = [r['note'] for r in self.rows("SELECT note FROM hierarchy_events WHERE run=? AND kind='room_review'", launched['run'])]
         self.assertTrue(notes and 'denetimi yapılamadı' in notes[0] and 'kural denetimi kaldı' in notes[0])
 
-    def test_local_mode_keeps_single_synthesis_and_says_agents_do_not_run_separately(self):
+    def test_no_model_waits_without_template_and_resumes_when_model_comes(self):
+        """L4 (K1): model yokken şablon teslim yazılmaz; aşama bekler, onaya bir şey gelmez. Model gelince
+        aynı aşama gerçek ajan adımlarıyla kurulur ve sürer (eski 'yerel kip' testi bunun yerine)."""
         launched = atelier_hierarchy.launch_chain(atolye.database, atolye.asset_root(),
                                                   {'goal': GOAL, 'route': 'meczup', 'work': self.work})
         tools = {r['tool'] for r in self.rows('SELECT tool FROM personal_tool_operations WHERE run=?', launched['run'])}
-        self.assertEqual(tools, {'specialist_synthesis'})
-        self.assertTrue(all(s['agent_mode'] == 'local' for s in launched['stages']))
-        self.assertEqual(drive(None)['kind'], 'awaiting_owner_approval')
-
+        self.assertEqual(tools, {'model_wait'})
+        self.assertTrue(all(s['agent_mode'] == 'waiting' for s in launched['stages']))
+        last = drive(None)
+        self.assertEqual(last['kind'], 'blocked')
+        self.assertEqual(last['reason'], atelier_hierarchy.NO_MODEL)
+        self.assertFalse(self.rows("SELECT 1 FROM assets WHERE work=? AND name LIKE 'oda-uzman-teslimi%'", self.work))
+        self.assertFalse(self.rows("SELECT 1 FROM company_deliveries d JOIN company_jobs j ON j.id=d.job WHERE j.work=?",
+                                   self.work))
+        with atolye.database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self.assertEqual(stopped_runs.cycle(db), [('waiting', launched['run'])])
+            self.assertEqual(meczup_intent.progress(db, launched['run'])['text'], atelier_hierarchy.NO_MODEL)
+            self.assertEqual(stopped_runs.wake_model_waits(db), 1)
+            self.assertEqual(stopped_runs.cycle(db), [('retried', launched['run'])])
+        ctx = lambda db, work, goal, explicit, route: atelier_hierarchy._stage_ctx(
+            db, work, api_key='test-key', default_gemini_model=MODEL, model_resolver=None,
+            explicit_model=explicit, route=route, goal_text=goal)
+        with patch.object(atelier_hierarchy, 'STAGE_CTX', ctx):
+            self.assertEqual(drive(FakeModel())['kind'], 'awaiting_owner_approval')
+        tools = {r['tool'] for r in self.rows('SELECT tool FROM personal_tool_operations WHERE run=?', launched['run'])}
+        self.assertEqual(tools, {'model_draft'})
 
 if __name__ == '__main__':
     unittest.main()

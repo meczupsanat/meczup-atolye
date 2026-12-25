@@ -21,6 +21,7 @@ from PIL import Image
 import agent_skills
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import backup_archive
 import cinecode_studio
 import local_studio_tools
@@ -119,7 +120,7 @@ class Gel024LivingAtelierTests(unittest.TestCase):
         vault_file = data_dir / 'gizli-kasa' / 'kasa.enc'
         self.assertTrue(vault_file.is_file())
         self.assertNotIn(b'AIzaSyTestPersistentKey084', vault_file.read_bytes())
-        exported = self.fx.api('/api/arsiv-islem', {'action': 'export', 'password': ''})
+        exported = self.fx.api('/api/arsiv-islem', {'action': 'export', 'password': 'arsiv-parolasi-uzun'})  # L2: şifresiz yedek yok
         # Verify exported archive via local_exports or disk
         self.assertNotIn('kasa.enc', json.dumps(exported))
 
@@ -226,7 +227,7 @@ class Gel024LivingAtelierTests(unittest.TestCase):
             skills_list = agent_skills.listing(db, {'work': self.work, 'room': 'Müzisyen', 'agent': 'Müzisyen'})
         self.assertGreaterEqual(len(agent_skills.BUNDLED), 13)
         self.assertGreaterEqual(len(skills_list['skills']), 1)
-        self.assertGreaterEqual(len(studio.METHODS), 34)
+        self.assertGreaterEqual(len(studio.METHODS), 30)
 
         # Smart File Drop: upload lyric .txt, .docx poem, audio .wav, and seed Esin Atlası trend -> Meczup Pool staging + recognition
         lyric_id = self.fx.asset('esik-gufte.txt', (

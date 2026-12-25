@@ -10,6 +10,7 @@
 import unittest
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import meczup_final_read as final
 import memory_unify
 import workspace_tools as studio
@@ -90,6 +91,15 @@ class B8ConstitutionTest(unittest.TestCase):
         read = self.latest(launched['run'])
         self.assertEqual(read['verdict'], 'HAZIR')
         self.assertRegex(read['line'], r'Hazır · Anayasa: tamam \(\d+ madde\)$')
+
+    def test_tek_bolumun_karari_baska_iste_olcu_olmaz(self):
+        # Başlangıç kararı 12: "Bölüm 1 final: … vokalsiz". Eşik'in şarkısına "vocals" yazıldı diye çelişki sayılmaz.
+        item = {'no': 1, 'madde': 'Bölüm 1 final biçimi: Bölüm 1 final: 16:9, vokalsiz.'}
+        self.assertFalse(final._bolumun(item, 'Eşik için bölüm 2 şarkısını hazırla'))
+        self.assertFalse(final._bolumun(item, 'Eşik için klip girişi hazırla'))
+        for goal in ('Eşik bölüm 1 finalini hazırla', 'Eşik’in 1. bölümünün finali'):
+            self.assertTrue(final._bolumun(item, goal), goal)
+        self.assertTrue(final._bolumun({'no': 2, 'madde': 'Klip dublajsız kalsın'}, 'klip'))
 
     def test_lexicon_units(self):
         items = [{'no': 1, 'madde': 'Klip dublajsız kalsın'}, {'no': 2, 'madde': 'Yağmur sahnesi olmasın'},

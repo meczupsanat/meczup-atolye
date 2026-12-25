@@ -35,7 +35,7 @@ class EsikAcceptanceTest(unittest.TestCase):
         source=self.api('/api/ekip-akisi',{'work':self.work,'title':'Eşik kabul', 'stages':[
             {'room':'Müzisyen','agent':'Müzisyen','title':'Ses seçkisi','brief':'Onaylı sürüm ve kesit.'},
             {'room':'Kurgu','agent':'Video Kurgucusu','title':'Eşik kısa video','brief':'Sabit ses girdisini kullan.','review_criteria':'Ses sürümü/aralık, video ve dosya aynı.'},
-            {'room':'social','agent':'Sosyal Medya Yayıncısı','title':'Yayın hazırlığı','brief':'Yayın onayı ayrı.'}]})['id']
+            {'room':'social','agent':'Sosyal Medya Koordinatörü','title':'Yayın hazırlığı','brief':'Yayın onayı ayrı.'}]})['id']
         self.old=self.fx.asset('esik-ses-v1.wav',sample_wave(1));self.audio=self.fx.asset('esik-ses-v2.wav',sample_wave(2))
         self.api('/api/ekip-teslim',{'job':source,'version':0,'action':'deliver','asset':self.old,'note':'İlk ses.'})
         self.api('/api/ekip-teslim',{'job':source,'version':1,'action':'revise','note':'v2 kullanılacak.'})

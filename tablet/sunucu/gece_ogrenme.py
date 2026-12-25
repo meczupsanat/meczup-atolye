@@ -42,10 +42,13 @@ def _night_of(now):
     return (local - timedelta(hours=NIGHT_END)).date().isoformat()  # 01–06 arası bir önceki günün gecesi
 
 
-def due(db, now=None, local_hour=None):
+def due(db, now=None, local_hour=None, hours=None):
+    """``hours``: L5 kota saati penceresi (yerel başlangıç, bitiş); yoksa 01–06."""
     now = now or datetime.now(timezone.utc)
     hour = local_hour if local_hour is not None else now.astimezone().hour
-    if not NIGHT_START <= hour < NIGHT_END:
+    start, end = hours or (NIGHT_START, NIGHT_END)
+    inside = start <= hour < end if start < end else (hour >= start or hour < end)
+    if not inside:
         return False
     return not db.execute('SELECT 1 FROM night_learning_runs WHERE night=?', (_night_of(now),)).fetchone()
 
@@ -54,7 +57,9 @@ def due(db, now=None, local_hour=None):
 
 def _distill_prompt(rule, rows):
     notes = [r['note'] for r in rows if r['note'].strip()][:6]
-    pairs = [{'önce': r['before'][:300], 'sonra': r['after'][:300]} for r in rows if r['before'] and r['after']][:3]
+    import learning_loop
+    pairs = [dict(zip(('önce', 'sonra'), learning_loop.ornek(r['before'], r['after'], 300)))
+             for r in rows if r['before'] and r['after']][:3]
     return ('Sen bir ajan kural yazarı­sın. Aşağıda sahibin aynı ajana verdiği birbirine benzer düzeltmeler ve '
             'yerel olarak çıkarılmış kural var. Bunlardan TEK, somut, uygulanabilir bir kural yaz: en çok iki cümle, '
             'Türkçe, emir kipi; soyut tavsiye ("daha iyi yaz") değil, ajanın bir sonraki teslimde neyi farklı '
@@ -182,13 +187,13 @@ def restore(db, night):
 
 # ------------------------------------------------------------------ döngü
 
-def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=None, force=False, root=None):
+def cycle(database, *, model_call=None, conditions=None, now=None, local_hour=None, force=False, root=None, hours=None):
     """Gece bir kez. Döner: {'kind': 'not_due'|'waiting'|'done', ...}."""
     import nightly_backup
     now = now or datetime.now(timezone.utc)
     with database() as db:
         initialize(db)
-        if not force and not due(db, now, local_hour):
+        if not force and not due(db, now, local_hour, hours):
             return {'kind': 'not_due'}
     reason = nightly_backup.wait_reason(conditions() if callable(conditions) else conditions)
     if reason:

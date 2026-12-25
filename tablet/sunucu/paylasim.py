@@ -6,14 +6,15 @@ sessizce son esere bağlanmaz: bir kenarda bekler ve Meczup tek satırla “Hang
 cevabı (eser adı) ``sohbet_eylem.pending_reply`` ile 0 token sonuçlanır; dosya o anda esere girer.
 """
 import json
+import re
 import shutil
 import time
 from datetime import datetime
 
+import anlama
 import meczup_ihtiyac
 import meczup_routing
 import sohbet_eylem
-import work_context
 import workspace_tools as studio
 
 FOLDER = 'paylasim-bekleyen'
@@ -29,10 +30,11 @@ def choose_work(db, name):
     if asked and asked[0]['work'] in ids:
         return asked[0]['work']
     found = (meczup_routing.conversation_work(db, works=works) or {}).get('work')
+    said = anlama.adiyla(db, re.sub(r'\.\w{2,5}$|[\W_]+', ' ', str(name or '')), works)  # A10: dosyanın adı da bir sözdür
+    named = {i['work'] for i in said['eserler'] or said['belki']}
     if found in ids:
-        return found
-    hit = meczup_routing.match_work(work_context.folded(name), works)
-    return hit['id'] if hit else ''
+        return found if not named or found in named else ''  # adı başka eseri söylüyor: Meczup sorar
+    return named.pop() if len(named) == 1 else ''
 
 
 def _held_dir(root):
@@ -61,8 +63,8 @@ def purge(db, root, now=None):
     return removed
 
 
-def hold(db, root, name, stream, size):
-    """Belirsiz paylaşım: dosyayı bekletir, Meczup sohbetine tek satırlık soruyu yazar → sohbet satırı."""
+def hold(db, root, name, stream, size, shared=True):
+    """Belirsiz paylaşım (L6: ya da sohbetten eklenen dosya): dosyayı bekletir, Meczup sohbetine tek satırlık soruyu yazar → sohbet satırı."""
     sohbet_eylem.initialize(db)
     held = studio.identifier()
     folder = _held_dir(root) / held
@@ -88,23 +90,23 @@ def hold(db, root, name, stream, size):
             "SELECT content FROM chat_actions WHERE conversation='meczup' AND turn=? AND kind='paylasim' "
             "AND state='needs_work' ORDER BY created", (turn,))] + [name]
         db.execute('UPDATE meczup_conversation SET message=? WHERE id=?', ('📎 ' + ', '.join(names)[:900], turn))
-        reply = _question(len(names))
+        reply = _question(len(names), shared)
     else:
         turn = studio.identifier()
-        reply = _question(1)
+        reply = _question(1, shared)
         db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
                    (turn, studio.identifier(), '📎 ' + name[:900], reply, 'local', 'Yerel', 0, '', stamp))
     db.execute('INSERT INTO chat_actions VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                (studio.identifier(), 'meczup', turn, 'paylasim', '', '', '',
-                json.dumps({'held': held, 'name': name, 'size': size}, ensure_ascii=False), 'needs_work', '{}', stamp))
+                json.dumps({'held': held, 'name': name, 'size': size, 'shared': bool(shared)}, ensure_ascii=False), 'needs_work', '{}', stamp))
     if len(names) > 1:
         db.execute('UPDATE meczup_conversation SET answer=? WHERE id=?', (reply, turn))
     return {'id': turn, 'reply': reply, 'held': True}
 
 
-def _question(count):
-    return ('Paylaştığın ' + (f'{count} dosyayı' if count > 1 else 'dosyayı') + ' hangi esere ekleyeyim? '
-            'Adını söylemen yeter.')
+def _question(count, shared=True):
+    return (('Paylaştığın ' if shared else 'Eklediğin ') + (f'{count} dosyayı' if count > 1 else 'dosyayı')
+            + ' hangi esere ekleyeyim? Adını söylemen yeter; hiçbirine ait değilse “yeni eser” de.')
 
 
 def _open_question(db, stamp):
@@ -134,3 +136,49 @@ def held_file(root, content):
 
 def release(root, content):
     shutil.rmtree(_held_dir(root) / str(json.loads(content)['held']), ignore_errors=True)
+
+
+# L21 (Ö39 kalanı): metin ve bağlantı paylaşımı. Eskiden "yalnız dosya paylaşılabilir" deniyordu; YouTube, X ya da
+# haber bağlantısı Atölye'ye gelemiyordu. Paylaşılan metin Meczup sohbetine tek tur olarak düşer (0 token): Meczup
+# neyi tanıdığını söyler ve ne yapılacağını sorar; sahip bir sonraki mesajında doğal dille söyler. Bağlantı bir
+# esere sessizce bağlanmaz.
+TEXT_MAX = 4000
+_URL = re.compile(r'https?://[^\s<>"]+')
+_SITES = (('youtube.com', 'YouTube'), ('youtu.be', 'YouTube'), ('x.com', 'X'), ('twitter.com', 'X'),
+          ('instagram.com', 'Instagram'), ('tiktok.com', 'TikTok'), ('threads.net', 'Threads'),
+          ('threads.com', 'Threads'), ('spotify.com', 'Spotify'), ('suno.com', 'Suno'))
+
+
+def text_kind(text):
+    """(tanınan tür, bağlantı) — 'YouTube bağlantısı', 'bağlantı (site)', 'metin'."""
+    from urllib.parse import urlparse
+    match = _URL.search(text or '')
+    if not match:
+        return 'metin', ''
+    url = match.group(0).rstrip('.,;:!?)»”')
+    host = (urlparse(url).hostname or '').lower().removeprefix('www.').removeprefix('m.')
+    for site, name in _SITES:
+        if host == site or host.endswith('.' + site):
+            return f'{name} bağlantısı', url
+    return f'bağlantı ({host})' if host else 'bağlantı', url
+
+
+def share_text(db, text, subject=''):
+    """Paylaşılan metin/bağlantı → Meczup sohbetinde tek tur {'id','reply'}."""
+    text = ' '.join(str(text or '').split())[:TEXT_MAX]
+    subject = ' '.join(str(subject or '').split())[:200]
+    if not text:
+        raise ValueError('Paylaşılan metin boş.')
+    kind, url = text_kind(text)
+    shown = (subject + ' — ' if subject and subject not in text else '') + text
+    if url:
+        reply = (f'Tanıdığım: {kind}. Ne yapmamı istersin? Araştırıp özetleyebilirim, bir işe ekleyebilirim '
+                 'ya da üzerine paylaşım hazırlayabilirim; bir eserle ilgiliyse adını söyle.')
+    else:
+        reply = ('Paylaştığın metni aldım. Ne yapmamı istersin? Özetleyebilirim, bir işe ekleyebilirim ya da '
+                 'üzerine paylaşım hazırlayabilirim.')
+    identity = studio.identifier()
+    db.execute('INSERT INTO meczup_conversation VALUES(?,?,?,?,?,?,?,?,?)',
+               (identity, studio.identifier(), ('🔗 ' if url else '📝 ') + shown[:TEXT_MAX], reply, 'local', 'Yerel',
+                0, '', studio.stamp()))
+    return {'id': identity, 'reply': reply, 'kind': kind, 'url': url}

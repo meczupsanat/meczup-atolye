@@ -207,6 +207,15 @@ def save_from_chat(db, data):
     return memory_layers.get_decision(db, identity)
 
 
+def save_series(db, series, note):
+    """C14: sahibin sohbette söylediği seri kararı ("Kıyı serisinde müzik hep piyano olsun"); seri yoksa bu kararla açılır."""
+    note = studio.field({'note': note}, 'note', 2000)
+    identity = memory_layers._insert_decision(db, {'scope_kind': 'series', 'scope_key': series, 'title': auto_title(note), 'note': note,
+                                                   'forbids': auto_forbids(note)}, state='active', origin='chat', proposer=CHAT_PROPOSER)
+    memory_layers._event(db, identity, 'approved', 'Sahip sohbette seri için söyledi.')
+    return memory_layers.get_decision(db, identity)
+
+
 # ------------------------------------------------------------------ S24
 
 def _series_decisions(db):
@@ -366,7 +375,8 @@ def linked_works(db):
         if (r['series'] or '').strip():
             out.append({'work': r['work'], 'title': r['title'], 'series': r['series'],
                         'automatic': r['state'] == 'auto_linked'})
-    return out
+    import is_siniflari  # L23: kendiliğinden belirginleşen iş sınıfı da aynı listede, aynı düğmeyle kaldırılır
+    return out + is_siniflari.baglar(db)
 
 
 def series_overview(db):
@@ -394,10 +404,16 @@ def link_series(db, data):
         raise ValueError('Seri bağını kurmak için açık onay gerekli.')
     work = studio.field(data, 'work', 32)
     studio.work_row(db, work)
-    series = _known_series(db, studio.field(data, 'series', 120))
+    series, new = studio.field(data, 'series', 120), False
+    if data.get('yeni') is True:  # sohbette adıyla söylenen seri: henüz yoksa bu bağla açılır
+        import karar_yeri
+        known = {_folded(n): n for n in karar_yeri.seriler(db)}
+        series, new = known.get(_folded(series), series), _folded(series) not in known
+    else:
+        series = _known_series(db, series)
     _write_series(db, work, series)
     _review(db, work, series, 'linked')
-    return {'work': work, 'series': series, 'state': 'linked'}
+    return {'work': work, 'series': series, 'state': 'linked', 'yeni': new}
 
 
 def unlink_series(db, data):
@@ -406,6 +422,11 @@ def unlink_series(db, data):
     studio.work_row(db, work)
     row = db.execute('SELECT series FROM project_profiles WHERE work=?', (work,)).fetchone()
     series = (row['series'] if row else '') or ''
+    if not series:
+        import is_siniflari
+        left = is_siniflari.cikar(db, work)
+        if left:
+            return {'work': work, 'series': left, 'state': 'declined'}
     if _reviews(db).get((work, _folded(series))) not in ('auto_linked', 'linked'):
         raise ValueError('Bu eserin seri bağı burada kurulmadı; eser profilinden değiştir.')
     _write_series(db, work, '')

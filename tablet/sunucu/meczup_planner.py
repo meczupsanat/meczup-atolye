@@ -203,8 +203,7 @@ def prompt(mat):
         "Sahibin onayladığı geçmiş planlar iyi örnektir; geri aldıkları kötü örnektir, aynı hatayı yapma.",
         "Oda ve ajan için yalnız 'odalar' sözlüğündeki anahtarları ve ajan adlarını kullan. En az 1, en çok 8 oda.",
         "Oda işlerinde Pro kullanılmaz (Pro yalnız Meczup'ta kalır). İsteğe bağlı 'kademe' alanında iş ağırlığına "
-        "göre yalnız 'flash' (yaratıcı/araştırma/dengeli), 'lite' (kısa özet/başlık/etiket/mekanik) veya 'yerel' "
-        "(yalnız öğrenme_karnesi'nde basamak 2 yerel şablon olan saf mekanik işler) yazabilirsin; yaratıcı işe 'yerel' yazma.",
+        "göre yalnız 'flash' (yaratıcı/araştırma/dengeli) ya da 'lite' (kısa özet/başlık/etiket/mekanik) yazabilirsin.",
         "'bekler' yalnız bu plandaki oda anahtarlarını içerir; döngü kurma. Beklemeyen odalar aynı anda başlar.",
         "'neden' ve 'açılmayanlar' nedenleri sahibe tek satırda gösterilir: Türkçe, kısa (en çok 8 kelime), "
         "insan dili; İngilizce kelime, iç anahtar, kimlik ya da saat yazma.",
@@ -237,7 +236,8 @@ _PLANNER_TIERS = {
     'flash': 'standard', 'standard': 'standard', 'hydrogen': 'standard',
     'pro': 'standard', 'strong': 'standard',  # odalarda Pro kesinlikle yasak
     'lite': 'cheap', 'flash-lite': 'cheap', 'flash_lite': 'cheap', 'cheap': 'cheap', 'ucuz': 'cheap',
-    'yerel': 'local', 'local': 'local', '0-token': 'local',
+    # L4 (K1): yerel şablon teslim yok; eski planlardaki 'yerel' en ucuz modele iner.
+    'yerel': 'cheap', 'local': 'cheap', '0-token': 'cheap',
 }
 
 
@@ -286,7 +286,7 @@ def parse(text):
             continue
         rooms.append(key)
         reasons[key] = _clean_reason(item.get('neden'))
-        agent = str(item.get('ajan') or '').strip()
+        agent = studio.sahip(key, str(item.get('ajan') or '').strip())[1]
         agents[key] = agent if agent in studio.ROOMS[key] else ''
         tier_raw = work_context.folded(str(item.get('kademe') or '')).strip()
         if tier_raw in _PLANNER_TIERS:
@@ -384,6 +384,9 @@ def plan(mat, models, ask, path=None):
             result['note'] = (f"{dative(model_label(first))} ulaşılamadı ({why}) · plan {free}"
                               f"{model_label(model)} ile kuruldu")
         return result
+    if failures and all(why == 'plan okunamadı' for _, why in failures):
+        # L4 (Ö14): model cevap verdi; "modele ulaşınca" demek yanlış olur.
+        raise PlanUnavailable(UNREADABLE)
     if failures:
         raise PlanUnavailable(f'Hiçbir modele ulaşılamadı ({_failures_text(failures)})')
     raise PlanUnavailable('Gemini bağlı değil')
@@ -426,6 +429,8 @@ def similar_approved(db, work_row, goal):
         if not stages:
             continue
         rooms = [s['room'] for s in stages]
+        if len(set(rooms)) != len(rooms):
+            continue  # birleşen ajan yüzünden aynı oda iki kez: bu yol örnek alınmaz
         waits = {s['room']: [w for w in s.get('waits_for') or [] if w in rooms] for s in stages}
         return {'rooms': rooms, 'reasons': {s['room']: s.get('why', '') for s in stages},
                 'agents': {s['room']: s.get('agent', '') if s.get('agent') in studio.ROOMS[s['room']] else ''
@@ -452,42 +457,92 @@ def _shape(stages):
     return [(s.get('room'), s.get('agent', ''), tuple(sorted(s.get('waits_for') or []))) for s in stages]
 
 
-def learned_plan(db, work_row, goal):
-    """M2c (0 token): onaylı plan birikince benzer işte modele sormadan önceki plan.
-
-    "Benzer iş": bu eserde ya da aynı serinin eserlerinde, sayılar dışındaki kelimelerin en az üçte ikisi
-    ortak ve sayı adedi aynı (Bölüm 3'ü üret ~ Bölüm 2'yi üret). Bu türün en son ``LEARN_AFTER`` işi aynı
-    planla **düzeltmesiz** onaylanmış olmalı; arada sahibin geri aldığı ya da düzelttiği iş varsa seri
-    bozulur, plan yine modelle kurulur (onay düşerse bir basamak geri). Nedenlerdeki eski sayılar yenisiyle
-    değişir; Meczup'un işe özel notları taşınmaz."""
-    if not work_row or not (_has(db, 'hierarchy_chains') and _has(db, 'personal_runs')):
-        return None
-    numbers = _NUMBER.findall(goal or '')
-    words = _tokens(_NUMBER.sub(' ', goal or ''))
-    if not words:
-        return None
-    same = _same_works(db, work_row)
-    marks = ','.join('?' * len(same))
+def _temiz_seri(db, uyuyor):
+    """Bu türün en son işleri, yeniden eskiye: düzeltmesiz onaylananlar [(talimat, aşamalar)]. Tur 1 ilk çalışmadır; geri
+    alınan, silinen ya da düzeltilen (tur 2+) iş seriyi bozar."""
     streak = []
-    for r in db.execute(f"""SELECT c.state,c.revision_round,p.contract FROM hierarchy_chains c
-            JOIN personal_runs p ON p.id=c.run WHERE c.entry_route='meczup' AND c.work IN ({marks})
-            AND c.state IN ('approved','cancelled') ORDER BY c.updated DESC LIMIT 40""", tuple(same)):
+    for r in db.execute("""SELECT c.work,c.state,c.revision_round,p.contract FROM hierarchy_chains c
+            JOIN personal_runs p ON p.id=c.run WHERE c.entry_route='meczup'
+            AND c.state IN ('approved','cancelled','removed') ORDER BY c.updated DESC LIMIT 200"""):
         try:
             contract = json.loads(r['contract'])
         except (TypeError, ValueError):
             continue
         old = contract.get('goal') or ''
-        theirs = _tokens(_NUMBER.sub(' ', old))
-        if len(_NUMBER.findall(old)) != len(numbers) or not theirs:
-            continue
-        if len(words & theirs) * 3 < 2 * len(words | theirs):
+        if not uyuyor(old, r['work']):
             continue
         stages = [s for s in contract.get('stages') or [] if s.get('room') in studio.ROOMS]
-        if r['state'] != 'approved' or int(r['revision_round'] or 0) > 0 or not stages:
-            break  # geri alınan ya da düzeltilen iş öğrenme serisini bozar
+        if r['state'] != 'approved' or int(r['revision_round'] or 1) > 1 or not stages or len({s['room'] for s in stages}) != len(stages):
+            break
         streak.append((old, stages))
         if len(streak) >= LEARN_AFTER:
             break
+    return streak
+
+
+_KONULU = re.compile(r'\b(?:uzerine|hakkinda|icin|konulu|dair|ustune)\b')
+
+
+def _tur(goal):
+    """İşin türü, konusundan ayrı: (biçim ve eylem sözleri, ilgilendirdiği odalar, uzunluğu). Konusu ayrılamayan ("satış
+    raporu hazırla", "logo tasarla") ya da türü belli olmayan ("anket hazırla") işte None: orada konu türün kendisidir."""
+    if not _KONULU.search(work_context.folded(goal or '')):
+        return None
+    import finance_desk
+    import meczup_routing
+    import oda_verisi
+    low = [w for w in re.findall(r'[a-z0-9]+', work_context.folded(goal or '')) if w not in _STOP]
+    form = {w for at, w in enumerate(low) if at == len(low) - 1 or meczup_routing._GENERIC.fullmatch(w) or meczup_routing._PART.fullmatch(w)}
+    rooms = {r for r, _ in meczup_routing.detect_rooms(goal)} | {'k:' + r for r in oda_verisi.konusu(None, goal, adlar=False)}
+    rooms |= {'finance'} if finance_desk.is_finance_message(goal) else set()
+    return (form, rooms, len(low)) if rooms or len(form) > 2 else None
+
+
+def _ayni_tur(a, b):
+    """"Kuş evleri üzerine kısa bir yazı yaz" ~ "Taş ocakları üzerine kısa bir yazı yaz". Konu başka bir odayı
+    ilgilendiriyorsa ("altın fiyatları", "kampanya giderleri") ya da talimat çok daha ayrıntılıysa aynı tür değildir."""
+    return bool(a and b) and a[1] == b[1] and len(a[0] & b[0]) * 3 >= 2 * len(a[0] | b[0]) and max(a[2], b[2]) <= 1.5 * min(a[2], b[2]) + 2
+
+
+def _seriden_bagimsiz(db, work_row, goal):
+    """Serinin ve sanat eserinin planı yalnız kendi serisinden öğrenilir (iş sınıflarıyla aynı kural)."""
+    import meczup_routing
+    kind = meczup_routing.goal_kind(work_context.folded(goal or ''))
+    if work_row:
+        kind = kind or work_row['kind'] or (db.execute('SELECT kind FROM works WHERE id=?', (work_row['id'],)).fetchone() or [''])[0]
+    return kind not in meczup_routing._ART_KINDS and not (work_row and _series(db, work_row['id']).strip())
+
+
+def learned_plan(db, work_row, goal):
+    """M2c (0 token): onaylı plan birikince benzer işte modele sormadan önceki plan.
+
+    "Benzer iş": bu eserde, aynı serinin ya da iş sınıfının (L23) eserlerinde, sayılar dışındaki kelimelerin en az üçte ikisi
+    ortak ve sayı adedi aynı (Bölüm 3'ü üret ~ Bölüm 2'yi üret); öyle bir seri yoksa konusu ayrı, türü aynı işler
+    (``_ayni_tur``). Bu türün en son ``LEARN_AFTER`` işi aynı
+    planla **düzeltmesiz** onaylanmış olmalı; arada sahibin geri aldığı ya da düzelttiği iş varsa seri
+    bozulur, plan yine modelle kurulur (onay düşerse bir basamak geri). Nedenlerdeki eski sayılar yenisiyle
+    değişir; Meczup'un işe özel notları taşınmaz."""
+    if not (_has(db, 'hierarchy_chains') and _has(db, 'personal_runs')):
+        return None
+    # L23: iş sınıfı — sınıfın eserleri aynı seri gibi sayılır; yeni eserde de (henüz açılmadan) sınıfın planı.
+    import is_siniflari
+    same = (_same_works(db, work_row) | is_siniflari.kardesler(db, work_row['id']) if work_row
+            else is_siniflari.benzer_isler(db, goal))
+    numbers = _NUMBER.findall(goal or '')
+    words = _tokens(_NUMBER.sub(' ', goal or ''))
+    if not words:
+        return None
+
+    def benzer(old, work):
+        theirs = _tokens(_NUMBER.sub(' ', old))
+        return bool(theirs) and work in same and len(_NUMBER.findall(old)) == len(numbers) \
+            and len(words & theirs) * 3 >= 2 * len(words | theirs)
+
+    streak, topic = _temiz_seri(db, benzer), False
+    if len(streak) < LEARN_AFTER and _seriden_bagimsiz(db, work_row, goal):  # B12: konusu ayrı, türü aynı işler
+        kind = _tur(goal)
+        streak, topic = _temiz_seri(db, lambda old, work: _ayni_tur(kind, _tur(old)) and _seriden_bagimsiz(
+            db, {'id': work, 'kind': ''}, old)), True
     if len(streak) < LEARN_AFTER or any(_shape(s) != _shape(streak[0][1]) for _, s in streak):
         return None
     old, stages = streak[0]
@@ -497,7 +552,7 @@ def learned_plan(db, work_row, goal):
         return _NUMBER.sub(lambda m: swap.get(m.group(0), m.group(0)), text or '')
 
     rooms = [s['room'] for s in stages]
-    return {'rooms': rooms, 'reasons': {s['room']: renumber(s.get('why', '')) for s in stages},
+    return {'rooms': rooms, 'reasons': {s['room']: '' if topic else renumber(s.get('why', '')) for s in stages},
             'agents': {s['room']: s.get('agent', '') if s.get('agent') in studio.ROOMS[s['room']] else ''
                        for s in stages},
             'notes': {}, 'waits': {s['room']: [w for w in s.get('waits_for') or [] if w in rooms] for s in stages},
@@ -574,6 +629,36 @@ def due(db, now=None, limit=3):
                                         "ORDER BY created LIMIT ?", (now, limit))]
 
 
+LEASE_MINUTES = 15  # planlama süren satır bu süre başka yürütücüye görünmez; süreç düşerse süre dolunca yeniden denenir
+
+
+def claim_due(db, now=None, limit=3):
+    """L7 (K11): vakti gelen bekleyen planları tek işlemde sahiplenir. ``plan_wait_cycle`` 3 yürütücüde koşar;
+    eskiden üçü de aynı satırı okuyup aynı işi üç kez başlatıyordu (3 zincir, 3 Suno işi). Satır, okunan
+    ``next_try`` değeri hâlâ yerindeyse kira süresine ertelenir; yalnız ertelemeyi yapan yürütücü onu planlar.
+    Plan beklemeye düşerse ``hold`` yeni denemeyi yazar, başlarsa ``finish`` kapatır."""
+    rows = due(db, now, limit)
+    lease, stamp = _later(LEASE_MINUTES), studio.stamp()
+    claimed = []
+    for row in rows:
+        took = db.execute("UPDATE meczup_plan_waits SET next_try=?,updated=? WHERE id=? AND state='waiting' "
+                          'AND next_try=?', (lease, stamp, row['id'], row['next_try'])).rowcount
+        if took:
+            claimed.append(row)
+    return claimed
+
+
+def yeniden_acildi(db):
+    """C16: planlanırken uygulama kapandıysa satır kira süresini beklemez. Modele ulaşamadığı için bekleyen (``hold``) kendi saatini bekler."""
+    from datetime import datetime, timedelta
+    initialize(db)
+    now = studio.stamp()
+    for row in db.execute("SELECT id,next_try,updated FROM meczup_plan_waits WHERE state='waiting' AND next_try>?", (now,)).fetchall():
+        held = datetime.fromisoformat(row['next_try']) - datetime.fromisoformat(row['updated'])
+        if abs(held - timedelta(minutes=LEASE_MINUTES)) < timedelta(seconds=5):
+            db.execute('UPDATE meczup_plan_waits SET next_try=? WHERE id=?', (now, row['id']))
+
+
 def get_wait(db, wait_id):
     initialize(db)
     row = db.execute('SELECT * FROM meczup_plan_waits WHERE id=?', (wait_id,)).fetchone()
@@ -593,7 +678,12 @@ def cancel(db, *, turn='', wait_id=''):
                       (studio.stamp(), value)).rowcount
 
 
+UNREADABLE = 'Model cevap verdi ama planını okuyamadım'
+
+
 def waiting_line(note):
+    if note.startswith(UNREADABLE):
+        return f'{note} · birazdan kendim yeniden soracağım'
     return f'{note} · iş tahminle başlatılmadı; modele ulaşınca planlayıp kendim başlatacağım'
 
 

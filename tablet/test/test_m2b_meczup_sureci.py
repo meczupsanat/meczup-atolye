@@ -12,9 +12,9 @@ import unittest
 from unittest.mock import patch
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import meczup_final_read
 import meczup_planner
-import memory_seed
 import personal_runtime
 import test_workflow_operations as fixtures
 from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
@@ -50,10 +50,6 @@ class MeczupPlansTheProcess(unittest.TestCase):
         self.fx.setUp()
         self.addCleanup(_reset_atolye_globals)
         self.addCleanup(self.fx.doCleanups)
-        with atolye.database() as db:
-            db.execute('BEGIN IMMEDIATE')
-            if memory_seed.state(db)['state'] == 'pending':
-                memory_seed.load(db, {'confirmed': True})
         self.calls = []
         self.answers = {}  # model → metin ya da istisna
         config = patch.object(atolye, 'meczup_planner_config', lambda chosen='': {
@@ -105,8 +101,11 @@ class MeczupPlansTheProcess(unittest.TestCase):
         self.assertTrue(line.startswith('Meczup planı (Pro): Yazı Atölyesi (Bölüm 2 şiir bölümü)'), line)
         self.assertIn('Açılmayan: Sosyal Medya (14 bölüm bitmeden yayın yok), Müzik Atölyesi (beste 12. bölümde)',
                       line)
-        # Sohbette tek satır; iç anahtar ya da model kimliği yok.
-        self.assertIn('Meczup planı (Pro)', reply['reply'])
+        # Sohbette tek satır; iç anahtar ya da model kimliği yok. L8 (Ö13): plan ve model durumu sohbette değil,
+        # iş satırında (launch summary).
+        self.assertNotIn('Meczup planı', reply['reply'])
+        self.assertIn('Sonucu buraya getireceğim', reply['reply'])
+        self.assertTrue(reply['launch']['summary'].startswith('Meczup planı (Pro)'), reply['launch'])
         for leak in ('social', 'Redaktör,', PRO, 'gufte'):
             self.assertNotIn(leak, reply['reply'])
         # Malzeme: eserin serisinin kararları geldi (eser seriye bağlı olmasa da adı kararda geçiyor); kitap yok.
@@ -124,8 +123,11 @@ class MeczupPlansTheProcess(unittest.TestCase):
         self.answers[HYDROGEN] = json.dumps(EPISODE_PLAN, ensure_ascii=False)
         reply = self.say("Eşik Bölüm 2'yi üret")
         self.assertEqual(reply['launch']['state'], 'launched')
-        self.assertIn("Pro'ya ulaşılamadı (ücretli anahtar yok) · plan ücretsiz Hydrogen ile kuruldu", reply['reply'])
-        self.assertIn('Meczup planı (Hydrogen)', reply['reply'])
+        # L8 (Ö13): Pro'ya ulaşılamadığı iş satırında söylenir (5 Aralık: "bildirsin"); sohbete ara haber düşmez.
+        self.assertIn("Pro'ya ulaşılamadı (ücretli anahtar yok) · plan ücretsiz Hydrogen ile kuruldu",
+                      reply['launch']['summary'])
+        self.assertIn('Meczup planı (Hydrogen)', reply['launch']['summary'])
+        self.assertNotIn('ulaşılamadı', reply['reply'])
 
     def test_no_model_reachable_waits_then_starts_by_itself_and_tells_the_chat(self):
         reply = self.say("Eşik Bölüm 2'yi üret")
@@ -151,9 +153,9 @@ class MeczupPlansTheProcess(unittest.TestCase):
         self.assertEqual(launch['state'], 'launched', launch)
         self.assertEqual(self.rooms_of(launch['run']), ['Redaktör', 'Kurgu'])
         self.assertEqual(launch['progress']['phase'], 'running')
+        # L8 (Ö13): "Modele ulaştım; planı kurdum" ara haberi yok; iş satırı "İş başladı"ya döndü (yukarıda).
         notices = [t['answer'] for t in listed['turns'] if t['mode'] == 'bildirim']
-        self.assertTrue(any(n.startswith("Eşik: Modele ulaştım; “Eşik Bölüm 2'yi üret” için planı kurup işi "
-                                          'başlattım. Meczup planı (Pro)') for n in notices), notices)
+        self.assertFalse(any('Modele ulaştım' in n for n in notices), notices)
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT state FROM meczup_plan_waits').fetchone()[0], 'launched')
         # Aynı bekleme ikinci kez başlatılmaz.
@@ -182,8 +184,10 @@ class MeczupPlansTheProcess(unittest.TestCase):
         self.answers.clear()  # hiçbir modele ulaşılamıyor
         again = self.say("Eşik Bölüm 2'yi yeniden üret")
         self.assertEqual(again['launch']['state'], 'launched', again)
-        self.assertIn('Bu işin onaylı planıyla', again['reply'])
-        self.assertIn('bu işin onaylı planını kullandım', again['reply'])
+        # L8 (Ö13): planın kaynağı iş satırında; sohbet cevabında plan durumu yok.
+        self.assertIn('Bu işin onaylı planıyla', again['launch']['summary'])
+        self.assertIn('bu işin onaylı planını kullandım', again['launch']['summary'])
+        self.assertNotIn('planı', again['reply'])
         self.assertEqual(self.rooms_of(again['launch']['run']), ['Redaktör', 'Kurgu'])
         other = self.say("Eşik Bölüm 12'yi üret")  # beste bölümü: yapısı farklı, tahmin yok
         self.assertEqual(other['launch']['state'], 'waiting', other)

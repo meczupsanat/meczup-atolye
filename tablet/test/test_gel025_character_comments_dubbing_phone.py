@@ -16,6 +16,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import character_engine
 import community_sync
 import dubbing_studio
@@ -46,7 +47,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
         # 2. Dedicated specialist routing (music -> Müzisyen; macro -> Makro Analist)
         music_post = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': 'Yeni şarkı beste ve gitar armonisi üzerine kısa not',
+            'topic': 'Yeni şarkı beste ve gitar armonisi üzerine kısa not', 'body': 'Kısa not.',
             'platform': 'x',
         })['post']
         self.assertEqual(music_post['room'], 'Müzisyen')
@@ -54,22 +55,25 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
 
         econ_post = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': 'Faiz ve enflasyon verileri sonrası piyasa gözlemi',
+            'topic': 'Faiz ve enflasyon verileri sonrası piyasa gözlemi', 'body': 'Kısa not.',
             'platform': 'x',
         })['post']
         self.assertEqual(econ_post['room'], 'finance')
         self.assertEqual(econ_post['used_core_triad'], 0)
 
-        # 3. Uncovered domain (astronomi / uzay) -> Core Triad (Gündem Editörü + Araştırmacı + Yazar)
-        #    and on 3rd recurrence Meczup proposes adding a dedicated specialist!
+        # 3. Uzmanı olmayan konu -> Araştırmacı + Yazar. Genel gündemin sahibi Araştırmacı'dır (ADR-037): yeni uzman önerilmez;
+        #    kendi uzmanı gerçekten olmayan alan üçüncü kez gelince Meczup önerir.
         for i in range(3):
             res = self.fx.api('/api/karakter-akisi', {
                 'action': 'generate',
-                'topic': f'Uzay teleskobu ve galaksi gözlemi #{i+1}',
+                'topic': f'Uzay teleskobu ve galaksi gözlemi #{i+1}', 'body': 'Kısa not.',
                 'platform': 'x',
             })
             self.assertEqual(res['post']['used_core_triad'], 1)
-            self.assertIn('Gündem Editörü', res['post']['agent'])
+            self.assertIn('Araştırmacı', res['post']['agent'])
+        self.assertEqual(self.fx.api('/api/karakter-akisi')['specialist_suggestions'], [])
+        for i in range(3):
+            self.fx.api('/api/karakter-akisi', {'action': 'generate', 'topic': f'Robot ve otomasyon gözlemi #{i+1}', 'body': 'Kısa not.', 'platform': 'x'})
 
         after = self.fx.api('/api/karakter-akisi')
         proposed = [s for s in after['specialist_suggestions'] if s['state'] == 'proposed']
@@ -89,7 +93,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
         self.fx.api('/api/otonomi-kurallari', {'action': 'policy', 'auto_publish_routine_posts': True})
         sens = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': '6 Şubat depremi anması ve dayanışma çağrısı',
+            'topic': '6 Şubat depremi anması ve dayanışma çağrısı', 'body': 'Kısa not.',
             'platform': 'instagram',
         })['post']
         self.assertEqual(sens['state'], 'pending_approval')
@@ -114,7 +118,8 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
             sent_live.append((provider, remote_comment_id, reply_text))
             return 'reply_remote_99'
 
-        with patch.object(community_sync, 'send_remote_reply', side_effect=fake_send):
+        with patch.object(community_sync, 'send_remote_reply', side_effect=fake_send), patch.object(
+                community_sync, 'draft_meczup_reply', return_value='Sağ ol.'), patch.object(community_sync.trust_system, 'dini_sor', return_value='yok'):
             ing = self.fx.api('/api/yorum-otomasyon', {
                 'action': 'ingest',
                 'platform': 'youtube',
@@ -247,7 +252,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
             # Create a character post pending owner approval
             post = self.fx.api('/api/karakter-akisi', {
                 'action': 'generate',
-                'topic': 'Yeni edebiyat akşamı duyurusu',
+                'topic': 'Yeni edebiyat akşamı duyurusu', 'body': 'Kısa not.',
                 'platform': 'x',
             })['post']
 
@@ -292,7 +297,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
 
         def fake_tier_call(tier, prompt):
             calls.append((tier, prompt))
-            return '6 Şubat’ı unutmadık; sessiz saygı ve dayanışmayla anıyoruz.'
+            return json.dumps({'metinler': {'X': {'soz': 'unutmadığımızı', 'metin': '6 Şubat’ı unutmadık; sessiz saygı ve dayanışmayla anıyoruz.'}}})
 
         feb5 = datetime(2026, 2, 5, 9, 0, tzinfo=timezone.utc)
         created = character_engine.proactive_cycle(
@@ -334,7 +339,7 @@ class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
 
         def fake_tier_call(tier, prompt):
             calls.append((tier, prompt))
-            return 'Bugünün sakin sanat notu.'
+            return json.dumps({'metinler': {'X': {'soz': 'bugünü', 'metin': 'Bugünün sakin sanat notu.'}}})
 
         # 1. With ZERO connected social accounts -> 0 drafts, 0 LLM calls (zero token burn!)
         idle_res = character_engine.proactive_cycle(

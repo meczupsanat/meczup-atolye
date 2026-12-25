@@ -93,6 +93,21 @@ def ideas_in(text):
     return [s[:400] for s in dict.fromkeys(found)]
 
 
+_MARKED = re.compile(r'^[ \t]*[-*•]?[ \t]*\**[ \t]*' + re.escape(MARKER[:-1]) + r'[ \t]*\**[ \t]*:[^\n]*\n?', re.I | re.M)
+STAGE_RULE = (f"Bu işi yaparken Atölye'nin kendisinde (yazının konusunda değil) gerçekten eksikliğini duyduğun bir özellik "
+              f"olursa teslimin en sonuna tek satır ekle: '{MARKER} …'. Yoksa bu satırı yazma.")
+
+
+def ayir(text):
+    """B13: ajan teslimi → (yazının kendisi, işaretli "Sonraki tur önerisi:" satırları)."""
+    raw = str(text or '')
+    found = [m.group(0) for m in _MARKED.finditer(raw)]
+    if not found:
+        return raw, ''
+    ideas = [MARKER + ' ' + f.split(':', 1)[1].strip(' *\t\n') for f in found]
+    return re.sub(r'\n{3,}', '\n\n', _MARKED.sub('', raw)).strip(), '\n'.join(ideas)
+
+
 def _fingerprint(idea):
     words = re.findall(r'[a-z0-9]{3,}', _fold(idea))
     return hashlib.sha256(' '.join(words[:24]).encode()).hexdigest()[:32]

@@ -15,6 +15,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from statistics import median
 
+import owner_waiting
 import workspace_tools as studio
 
 RATIO = 5.0
@@ -119,6 +120,9 @@ def _pitch(db, row):
     key = 'aykiri:' + row['video']
     if db.execute('SELECT 1 FROM trend_project_pitches WHERE work=? AND signal_key=?', (row['work'], key)).fetchone():
         return ''
+    if owner_waiting.oneri_dursun(db):  # B1: yarım iş birikmiş; masa boşalınca `tutulan` açar
+        owner_waiting.bekleyeni_hatirlat(db)
+        return ''
     pid = studio.identifier()
     url = 'https://www.youtube.com/watch?v=' + row['video']
     title = f"Aykırı başarı: “{row['title'][:70]}” ({row['channel_title'][:40]}, kanal ortancasının {str(row['ratio']).replace('.', ',').removesuffix(',0')} katı)"
@@ -135,6 +139,15 @@ def _pitch(db, row):
     return pid
 
 
+def tutulan(db, now):
+    """B1: yarım iş yüzünden önerilmemiş son aykırılar, masa boşalınca Bugün'e gelir."""
+    for r in db.execute("SELECT * FROM aykiri_videolar WHERE pitch='' AND found>=? ORDER BY found",
+                        ((now - timedelta(days=14)).isoformat(),)).fetchall():
+        if owner_waiting.oneri_dursun(db):
+            return
+        db.execute('UPDATE aykiri_videolar SET pitch=? WHERE video=?', (_pitch(db, dict(r)), r['video']))
+
+
 def cycle(database, youtube, stop=None, now=None, read=None):
     """Raporlama işçisi turu: vakti gelen kaynak kanalları okur, aykırıları kaydeder, öneri açar. Döner: yeni sayı."""
     account = youtube.account() if youtube is not None else None
@@ -146,6 +159,7 @@ def cycle(database, youtube, stop=None, now=None, read=None):
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         initialize(db)
+        tutulan(db, now)
         for url, work in sources(db):
             db.execute('INSERT OR IGNORE INTO aykiri_kanallar(url,work) VALUES(?,?)', (url, work))
         due = [dict(r) for r in db.execute('SELECT * FROM aykiri_kanallar WHERE scanned<=? ORDER BY scanned LIMIT ?',

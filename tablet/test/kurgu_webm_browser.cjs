@@ -171,7 +171,9 @@ finally:fx.doCleanups()
   // played with Chromium video+audio, annotated at a watched timecode and
   // optionally routed to Kurgu. No task until the explicit checkbox.
   await page.evaluate(async work=>{await showWork(work);},info.work);
-  await page.getByText('KURGU-06 · Gerçek WebM videolarını izle ve zaman kodlu düzeltme yaz',{exact:true}).click();
+  // L20 (Ö37): video incelemesi "elle yap" → Ses, altyazı ve kurgu içinde.
+  await page.locator('details[data-work-other] > summary').click();await page.getByText('Ses, altyazı ve kurgu',{exact:true}).click();
+  await page.getByText('Kayıtlı videoyu izle ve düzeltme yaz',{exact:true}).click();
   await page.getByRole('button',{name:'Kaydedilmiş gerçek WebM’yi aç ve izle'}).click();
   const videoPlayer=page.locator('video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]');
   await videoPlayer.waitFor({state:'visible'});

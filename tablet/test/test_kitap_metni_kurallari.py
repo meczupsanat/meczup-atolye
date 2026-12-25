@@ -16,6 +16,7 @@ from unittest.mock import patch
 import atolye
 import atelier_hierarchy
 import autonomy_policy
+import kitap_metni
 import orchestra_lifecycle
 import project_center
 import trust_system
@@ -58,15 +59,38 @@ class KitapMetniKurallariTests(unittest.TestCase):
         book, esik, notlar, finans = (self.perm(w) for w in (self.book, self.esik, self.siir_notlari, self.finans))
         self.assertEqual((book['scope'], book['is_book']), ('book', True))
         self.assertEqual(esik['scope'], 'series')
-        self.assertEqual(notlar['scope'], 'name')
+        self.assertEqual(notlar['scope'], 'none')         # A9: adında "şiir" geçmesi koruma değildir
         self.assertEqual(finans['scope'], 'none')
-        for p in (book, esik, notlar):
+        for p in (book, esik):
             self.assertTrue(p['allow_full_text_ai'])      # yapay zekâ tam metni görür
             self.assertTrue(p['sealed_book_shield'])      # kamuya açık dize sınırı sürer
             self.assertTrue(p['paid_channel_only'])       # ücretsiz katmana gitmez
             self.assertEqual(p['source'], 'auto')
-        self.assertFalse(finans['sealed_book_shield'])
-        self.assertFalse(finans['paid_channel_only'])
+        for p in (notlar, finans):
+            self.assertFalse(p['sealed_book_shield'])
+            self.assertFalse(p['paid_channel_only'])
+
+    def belge(self, work, body, version=1):
+        with atolye.database() as db:
+            db.execute('''INSERT INTO document_versions(work,version,title,body,source,author,state,review,files,created)
+                          VALUES (?,?,?,?,?,?,?,?,?,?)''',
+                       (work, version, 'Metin', body, '{}', 'Meczup', 'Düzenleme', '', '[]', studio.stamp()))
+
+    def test_owner_text_in_a_poem_named_work_is_asked_and_book_text_is_always_protected(self):
+        # A9: adı kitaba benzeyen eserde sahibin metni var, kitaptan mı bilinmiyor → korunur ve sorulur.
+        self.belge(self.siir_notlari, 'Pencerede unutulmuş bir çay bardağı duruyor\nİçinde dünden kalan iki parmak akşam')
+        self.assertEqual(self.perm(self.siir_notlari)['scope'], 'name')
+        self.assertTrue(self.perm(self.siir_notlari)['paid_channel_only'])
+        with atolye.database() as db:
+            self.assertEqual(kitap_metni.bekleme_nedeni(db, self.siir_notlari), kitap_metni.YOK_CEVAP)
+            need = db.execute("SELECT id FROM run_needs WHERE kind='book_text'").fetchone()[0]
+        kitap_metni.reply(atolye.database, need, 'hayır')
+        self.assertEqual(self.perm(self.siir_notlari)['scope'], 'none')
+        # Kitabın dizesi girince "hayır" cevabı onu açmaz.
+        self.belge(self.siir_notlari, BOOK_LINES[1], version=2)
+        self.assertEqual(self.perm(self.siir_notlari)['scope'], 'text')
+        self.belge(self.finans, 'Not:\n' + BOOK_LINES[0].upper())  # adı ne olursa olsun
+        self.assertTrue(self.perm(self.finans)['paid_channel_only'])
 
     def test_creative_dna_is_book_only_for_the_book(self):
         with atolye.database() as db:
@@ -162,8 +186,17 @@ class KitapMetniKurallariTests(unittest.TestCase):
         ok = self.fx.api('/api/otonomi-kurallari', {'action': 'check_leak', 'work': self.esik,
                                                     'text': BOOK_LINES[0]})
         self.assertFalse(ok['blocked'])
-        free = self.fx.api('/api/otonomi-kurallari', {'action': 'check_leak', 'work': self.finans,
-                                                      'text': '\n'.join(BOOK_LINES * 4)})
+        # A11: aynı dizeler başka eserden çıkınca da sayılır (o eserin sınırı 8; burada 3 dize var).
+        with atolye.database() as db:
+            self.assertEqual(kitap_metni.dize_sayisi(db, '\n'.join(BOOK_LINES)), 3)
+        self.belge(self.book, '\n'.join(BOOK_LINES + [f'{n}. kapının önünde bekleyen bir gölge daha vardı' for n in
+                                                      ('birinci', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı')]), 2)
+        with atolye.database() as db:
+            text = db.execute('SELECT body FROM document_versions WHERE work=? AND version=2', (self.book,)).fetchone()[0]
+        free = self.fx.api('/api/otonomi-kurallari', {'action': 'check_leak', 'work': self.finans, 'text': text})
+        self.assertTrue(free['blocked'])
+        free = self.fx.api('/api/otonomi-kurallari', {'action': 'check_leak', 'work': self.finans, 'text':
+                                                      '\n'.join(f'Bu {n} satır kitapta olmayan düz bir cümledir' for n in range(20))})
         self.assertFalse(free['blocked'])
 
     # --- 4: ayrı onay sınıfı / R3 yok ------------------------------------

@@ -41,6 +41,14 @@ finally:fx.doCleanups()
   await target.selectOption('tablet');
   await page.getByText(/cihaz kaybına, bozulmasına/).first().waitFor();
   await page.getByLabel('Yedek parolası (en az 10 karakter)').fill('gece-parolasi-uzun');
+  await page.getByLabel('Parolayı yeniden yaz').fill('gece-parolasi-uzun');  // L2 (Ö53)
+  // Hedef değişip bölüm yeniden çizilince yazılmış parola silinmez.
+  for(const id of ['drive','tablet']){
+   const drawn=page.waitForResponse(r=>r.url().endsWith('/api/gece-yedegi')&&r.request().method()==='GET');
+   await page.getByLabel('Yedek hedefi',{exact:true}).selectOption(id);await drawn;
+   await page.waitForFunction(v=>{const s=[...document.querySelectorAll('select')].find(e=>[...e.options].some(o=>o.value==='tablet'));return s&&!s.disabled&&s.value===v;},id);
+  }
+  assert.equal(await page.getByLabel('Yedek parolası (en az 10 karakter)').inputValue(),'gece-parolasi-uzun');
   await page.getByRole('button',{name:'Parolayı kaydet'}).click();
   await page.getByText('İlk gece yedeği bekleniyor.').waitFor();
   await page.getByRole('button',{name:'Parolayı değiştir'}).waitFor();
@@ -51,11 +59,12 @@ finally:fx.doCleanups()
   await page.locator('summary').filter({hasText:/^Gece yedeği/}).click();
   await page.getByText(/^Son yedek .* UTC · Tablet içi$/).waitFor();
   await page.locator('summary').filter({hasText:'Bir geceyi geri getir'}).click();
-  const zip=page.getByRole('button',{name:/· ZIP hazırla$/});
+  // L2: dolu Atölye'de gece şifreli dosya olarak indirilir (boş kurulumda "Buraya geri yükle").
+  const zip=page.getByRole('button',{name:/· Şifreli dosya olarak indir$/});
   await zip.waitFor();assert.equal(await zip.count(),1);
   const file=await page.evaluate(async()=>{const s=await api('/api/gece-yedegi',{action:'snapshots'});
     return api('/api/gece-yedegi',{action:'restore',snapshot:s.snapshots[0].id});});
-  assert.equal(file.name,'Meczup-gece-yedegi.zip');assert.ok(file.bytes>0);
+  assert.equal(file.name,'Meczup-gece-yedegi.meczup');assert.ok(file.bytes>0);
   // 390 genişlikte taşma yok.
   await page.setViewportSize({width:390,height:844});
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);

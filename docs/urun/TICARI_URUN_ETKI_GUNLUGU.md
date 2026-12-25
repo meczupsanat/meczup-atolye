@@ -362,3 +362,83 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Başka kullanıcıya genelleştirme farkı:** Çok kullanıcılı veri/hesap yalıtımı, kiracı bazlı hesaplama güvenliği, abonelik/kota faturalandırması ve kurumsal uyumluluk ayrı analiz ve açık yeni kullanıcı kararı gerektirir.
 - **Ticari kod durumu:** YAPILMADI (`K15`, `ADR-013`, `ADR-017` uyarınca sıfır ticari kod; yalnız kişisel Atölye mimari analizi ve uygulama planı belgelendi).
 
+### 2026-12-22 — L23: yaşayan hafıza (PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** klasörlerin içeriği kalıcı aranabilir dizinde, odalar işe başlarken önce buraya bakar; kaynağı olmayan iddia "doğrulanmalı", zamana bağlı bilgi son geçerlilik tarihli; açık veri kaynakları modelsiz aranır; benzer işler birikince iş sınıfı kendiliğinden belirginleşir ve tek dokunuşla dağıtılır.
+- **Ticari ürün için olası değer (yalnız fikir):** Şablonsuz başlayıp kullanıcının işlerinden kendi sınıflarını çıkaran hafıza.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Düzeltme aşaması: kayıt (ADR-029, ADR-030), A16, A15 (PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** kararlar ve iki incelemenin özeti depoda; veritabanı kilidi tutulurken modele ve ağa çıkılmaz, model cevap vermeyince kalıp metin yazılmaz; yeni cihaz yedeği kabul eder.
+- **Ticari kod durumu:** Ticari etkisi yok; ticari kod YAPILMADI.
+
+### 2026-12-23 — Meczup hangi işten söz edildiğini anlar: A14, A12, A7 (ADR-031, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** iş ve eser adının bir parçasıyla bulunur; belirsizse sorulur, cevabı öğrenilir; "onu demedim" geri alır; getirilen metin bilinir ve modelsiz gösterilir.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının kendi söz dağarcığını sorduğu sorulardan öğrenen, modelsiz çalışan anlama katmanı.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Meczup ne istendiğini anlar: A1–A6, A13 (ADR-031, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** günlük söz bekleyen işe dokunmaz, yeni emir yeni iştir, yeni konu yeni eser açar, araştırma isteği iştir; kural emin değilse zaten yapılan sohbet çağrısında modele sorulur, karar sahibin; cevabı öğrenilir.
+- **Ticari ürün için olası değer (yalnız fikir):** Dilin yapısından karar veren, emin olmadığında soran niyet katmanı.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Dışarı çıkan yazının ve kitabın kapıları: A8–A11, C6 (ADR-031, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** kitap koruması eserin adına değil metne bakar ve bütün çıkışlarda aynıdır; dinî hüküm taşıyan yazı güven olsa da sahibe gelir; karar ve kayıt adı söylenen esere yazılır.
+- **Ticari ürün için olası değer (yalnız fikir):** Yayımlanmamış metni parmak izinden tanıyıp hangi yoldan çıkarsa çıksın tutan koruma.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Öğrenme ve kayıt gerçek metinden: B13 (PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** Meczup'un yürüttüğü işte teslim kaydına ajanın yazdığı metin geçer. Düzeltmeden çıkan kuralın örneği, ödeme vadesi, "Sonraki tur önerisi" ve durum kartı oradan beslenir.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının düzeltmesinden, öncesi ve sonrasıyla birlikte kural çıkaran öğrenme.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Defterler ve tek nüsha: C12, C4 (ADR-032, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** her ajanın, odanın ve Meczup'un okuduğu bir defteri var; tek düzeltme başka eserlerde de uygulanır; dosyalar kopyalanmaz, bağlantıyla görünür.
+- **Ticari ürün için olası değer (yalnız fikir):** Kişiden ekibe, ekipten bütün kuruma yükselen, sahibinin söyleyerek yönettiği kurallar.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-23 — Odanın kendi verisi ve tekrar: B10, B11, B12, B8'in kuralı (ADR-033, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** her oda işe kendi kaydıyla başlar; model yokken elindekini getirir; aynı iş ve aynı soru ikinci kez modele gitmez; öğrenilen plan devreye girer; kaydı istemekten ibaret iş modelsiz yapılır.
+- **Ticari ürün için olası değer (yalnız fikir):** Model çekilince de işe yarayan, kullanıldıkça daha az model harcayan odalar.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Hafıza sohbette, modelsiz cevap: B5, B9 (ADR-034, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** Meczup eski konuşmaları ve bilgi kasasını sohbette görür; model yokken ve kota doluyken kendi kaydından, rakamdan, kasadan ve açık kaynaktan cevap verir; bulamazsa söyler ve model açılınca döner.
+- **Ticari ürün için olası değer (yalnız fikir):** Bağlantı ya da kota kesilince susmayan, bilmediğini söyleyip sonra dönen yardımcı.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Dört ilke: B1–B4 (ADR-035, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** yarım iş birikince yeni öneri durur, bekleyen hatırlatılır; ücretsiz kotadan sahibin payı ölçülerek ayrılır; çelişkide resmî ve akademik kaynak haberin önündedir; Meczup çelişkiyi söyler; model yokken söylenen karar sonradan sorulur.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının dikkatini ve kotasını koruyan, her fikri onaylamayan yardımcı.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Modelsiz hüküm, kararın yeri, geri alma (ADR-036, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** Meczup model yokken kayıttaki iki sayıyı ve sahibin koyduğu sınırı karşılaştırır, eski sözlerden yaş, sınıf ve süre hesaplar; seriye ve her yere söyleyerek karar verilir; sonradan sorulan karar telefonda da bekler.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının kendi kuralını hatırlatan ve dayanağını gösteren yardımcı.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Otuz ajan, sanat yalnız kendi serisinde, kütüphane on odada (ADR-037, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** altı ajan işi örtüşen ajana katıldı, kayıtları taşındı; 17 başlangıç kararı kendiliğinden yüklenir ve ajana ulaşır; sanat dışı işe sanat dili gitmez; her oda önce eldeki dosyaya bakar; düzeltmede önceki teslim bir kez gider.
+- **Ticari ürün için olası değer (yalnız fikir):** Alanın kuralını ajanın mesleğinden ayıran yapı: aynı ekip farklı alanda çalışır.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Paylaşmaya yalnız açık evet, ajana söylenen emir (ADR-038, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** "tamam kalsın" ya da teşekkür paylaşma onayı sayılmaz; Meczup başlayamayacağı işi baştan söyler; "Yazar yazsın" denince iş başlar; konusu örtüşen yeni yazıda sorar; altyazı kararı istenen her videoda geçerlidir.
+- **Ticari ürün için olası değer (yalnız fikir):** Geri alınamayan işlemde onayı dar okuyan sohbet.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Her platforma kendi metni, üç adımlık kabul (ADR-039, ADR-040, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** aynı metin platformlara kesilip dağıtılmaz; Threads ve Facebook kendi metnini alır; yeni yazılan metin sahibe gösterilmeden çıkmaz. Kabulde sahibe üç adım düşer, panel haritayı örtmez.
+- **Ticari ürün için olası değer (yalnız fikir):** Kurulumda sistemin kendini denetlemesi; kullanıcıya yalnız bağlantı ve gerçek bir iş kalması.
+- **Ticari kod durumu:** YAPILMADI.
+
+### 2026-12-24 — Yerini seçen Meczup, tek paylaşım kartı, kurulum öncesi dört güvence (ADR-041, ADR-042, PR #56)
+- **Kişisel Atölye'de gerçek değişiklik:** Meczup nerede konuşacağını kendisi seçer, haber başına tek onay kartı gelir, karttan çıkarılan yerden öğrenir. Kapanan uygulamanın işi hemen sürer; telefon kapısı gerekince açılır; bakarken bildirim gelmez; güncelleme parolası yalnız doğrulanan pakete verilir.
+- **Ticari ürün için olası değer (yalnız fikir):** Kanal seçimini kullanıcının geri çevirdiklerinden öğrenen yayın akışı.
+- **Ticari kod durumu:** YAPILMADI.
+
+
+### 2026-11-18 — Dış esin atlası, kişisel Atölye araştırması (kod yok)
+- **Kişisel durum:** GitHub üzerindeki [esin atlası](ESIN_ATLASI_ILK_TARAMA_2026-11-18.md) Meczup/Tasarı'nın mevcut yönlendirme, hafıza, kaynaklı araştırma, sürümlü onay ve yaratıcı üretim alanlarında örnekleri inceler. Bu bir **araştırma seçkisidir**, özellik, APK, entegrasyon veya cihaz kabulü değil.
+- **Ticari olası değer:** Kaynaktan küçük fikir çıkarma, kaynak/karar kanıtı ve güvenli iş devri başka kullanıcılar için de yararlı olabilir; kanıtlanmış müşteri değeri değildir.
+- **Farklar/engeller:** Kullanıcı izolasyonu, medya/telif, kaynak erişimi ve maliyet koşulları gelecekte ayrıca araştırılmalı. Bugün yalnız kişisel uygulamaya odaklanılır.
+- **Ticari kod durumu:** YAPILMADI. Yeni ticari görev/ödeme/üyelik geliştirmesi açılmadı.

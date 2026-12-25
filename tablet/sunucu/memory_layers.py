@@ -175,6 +175,69 @@ def _supersede(db, old_id, new_id):
     _event(db, old_id, 'superseded', 'Yerine gelen karar: ' + new_id)
 
 
+_SAYILAR = {w: n for n, w in enumerate('bir iki uc dort bes alti yedi sekiz dokuz on'.split(), 1)}
+
+
+def _sayi(clause):
+    """(sayılar, sayıların dışında kalan sözlerin kökleri): "en çok iki paragraf" ile "en çok beş paragraf" aynı şeyi ölçer."""
+    words = re.findall(r'[a-z0-9]+', work_context.folded(clause))
+    numbers = [int(w) if w.isdigit() else _SAYILAR[w] for w in words if w.isdigit() or w in _SAYILAR]
+    return numbers, {w[:5] for w in words if not (w.isdigit() or w in _SAYILAR)}
+
+
+def gecerli(db, *, work='', room='', query=''):
+    """Bu eserde (ya da odada) geçerli kararlar, eskiden yeniye. Söze göre sıralamaz."""
+    if not _ready(db):
+        return []
+    names, kinds = work_lineage(db, work)
+    return [d for d in (_decision_row(r, db) for r in db.execute("SELECT * FROM memory_decisions WHERE state='active' ORDER BY created").fetchall())
+            if in_scope(d, work=work, room=room, names=names, kinds=kinds, query_topics=_topics_in(query),
+                        query_folded=work_context.folded(query)) and _kanalin(db, d, work, kinds, query)]
+
+
+_YUKLEM = re.compile(r'(\w{2,}?)(?:m[ae])?(?:s[iu]n(?:l[ae]r)?|y?[ae]l[iu]m|y?[ae]c[ae](?:k|g\w*)|y[iu]n(?:[iu]z)?)?')
+
+
+def _ayni_yuklem(a, b):
+    """"kullanılsın" ile "kullanma" aynı eylemdir; "vokal olsun" ile "vokal bağırmasın" değildir."""
+    one, two = (_YUKLEM.fullmatch(re.findall(r'[a-z0-9]+', work_context.folded(t))[-1]).group(1) for t in (a, b))
+    return one.startswith(two) or two.startswith(one)
+
+
+def celisen(decisions, note, title=''):
+    """B4: yeni kararın tersini ya da başka ölçüsünü söyleyen geçerli kararlar → [(karar, bütünü mü çelişiyor)] (0 token).
+    Yalnız konusu tıpatıp aynı olan karar bütünüyle çelişir ("dublaj olmasın" ↔ "dublaj olsun"); ötekinde sahibe söylenir.
+    ``title``: eserin adı; karar cümlesinde geçse de konu sayılmaz."""
+    import defterler
+    name = [re.escape(w) for w in re.findall(r'\w+', title)]
+    own = re.compile(r"\b(?:" + '|'.join([*name, 'eser(?:in|inin|lerin|i)?']) + r")(?:['’]?\w{1,3})?\b", re.I)
+    clauses = lambda text: [c for c in (' '.join(own.sub(' ', p).split()) for p in re.split(r'[.;,\n]+', str(text))) if c]
+    found = []
+    for old in decisions:
+        parts = clauses(old['note'])
+        hit = same = False
+        for a in parts:
+            for b in clauses(note):
+                (n, left), (m, right) = _sayi(a), _sayi(b)
+                measure = bool(n and m and n != m and left == right)
+                if measure or defterler.ters(a, b) and (defterler.yon(a) or _ayni_yuklem(a, b)):
+                    hit, same = True, same or measure or defterler.nesne(a) == defterler.nesne(b)
+        if hit:
+            found.append((old, same and len(parts) == 1))
+    return found
+
+
+def yerine(db, old_id, new_id):
+    """Sahibin son sözü geçerlidir: çelişen eski karar silinmez, yerine yenisi konmuş sayılır."""
+    _supersede(db, old_id, new_id)
+
+
+def geri_getir(db, old_id):
+    """Yeni karar geri alınınca yerini aldığı karar yeniden geçerli olur."""
+    if db.execute("UPDATE memory_decisions SET state='active', superseded_by=NULL WHERE id=? AND state='superseded'", (old_id,)).rowcount:
+        _event(db, old_id, 'restored')
+
+
 def add_decision(db, data):
     """Owner-entered decision: active immediately, but only with explicit confirmation."""
     if data.get('confirmed') is not True:
@@ -312,6 +375,14 @@ def in_scope(decision, *, work, room, names, kinds, query_topics, query_folded):
     return not work and bool(re.search(r'(?<!\w)' + re.escape(key) + r'(?!\w)', query_folded))
 
 
+def _kanalin(db, decision, work, kinds, query):
+    """C1: kanalın başlangıç kararları kanal dışı esere taşınmaz."""
+    if not work or decision['scope_kind'] != 'channel' or decision.get('seed_no') is None:
+        return True
+    import sanat
+    return sanat.kanal_karari(decision, sanat.seri(db, work), kinds, query)
+
+
 def _phrase_hit(phrase, text_words, text_folded):
     words = [w for w in re.findall(r'[a-z0-9]+', work_context.folded(phrase)) if len(w) >= 2]
     if not words:
@@ -432,7 +503,8 @@ def recall(db, *, work='', room='', agent='', query='', limit=10, at=None):
         overview_mode = not work and not room and bool(re.search(DECISION_QUESTION, query_folded))
         scoped = rows if overview_mode else [
             r for r in rows if in_scope(r, work=work, room=room, names=names, kinds=kinds,
-                                        query_topics=query_topics, query_folded=query_folded)]
+                                        query_topics=query_topics, query_folded=query_folded)
+            and _kanalin(db, r, work, kinds, query)]
         active = [r for r in scoped if r['state'] == 'active']
         # Scope is already the relevance filter for series/work/book/room
         # decisions; the query only orders them. Channel ones passed a topic gate.
@@ -519,7 +591,8 @@ def job_checks(db, job):
 
 # ------------------------------------------------------- corrections → lessons
 
-def lesson_from_correction(db, *, work, room, agent, subject, note, evidence, job='', before='', source='Düzeltme'):
+def lesson_from_correction(db, *, work, room, agent, subject, note, evidence, job='', before='', source='Düzeltme',
+                           ekip=()):
     """Owner correction → lesson + GEL-026-B1 düzeltme farkı. Benzer 3 düzeltmede somut kural önerisi (sahip onaylar).
 
     Eski davranış (2. düzeltmede notları birleştiren soyut beceri adayı) B1 ile kalktı: öneri ancak birbirine
@@ -528,6 +601,8 @@ def lesson_from_correction(db, *, work, room, agent, subject, note, evidence, jo
     lesson = learning_loop.record(db, work=work, room=room, agent=agent, subject=subject,
                                   kind='human_feedback', note='Kullanıcı düzeltme talebi: ' + str(note)[:400],
                                   evidence=evidence)
+    import defterler
+    defterler.duzeltme(db, work=work, room=room, agent=agent, note=note, dayanak=evidence, ekip=ekip)  # C4: tek düzeltme yeter
     if job and not before:
         row = db.execute('SELECT note FROM company_deliveries WHERE job=? ORDER BY version DESC LIMIT 1',
                          (job,)).fetchone() if db.execute(

@@ -82,14 +82,22 @@ class ChatFailureTests(unittest.TestCase):
 
     def test_rejected_request_is_failed_with_reason_and_not_listed_as_unresolved(self):
         def fake(*a, **kw):
-            raise atolye.GeminiHTTPError(429, 'Gemini HTTP 429. Ücretsiz kota ya da hız sınırı doldu; biraz sonra yeniden dene.')
+            raise atolye.GeminiHTTPError(403, 'Gemini HTTP 403. Anahtarın bu modele izni yok.')
         request, _, error = self.send(fake)
-        self.assertIn('Ücretsiz kota', error)
+        self.assertIn('izni yok', error)
         state = self.state(request)
         self.assertEqual(state['state'], 'failed')
-        self.assertIn('HTTP 429', state['error'])
+        self.assertIn('HTTP 403', state['error'])
         listed = self.fx.api('/api/meczup-sohbet')
         self.assertNotIn(request, [r['request_id'] for r in listed['unresolved_requests']])
+
+    def test_full_quota_is_answered_from_own_records_instead_of_an_error(self):
+        def full(*a, **kw):  # B9: kota dolunca hata değil, Meczup'un kendi bildiğiyle cevabı
+            raise atolye.GeminiHTTPError(429, 'Gemini HTTP 429. Ücretsiz kota ya da hız sınırı doldu; biraz sonra yeniden dene.')
+        request, _, error = self.send(full)
+        self.assertIsNone(error)
+        self.assertEqual(self.state(request)['state'], 'done')
+        self.assertNotIn('HTTP', self.fx.api('/api/meczup-sohbet')['turns'][-1]['answer'])
 
     def test_empty_answer_is_failed_and_timeout_is_uncertain_with_reason(self):
         def empty(*a, **kw):

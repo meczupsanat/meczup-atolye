@@ -213,6 +213,8 @@ def enqueue_storyboard(db, root, work, board):
     unique = {f['id']: f for f in files}
     keep = ('id', 'title', 'aspect', 'fps', 'audio_asset', 'audio_sha256', 'loudness_profile', 'scenes',
             'style_frames_approved', 'approved_frame_indices', 'style_note', 'version', 'rendered_webm_asset')
+    import kelime_altyazi  # C10b: ses zarfı istasyona gitmez, kelime zamanları burada hesaplanır
+    board = {**board, 'scenes': [{**s, 'altyazi': kelime_altyazi.satirlar(board, s)} for s in board['scenes']]}
     spec = {'board': {k: board.get(k) for k in keep}, 'files': list(unique.values()),
             'room': 'Kurgu', 'agent': 'Video Kurgucusu'}
     label = (f"3B kayıt → MP4 · {board['title']} · s{version}" if cinecode_studio.has_space(board)

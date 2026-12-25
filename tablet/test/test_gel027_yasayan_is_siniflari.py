@@ -54,8 +54,10 @@ class GenelAnayasaTests(_Base):
     def test_kind_or_title_alone_never_brings_series_rules(self):
         # Seri dışı yeni bir şarkı, klip, şiir ya da başka bir kitap da seri kurallarını almaz.
         for title, kind in (('Yeni klip', 'Video'), ('Gece şarkısı', 'Şarkı'), ('Şiir notları', 'Diğer'),
-                            ('Başka bir kitap', 'Kitap'), ('Barış Manço', 'Video')):
+                            ('Başka bir kitap', 'Kitap'), ('Eski bir plak', 'Video')):
             self.assertEqual(self.dna(self.mk(title, kind))['dna_id'], 'genel', title)
+        # Başlangıç kararı 17 "Barış Manço pilotu"nu adıyla anar: o eser seriye bu karar yüzünden bağlanır (B6).
+        self.assertEqual(self.dna(self.mk('Barış Manço', 'Video'))['dna_id'], 'iz_ve_golge')
         self.assertEqual(self.dna(self.mk('Meczup — Bir Asıldan Arta Kalan', 'Kitap'))['dna_id'], 'muhurlu_kitap')
 
     def test_series_link_decides_for_any_kind(self):

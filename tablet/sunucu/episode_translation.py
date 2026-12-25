@@ -280,13 +280,13 @@ def correction_counts(db,identity):
 
 def remaining_budget(db,work,maximum,exclude_run=''):
     import model_usage
-    cap=model_usage.budget(db,work)
-    used,unknown=db.execute("SELECT COALESCE(SUM(micros),0),COUNT(*)-COUNT(micros) FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'",(work,)).fetchone()
+    left=model_usage.allowance(db,work)
+    unknown,=db.execute("SELECT COUNT(*)-COUNT(micros) FROM model_usage WHERE work=? AND state!='Bütçe bekliyor'",(work,)).fetchone()
     planned=0
     for row in db.execute("SELECT o.*,r.id AS run_id FROM personal_tool_operations o JOIN personal_runs r ON r.id=o.run WHERE r.work=? AND r.id!=? AND o.state='pending' AND o.tool IN ('model_draft','agent_plan') AND r.state NOT IN ('cancelled','expired','completed')",(work,exclude_run)):
         request=hashlib.sha256((row['run_id']+':'+str(row['ordinal'])+':'+row['generation']).encode()).hexdigest()[:32]
         if not db.execute('SELECT 1 FROM paid_requests WHERE id=?',(request,)).fetchone():planned+=json.loads(row['args']).get('maximum_micros',0)
-    if unknown or not cap or maximum+planned>cap-used:raise ValueError('Kalan eser bütçesi, bekleyen işler veya belirsiz kullanım bu çeviri kapsamına yetmiyor.')
+    if unknown or maximum+planned>left:raise ValueError('Kalan model bütçesi, bekleyen işler veya belirsiz kullanım bu çeviri kapsamına yetmiyor.')
 
 
 def revision_scope(db,data,root):

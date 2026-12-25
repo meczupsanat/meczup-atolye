@@ -294,8 +294,10 @@ class SunoFlowTests(SunoBase):
         self.assertEqual(status['credits']['used'], 10)
         self.assertTrue(status['connected'])
         self.assertIn('üret ✓', status['capabilities'])
-        self.fx.api('/api/suno', {'action': 'monthly', 'value': 500})
-        self.assertEqual(self.fx.api('/api/suno')['credits']['total'], 500)
+        self.fx.rejected('/api/suno', {'action': 'monthly', 'value': 500})  # L17: elle kredi sayısı yok
+        with atolye.database() as db:
+            suno_music._set(db, 'monthly', 500)  # eski kurulumdan kalan elle sayı da sayılmaz
+        self.assertEqual(self.fx.api('/api/suno')['credits']['total'], suno_music.DEFAULT_MONTHLY)
 
     def test_plan_block_on_stems_goes_manual_and_suggests_studio_with_reason(self):
         stems = {'name': 'get_stems', 'description': 'Separate a song into stems (vocals, instruments).',

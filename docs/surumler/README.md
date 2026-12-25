@@ -1,6 +1,18 @@
 # Sürüm geçmişi — tarihsel, geri alınamaz kayıt düzeni
 
-## Aktif 0.86 adayı
+## Aktif 0.87 adayı
+
+[0.87-test.2 · 22 Aralık incelemesinin eksikleri kapandı](0.87-test.2.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 92). İmza ve tablete kurulum sahipte.
+
+## Kurulmadan geçilen 0.87-test.1
+
+[0.87-test.1 · Kurulum öncesi düzeltmeler: L1–L21 ve L23](0.87-test.1.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 91). Kurulmadı ve kurulmayacak (ADR-030).
+
+## Kurulu 0.86 sürümü
+
+[0.86-test.2](0.86-test.2.md) (`main`, sürüm kodu 90; tablette kurulu).
+
+## Önceki 0.86 adayı
 
 [0.86-test.1 · Son hal kurulum adayı: S1–S31 ve kurulum öncesi düzeltmeler D1–D16](0.86-test.1.md) (dal `docs/son-hal-plani-20261203`, PR #49 → `main`, sürüm kodu 89). 0.85-test.1 adı 2 Aralık'ta farklı kodla derlendiği için son hal yeni adla çıkar.
 

@@ -90,7 +90,7 @@ def event(db, work, subject, action, note=''):
 
 
 ROOM_AGENT_SIGNALS = {
-    'Tasarı': (('Araştırmacı', ('araştır', 'kaynak', 'literatür', 'incele', 'doğrula', 'trend')),),
+    'Tasarı': (('Araştırmacı', ('araştır', 'kaynak', 'literatür', 'incele', 'doğrula', 'trend', 'gündem', 'haber', 'akım')),),
     'Kurgu': (
         ('Ressam', ('ressam', 'yağlı boya', 'tablo', 'boyama', 'illüstrasyon', 'görsel tarz')),
         ('Görsel Yönetmen', ('görsel yönetmen', 'kompozisyon', 'ışık', 'renk paleti', 'atmosfer', 'sahne tasar')),
@@ -102,37 +102,33 @@ ROOM_AGENT_SIGNALS = {
     ),
     'Redaktör': (
         ('Şair', ('şiir', 'dize', 'mısra', 'kafiye')),
-        ('Mizanpajcı', ('mizanpaj', 'baskı', 'sayfa düzeni', 'kapak ölçüsü', 'pdf baskı')),
+        ('Mizanpajcı', ('mizanpaj', 'baskı', 'sayfa düzeni', 'kapak ölçüsü', 'pdf baskı',
+                        'kitap yayıncı', 'isbn', 'yayınevi')),
         ('Editör', ('editör', 'akış', 'bölüm kurgusu')),
         ('Yazar', ('yazar', 'hikâye', 'hikaye', 'roman', 'deneme', 'senaryo')),
-        ('Kitap Yayıncısı', ('kitap yayıncı', 'isbn', 'yayınevi', 'baskı adedi')),
     ),
     'finance': (
         ('Strateji Araştırmacısı', ('strateji', 'backtest', 'tarihsel sınama', 'portföy', 'csv', 'sanal işlem')),
         ('Makro Analist', ('fed', 'tcmb', 'faiz', 'enflasyon', 'makro', 'ekonomi', 'kur', 'döviz', 'piyasa')),
     ),
     'analysis': (
-        ('Gündem Editörü', ('gündem', 'trend', 'haber', 'akım')),
         ('Performans Analisti', ('performans', 'izlenme', 'erişim', 'analitik', 'ölçüm', 'rapor')),
         ('Fırsat Takipçisi', ('yarışma', 'fırsat', 'ödül', 'festival', 'çağrı', 'başvuru')),
     ),
     'marketing': (
         ('SEO ve GEO Uzmanı', ('seo', 'geo', 'anahtar kelime', 'arama')),
-        ('ASO ve Mobil Reklam Uzmanı', ('aso', 'uygulama mağaza', 'mobil reklam')),
-        ('Reklam ve Bütçe Uzmanı', ('reklam', 'bütçe', 'cpc', 'cpm')),
+        ('Reklam ve Bütçe Uzmanı', ('aso', 'uygulama mağaza', 'reklam', 'bütçe', 'cpc', 'cpm')),
         ('AdSense ve Gelir Uzmanı', ('adsense', 'gelir', 'monetizasyon')),
-        ('Tanıtım İş Birlikleri Uzmanı', ('iş birliği', 'ortak tanıtım', 'çapraz tanıtım')),
     ),
     'social': (
         ('YouTube', ('youtube', 'shorts')),
         ('Instagram', ('instagram', 'reels')),
         ('TikTok', ('tiktok',)),
         ('X', (' x ', 'twitter', 'tweet')),
-        ('Sosyal Medya Yayıncısı', ('yayınla', 'paylaşım metni', 'başlık hazırla')),
+        ('Sosyal Medya Koordinatörü', ('yayınla', 'paylaşım metni', 'başlık hazırla')),
     ),
     'mail': (
-        ('Sponsorluk Sorumlusu', ('sponsor', 'teklif')),
-        ('İş Birliği Sorumlusu', ('iş birliği', 'ortaklık', 'davet')),
+        ('İş Birliği Sorumlusu', ('sponsor', 'teklif', 'iş birliği', 'ortaklık', 'davet', 'ortak tanıtım', 'çapraz tanıtım', 'basın')),
     ),
 }
 
@@ -298,8 +294,9 @@ def latest_delivery(db, job):
                       (job,)).fetchone()
 
 
-def delivery_action(db, data, root, auto=False, outputs=()):
-    """``auto``/``outputs``: teslimi Atölye'nin kendisi (ajan çalışması) veriyor; yalnız sunucu kodu geçirir."""
+def delivery_action(db, data, root, auto=False, outputs=(), yazi=None):
+    """``auto``/``outputs``: teslimi Atölye'nin kendisi (ajan çalışması) veriyor; yalnız sunucu kodu geçirir.
+    ``yazi`` (B13, ``chain_keeper.teslim``): ajanın yazdığı metin; ``not`` onun kısaltılmışıdır, kayıtlar tamamından."""
     identity = studio.field(data, 'job', 32)
     job = db.execute('SELECT * FROM company_jobs WHERE id=?', (identity,)).fetchone()
     if not job:
@@ -327,9 +324,12 @@ def delivery_action(db, data, root, auto=False, outputs=()):
         note = studio.field(data, 'note', 3000)
         asset = studio.field(data, 'asset', 32, False)
         import vade  # M29: İş Birlikleri / Pazarlama ajanı anlaşmadaki vadeyi kendisi kaydeder; gizli satır nottan silinir
-        note = vade.from_delivery(db, job, note, root=root,
-                                  asset=asset if asset and db.execute('SELECT 1 FROM assets WHERE id=? AND work=? AND url IS NULL',
-                                                                      (asset, work)).fetchone() else None) or note
+        if yazi:
+            vade.from_delivery(db, job, yazi['ham'], asset=yazi['dosya'])
+        else:
+            note = vade.from_delivery(db, job, note, root=root,
+                                      asset=asset if asset and db.execute('SELECT 1 FROM assets WHERE id=? AND work=? AND url IS NULL',
+                                                                          (asset, work)).fetchone() else None) or note
         digest = None
         if asset:
             row = db.execute('SELECT id, url FROM assets WHERE id=? AND work=?', (asset, work)).fetchone()
@@ -343,9 +343,11 @@ def delivery_action(db, data, root, auto=False, outputs=()):
                                 [o for o in outputs if o != asset] if auto else ())
         delivery_review.auto_claims(db, identity, version)  # M17-c5: kampanya kaynağı teslime kendisi bağlanır
         import learning_loop
-        learning_loop.fill_after(db, identity, note)  # GEL-026-B1: düzeltmeden sonraki teslim "sonra" olur
+        learning_loop.fill_after(db, identity, yazi['yazi'] if yazi else note)  # GEL-026-B1: düzeltmeden sonraki teslim "sonra" olur
         import scope_brake
-        scope_brake.capture(db, note, source='Oda teslimi', work=work, room=job['room'], agent=job['agent'])  # S21
+        # S21. Ajanın yazısında yalnız işaretli satır: "uygulamaya … eklenebilir" cümlesi yazının kendi konusudur.
+        scope_brake.capture(db, scope_brake.ayir(yazi['ham'])[1] if yazi else note, source='Oda teslimi', work=work,
+                            room=job['room'], agent=job['agent'])
         import agent_specialization
         agent_specialization.bind_delivery(db, identity, version, data)
         state = 'Onay bekliyor'

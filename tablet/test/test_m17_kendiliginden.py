@@ -66,23 +66,21 @@ class GoneButtons(unittest.TestCase):
             for label in labels:
                 self.assertNotIn(label, text, f'{name}: {label}')
 
-    def test_handoff_summary_loads_when_opened(self):
-        text = source('episode-studio.js')
-        self.assertIn("devir.addEventListener('toggle',()=>{if(devir.open)showBrief()", text)
-        self.assertIn("api(queryPath('/api/devir-ozeti',{work:work.id}))", text)
-        self.assertIn("'Devir özetini kopyala'", text)
+    def test_handoff_summary_is_not_on_the_owner_screen(self):
+        # L20 (Ö37): devir özeti ve orkestra kaydı Atölye'nin iç kaydı; eser ekranında paneli yok (uç duruyor).
+        self.assertNotIn('devir-ozeti', source('episode-studio.js'))
 
     def test_price_comes_by_itself(self):
-        text = source('calisma.js')
-        self.assertIn("symbol.addEventListener('change', () => void quote());", text)
-        self.assertIn("section.addEventListener('toggle', () => { if (section.open) void quote(); });", text)
+        # L18: elle fiyat/adet formu kalktı; sanal işlem fiyatı Atölye'nin kayıtlı serisinden kendisi alır.
+        self.assertNotIn('/api/piyasa-fiyati', source('calisma.js'))
+        self.assertIn('def price_usd(', (WEB.parent / 'sanal_portfoy.py').read_text(encoding='utf-8'))
 
 
 class PreviewsComeByThemselves(unittest.TestCase):
     """c2: her önizleme yeri kendiliğinden çalışır; onay düğmeleri yerinde kalır."""
     APPROVALS = ('Listelenen yayın kapsamını tek kararla planla', 'Bu parçalı çeviri kapsamını başlat',
                  'Yalnız bu parça düzeltmelerini başlat', 'Bu kapsamla mevcut işlerde tanıtım üret',
-                 'Bu tanıtım metni ve dosyalarını tek kararla planla', 'Sınırlı reklam planını mühürle (harcama yapmaz)',
+                 'Bu tanıtım metni ve dosyalarını tek kararla planla', 'Reklam planını kaydet (harcama yapmaz)',
                  'Zamanlı yayını onayla ve uygula', 'Kapak / seri işlemini onayla ve uygula',
                  'Tek dil altyazı onarımını uygula')
 
@@ -233,7 +231,7 @@ class FilesAndSourcesPlaceThemselves(unittest.TestCase):
         self.assertIn("companyDetails('Elle seçenekler · sesin yalnız bir bölümünü kullan')", calisma)
         self.assertIn("companyDetails('Elle seçenekler · ajan deneme okuması')", calisma)
         self.assertIn("saveSource(item.title + (info ? '\\n' + info : ''), item.url)", calisma)
-        self.assertIn("companyDetails('Elle seçenekler · çok dosyalı teslim paketi')", source('project-center.js'))
+        self.assertIn("companyDetails('Çok dosyalı teslim paketi')", source('project-center.js'))
         self.assertIn('role.value=guessRole(file)', source('project-center.js'))
         self.assertIn('try { drawContactSheet(); }', source('cinecode-player.js'))
         self.assertIn("checkCaptions().catch(", source('kurgu.js'))
@@ -248,7 +246,7 @@ class RecordsAndMemoryCarryThemselves(unittest.TestCase):
     def test_automatic_paths_exist_in_code(self):
         server = WEB.parent
         self.assertIn('def auto_link(db):', (server / 'memory_unify.py').read_text(encoding='utf-8'))
-        self.assertIn("'room': 'analysis',", (server / 'character_engine.py').read_text(encoding='utf-8'))  # fırsat yakalama
+        self.assertIn("'room': 'Tasarı',", (server / 'character_engine.py').read_text(encoding='utf-8'))  # fırsat yakalama
         self.assertIn('scope_brake.capture(', (server / 'company_ops.py').read_text(encoding='utf-8'))  # S21 kutu
 
     def test_choices_save_and_rooms_open_by_themselves(self):

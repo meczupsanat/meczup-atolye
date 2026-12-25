@@ -117,9 +117,9 @@ def capture(db, *, work, content, room='', agent='', conversation='meczup'):
     if not url:
         asset = _media_asset(db, work, _since())
     if url:
-        old = db.execute("SELECT * FROM referanslar WHERE url=? AND state NOT IN ('hata','bos')", (url,)).fetchone()
+        old = db.execute("SELECT * FROM referanslar WHERE url=? AND state NOT IN ('hata','bos','geri')", (url,)).fetchone()
     elif asset:
-        old = db.execute("SELECT * FROM referanslar WHERE asset=? AND state NOT IN ('hata','bos')",
+        old = db.execute("SELECT * FROM referanslar WHERE asset=? AND state NOT IN ('hata','bos','geri')",
                          (asset['id'],)).fetchone()
     else:
         old = None
@@ -360,6 +360,8 @@ def analyze(database, root, ask):
         except ValueError as exc:  # malzeme sorunu: yeniden denemek işe yaramaz, Meczup tek satır söyler
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
+                if _geri_alindi(db, ref['id']):  # sahip inceleme sürerken vazgeçti
+                    continue
                 db.execute("UPDATE referanslar SET state=?,reason=?,updated=? WHERE id=?",
                            ('malzeme' if 'eklersen' in str(exc) or 'göremiyorum' in str(exc) else 'bos',
                             str(exc)[:300], studio.stamp(), ref['id']))
@@ -368,6 +370,8 @@ def analyze(database, root, ask):
         except (RuntimeError, OSError) as exc:  # bağlantı/kota: Meczup kendisi yeniden dener, son denemede söyler
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
+                if _geri_alindi(db, ref['id']):  # sahip inceleme sürerken vazgeçti
+                    continue
                 db.execute("UPDATE referanslar SET state='hata',reason=?,updated=? WHERE id=?",
                            (str(exc)[:300], studio.stamp(), ref['id']))
                 if ref['attempts'] >= ATTEMPTS:
@@ -375,11 +379,34 @@ def analyze(database, root, ask):
             continue
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
+            if _geri_alindi(db, ref['id']):
+                continue
             rows = propose(db, ref, found, video=video)
             db.execute("UPDATE referanslar SET state='tamam',reason='',updated=? WHERE id=?", (studio.stamp(), ref['id']))
             _post(db, ref, message(ref, rows, studio.work_row(db, ref['work'])['title']), [r['id'] for r in rows])
         done.append({'ref': ref['id'], 'techniques': rows})
     return done
+
+
+def _geri_alindi(db, identity):
+    row = db.execute('SELECT state FROM referanslar WHERE id=?', (identity,)).fetchone()
+    return not row or row['state'] == 'geri'
+
+
+def geri(db, identity):
+    """C15: "geri al" — referans ve ondan çıkıp henüz karar verilmemiş teknikler kalkar. Kural yaptıkları kalır, söylenir."""
+    initialize(db)
+    if _geri_alindi(db, identity):
+        return False
+    rows = [dict(r) for r in db.execute('SELECT * FROM referans_teknikleri WHERE ref=?', (identity,))]
+    for r in rows:
+        if r['state'] == 'oneri':
+            db.execute("DELETE FROM skill_growth_candidates WHERE id=? AND state='pending'", (r['candidate'],))
+            db.execute('DELETE FROM referans_teknikleri WHERE id=?', (r['id'],))
+            db.execute("UPDATE chat_actions SET state='dropped' WHERE kind='refkarar' AND state='asked' AND content LIKE ?", (f"%{r['id']}%",))
+    db.execute("UPDATE referanslar SET state='geri',updated=? WHERE id=?", (studio.stamp(), identity))
+    kept = sum(r['state'] == 'alindi' for r in rows)
+    return f'Referansı geri aldım; ondan kural yaptığın {kept} teknik duruyor.' if kept else True
 
 
 def on_decision(db, technique, decision):

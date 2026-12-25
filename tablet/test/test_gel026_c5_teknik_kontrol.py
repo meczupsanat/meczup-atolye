@@ -71,7 +71,8 @@ class C5Test(Fixture):
             self.assertEqual(spec['caption'], pq.caption_layout('9:16'))
             built = cinecode_studio.build_film_html(db, atolye.asset_root(), self.fx.work, board)
             html = (atolye.asset_root() / built['preview']['asset']).read_text()
-        self.assertIn('const C=FILM.caption,B=C.box;', html)
+        self.assertIn('altyaziCiz(ctx,canvas.width,canvas.height,FILM.caption,s.altyazi', html)  # C10b: çizim oynatıcıyla ortak işlevde
+        self.assertIn((WEB / 'altyazi.js').read_text(), html)
         self.assertIn('"caption": {"box": [0.08, 0.62, 0.86, 0.72]', html)
         player = (WEB / 'cinecode-player.js').read_text()
         self.assertIn('const cap = spec.caption ||', player)

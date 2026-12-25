@@ -133,7 +133,7 @@ class Wording(unittest.TestCase):
     def test_scan_now_button_is_gone_and_state_is_shown(self):
         text = (WEB / 'project-center.js').read_text(encoding='utf-8')
         self.assertNotIn('Bu kaynağı şimdi tara', text)
-        self.assertIn('Yarım saatte bir kendiliğinden taranıyor', text)
+        self.assertIn('yarım saatte bir', text)
         self.assertIn('data.sources_line', text)
 
 

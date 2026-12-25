@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import re
+import json
 import unittest
 from unittest.mock import patch
 
@@ -64,7 +65,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         # Disable all default feeds except one so mocked scan is deterministic and fast
         with atolye.database() as db:
             db.execute("UPDATE character_agenda_feeds SET enabled=0")
-            db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='agenda-muzik'")
+            db.execute("UPDATE character_agenda_feeds SET enabled=1 WHERE id='gundem-turkiye'")
 
         scan_res = character_engine.scan_agenda_feeds(
             atolye.database,
@@ -78,7 +79,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         ai_calls = []
         synth = character_engine.agenda_research_cycle(
             atolye.database,
-            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or '{"alaka":8,"title":"Akustik Gece Etüdü","commentary":"Sade akustik dalgadan esinle 1 dakikalık etüt önerisi.","option_a":"Müzisyen odasında akustik eskiz başlat","option_b":"Arşivle"}'),
+            model_call_by_tier=lambda tier, prompt: (ai_calls.append(tier) or '{"alaka":8,"title":"Akustik Gece Etüdü","commentary":"Sade akustik dalgadan esinle 1 dakikalık etüt önerisi.","option_a":"Müzisyen odasında akustik eskiz başlat","option_b":"Arşivle","social_copy":"Tek mikrofon, tek nefes."}'),
             now=datetime(2026, 12, 2, 10, 5, tzinfo=timezone.utc),
             root=atolye.asset_root(),
         )
@@ -129,17 +130,23 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         opp_res = character_engine.agenda_research_cycle(
             atolye.database, now=datetime(2026, 12, 3, 10, 5, tzinfo=timezone.utc),
         )
-        self.assertEqual(opp_res['opportunities_created'], 1)
-        opps = self.fx.api('/api/firsatlar')['items']
-        self.assertTrue(any(o['url'] == 'https://example.org/festival-odul-cagrisi-2027' for o in opps))
+        # L11 (Ö23): Meczup okumadan anahtar kelimeyle fırsat açılmaz.
+        self.assertEqual(opp_res['opportunities_created'], 0)
         # M5: model yokken Meczup süzgeci çalışmadı → kalıp paylaşım taslağı ve bağımsız öneri açılmaz.
         self.assertEqual((opp_res['posts_created'], opp_res['pitches_created']), (0, 0))
         opp_res = character_engine.agenda_research_cycle(
             atolye.database,
-            model_call_by_tier=lambda tier, prompt: '{"alaka":8,"keep":true,"meczup_note":"Çağrı Meczup çizgisine uygun."}',
+            # L4 (Ö22): öneri kartı modelin kendi yorumuyla açılır (commentary + option_a).
+            model_call_by_tier=lambda tier, prompt: '{"alaka":8,"keep":true,"meczup_note":"Çağrı Meczup çizgisine uygun.","commentary":"Ödül çağrısı başvuruya uygun.","option_a":"Başvuru taslağı hazırla"}',
             now=datetime(2026, 12, 3, 10, 6, tzinfo=timezone.utc),
         )
         self.assertEqual(opp_res['pitches_created'], 1)
+        # Meczup "işine yarar" dedi → fırsat, okunur kaynak tarihiyle ve eksiksiz kaydedilir.
+        self.assertEqual(opp_res['opportunities_created'], 1)
+        opps = self.fx.api('/api/firsatlar')['items']
+        opp = next(o for o in opps if o['url'] == 'https://example.org/festival-odul-cagrisi-2027')
+        self.assertEqual((opp['priority'], opp['reason']), ('incelemeye_deger', 'Çağrı Meczup çizgisine uygun.'))
+        self.assertNotIn('[Otomatik', opp['note'])
 
         # Approving the research pitch from Phone auto-launches a real room chain!
         pitch_id = opp_res['pitches'][0]['id']
@@ -155,7 +162,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         for idx in range(3):
             res = self.fx.api('/api/karakter-akisi', {
                 'action': 'generate',
-                'topic': f'Yeni yapay zekâ yazılım modeli deneyi {idx}',
+                'topic': f'Yeni yapay zekâ yazılım modeli deneyi {idx}', 'body': 'Kısa not.',
                 'platform': 'x',
             })
         sug = res['specialist_suggestion']
@@ -169,7 +176,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         # Next topic in that domain MUST route directly to the approved specialist (NOT core triad!)
         post_after = self.fx.api('/api/karakter-akisi', {
             'action': 'generate',
-            'topic': 'Yerel yapay zekâ yazılım otomasyonu güncellemesi',
+            'topic': 'Yerel yapay zekâ yazılım otomasyonu güncellemesi', 'body': 'Kısa not.',
             'platform': 'instagram',
         })['post']
         self.assertEqual(post_after['agent'], 'Teknoloji ve Yapay Zekâ Uzmanı')
@@ -231,7 +238,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
             res = community_sync.ingest_comments(
                 db, atolye.DB.parent, platform='X', account_id='x-flush-1',
                 items=[{'remote_comment_id': 'tw-900', 'author': 'dinleyici', 'body': 'Eline sağlık harika olmuş!'}],
-                send_live=False,
+                send_live=False, model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.',
             )
             self.assertEqual(res['added'][0]['state'], 'meczup_approved')
             self.assertEqual(res['added'][0]['remote_reply_id'], '')
@@ -365,6 +372,10 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         free_prompts, tier_calls = [], []
         def fake_free(prompt):
             free_prompts.append(prompt)
+            if '"option_a"' in prompt:  # L4 (Ö22): öneri kartı yalnız modelin kendi okumasıyla
+                return _json.dumps({'title': 'Akustik etüt', 'commentary': 'Doğal oda akustiği özgün tınıyı güçlendirir.',
+                                    'option_a': 'Müzisyen odasında akustik eskiz başlat', 'option_b': 'Arşivle'},
+                                   ensure_ascii=False)
             return 'Doğal oda akustiği ve sade vokal boşlukları özgün tınıyı güçlendirir.'
 
         def fake_tier(tier, prompt):
@@ -428,8 +439,8 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
     def test_7_tasari_radar_multi_room_deep_dive_chat_control_1click_skill_and_cross_work_expertise(self):
         """Verify all 6 living research upgrades:
         1) Tasarı Active Radar (20m) -> Meczup noise filter + multi-room routing -> immediate deep dive (no 12h wait)
-        2) Per-room 1/3/5h periods + toggle + multi-room instant scan (`rooms=[...]`)
-        3) Natural-language chat control via Meczup chat AND Room/Agent chat (while ordinary chat stays untouched)
+        2–3) L21: odalar sürekli taramaz (oda süresi isteğine dürüst cevap); Araştırmacı'nın süresi sohbetten
+             değişir; sıradan sohbet yakalanmaz
         4) Single-click skill growth activation (no double approval!)
         5) Cross-work carryover of approved skills + research_insight expertise into a brand-new work
         6) On-demand live task research grounding in atelier_hierarchy._specialist_prompt + Radar İz Defteri
@@ -462,10 +473,10 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         fetched_urls = []
 
         def fake_radar_fetch(url):
+            # L21: Araştırmacı bir turda birkaç kaynağa bakar (açık iş, gündem kaynakları); odanın derinleştirme
+            # araması bulgunun kendi sözcükleriyle ("2027 …") yapılır.
             fetched_urls.append(url)
-            if len(fetched_urls) == 1:
-                return radar_xml
-            return deep_xml
+            return deep_xml if '2027' in url else radar_xml
 
         radar_res = character_engine.tasari_radar_cycle(
             atolye.database,
@@ -489,47 +500,29 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         self.assertIn('routed', log_verdicts)
         self.assertEqual(ov['radar_settings']['routed_count'], 1)
 
-        # 2) Per-room 1 / 3 / 5h periods + toggle + multi-room instant scan
-        self.fx.api('/api/karakter-akisi', {'action': 'room_research_save', 'room': 'Müzisyen', 'interval_hours': 1, 'enabled': True})
-        self.fx.api('/api/karakter-akisi', {'action': 'room_research_save', 'room': 'Kurgu', 'interval_hours': 5, 'enabled': True})
-        scan_two = character_engine.scan_room_open_research(
-            atolye.database,
-            rooms=['Müzisyen', 'Kurgu'],
-            force=True,
-            fetcher=lambda _u: deep_xml,
-            now=datetime(2026, 12, 2, 13, 0, tzinfo=timezone.utc),
-        )
-        self.assertEqual(set(scan_two['rooms']), {'Müzisyen', 'Kurgu'})
+        # 2–3) L21 (soru 3): odalar sürekli taramaz. Oda süresi ya da aç/kapat isteği dürüst tek cümleyle
+        # karşılanır, ayar değişmez; Araştırmacı'nın tarama süresi değişir; oda "şimdi tarasın" deyince bakar.
         with atolye.database() as db:
-            m_row = dict(db.execute("SELECT interval_hours, next_due FROM character_room_research WHERE room='Müzisyen'").fetchone())
-            k_row = dict(db.execute("SELECT interval_hours, next_due FROM character_room_research WHERE room='Kurgu'").fetchone())
-        self.assertEqual(m_row['interval_hours'], 1)
-        self.assertEqual(k_row['interval_hours'], 5)
-        self.assertTrue(m_row['next_due'].startswith('2026-12-02T14:00:00'), m_row['next_due'])
-        self.assertTrue(k_row['next_due'].startswith('2026-12-02T18:00:00'), k_row['next_due'])
-
-        # 3) Natural-language chat control via Meczup AND Room/Agent chat (normal chat stays untouched!)
-        # 3a) Meczup multi-clause period command
+            before = {r['room']: (r['interval_hours'], r['enabled']) for r in character_engine.list_room_research(db)}
         m1 = self.fx.api('/api/meczup-sohbet', {
             'mode': 'local', 'include_shared': False,
             'message': 'Sosyal Medya 1 saatte bir, Yazı Atölyesi 5 saatte bir tarasın',
             'request_id': f'{1001:032x}',
         })
         self.assertIn('Tamam (Meczup)', m1['reply'])
-        # 3b) Meczup toggle off command + Tasarı radar interval command
+        self.assertIn('sürekli taramıyor', m1['reply'])
         m2 = self.fx.api('/api/meczup-sohbet', {
             'mode': 'local', 'include_shared': False,
             'message': 'Finans odasının taramasını kapat',
             'request_id': f'{1002:032x}',
         })
-        self.assertIn('kapatıldı', m2['reply'])
+        self.assertIn('sürekli taramıyor', m2['reply'])
         m3 = self.fx.api('/api/meczup-sohbet', {
             'mode': 'local', 'include_shared': False,
             'message': 'Tasarı radarını 30 dk yap',
             'request_id': f'{1003:032x}',
         })
         self.assertIn('30 dk', m3['reply'])
-        # 3c) Direct Room / Agent chat command (no room name needed — targets active room!)
         self.fx.api('/api/sohbet', {
             'work': self.fx.work, 'room': 'Müzisyen', 'agent': 'Müzisyen',
             'mode': 'local', 'message': '3 saatte bir taramaya çık',
@@ -543,11 +536,8 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         self.assertNotIn('Tamam (Meczup):', m_normal['reply'])
 
         with atolye.database() as db:
-            by_rm = {r['room']: r for r in character_engine.list_room_research(db)}
-            self.assertEqual(by_rm['social']['interval_hours'], 1)
-            self.assertEqual(by_rm['Redaktör']['interval_hours'], 5)
-            self.assertFalse(by_rm['finance']['enabled'])
-            self.assertEqual(by_rm['Müzisyen']['interval_hours'], 3)
+            after = {r['room']: (r['interval_hours'], r['enabled']) for r in character_engine.list_room_research(db)}
+            self.assertEqual(after, before)
             self.assertEqual(character_engine.get_radar_settings(db)['interval_minutes'], 30)
 
         # 4) Single-click skill growth activation (no double approval!) + 5) Cross-work carryover to a BRAND-NEW work!
@@ -594,9 +584,25 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
                 self.assertIn('Akustik Vokal Dengesi', prompt_text)
                 # Cross-work research_insight expertise carried automatically to brand-new work!
                 self.assertIn('Oda akustiği mikrofonda düşük gürültü', prompt_text)
-                # On-demand live task web research grounded the prompt!
-                self.assertIn('anlik_guncel_web_arastirmasi', prompt_text)
-                self.assertIn('Festival şartnamesi', prompt_text)
+                # L23 (L17 açık notu 9): haber araması istem kurulurken (işi başlatan istekte) değil, oda işe başlarken
+                # yapılır; istemi kasa tamamlar.
+                self.assertNotIn('anlik_guncel_web_arastirmasi', prompt_text)
+            import bilgi_kasasi
+            bilgi_kasasi.AG.set()
+            self.addCleanup(bilgi_kasasi.AG.clear)
+            offline = patch('acik_veri.getir', side_effect=OSError('testte ağ yok'))
+            offline.start()
+            self.addCleanup(offline.stop)
+            material = bilgi_kasasi.ise_basla(
+                atolye.database, atolye.asset_root(),
+                {'id': 'l23', 'work': brand_new_work, 'contract': json.dumps(
+                    {'goal': '2027 kısa film festivali için güncel akustik beste taslağı hazırla'})}, 0,
+                {'_stage_meta': {'room': 'Müzisyen', 'focus': 'Güncel akustik düzenleme'},
+                 '_agent_step': {'agent': 'Müzisyen'}}, prompt_text)
+            bilgi_kasasi.AG.clear()
+            self.assertIn('anlik_guncel_web_arastirmasi', material)
+            self.assertIn('Festival şartnamesi', material)
+            with atolye.database() as db:
                 # And logged into Radar İz Defteri!
                 live_logs = [lg for lg in character_engine.list_radar_log(db, limit=10) if lg['source_kind'] == 'task_live_research']
                 self.assertGreaterEqual(len(live_logs), 1)

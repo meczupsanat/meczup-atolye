@@ -5,6 +5,7 @@ from pathlib import Path
 from time import monotonic
 
 import atolye
+import telefon_kapisi
 
 _lock = threading.Lock()
 _runtime = None
@@ -37,28 +38,31 @@ def _start(files_dir, port, phone_port):
         admin = server_type((admin_host, admin_port), atolye.Handler)
         phone = None
         try:
-            if separate_phone_port is not None:
-                phone = server_type(('0.0.0.0', separate_phone_port), atolye.PhoneHandler)
+            if separate_phone_port is not None:  # C17: ağa açık kapı yalnız eşli telefon, istasyon ya da eşleştirme varken açılır
+                phone = telefon_kapisi.kur(separate_phone_port, lambda address: server_type(address, atolye.PhoneHandler))
             atolye.DB = data_dir / 'atolye.sqlite3'
             atolye.initialize()
             atolye.on_launch()  # M7: yeni sürümde kabul sihirbazı kendisi başlar
             lan_host = atolye.lan_ip()
-            lan_port = phone.server_port if phone else admin.server_port
+            lan_port = phone.port if phone else admin.server_port
             atolye.STATION_PORT = lan_port  # S8: bilgisayar istasyonu Tailscale 100.x adresinden bu porta bağlanır
             atolye.PHONE_LAN_URL = (f'http://{lan_host}:{lan_port}/telefon'
                                     if lan_host != 'BILGISAYAR_IP_ADRESI' else '')
         except Exception:
             admin.server_close()
-            if phone:
-                phone.server_close()
             raise
 
         stop = threading.Event()
-        servers = [admin, phone] if phone else [admin]
+        servers = [admin]
+        # L1: iş listesi tek yerde (atolye.background_workers); tablette de finans ve yürütücü sayısı aynı.
         workers = [threading.Thread(target=target, args=(stop,), daemon=True)
-                   for target in (atolye.worker, atolye.publication_worker,
-                                  atolye.research_worker, atolye.reporting_worker, atolye.personal_worker,
-                                  atolye.backup_worker)]
+                   for target in atolye.background_workers()]
+        if phone:
+            try:
+                telefon_kapisi.tazele()
+            except ValueError as exc:  # kapı başka uygulamada: Atölye yine açılır, bekçi yeniden dener
+                atolye.background_failure('Telefon kapısı', exc, location='start_tablet')
+            threading.Thread(target=telefon_kapisi.bekci, args=(stop,), daemon=True).start()
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
         for worker in workers:
@@ -96,6 +100,8 @@ def stop_tablet(timeout=15):
             server.server_close()
 
         listeners = [threading.Thread(target=close, args=(server,), daemon=True) for server in servers]
+        if telefon_kapisi._kapi:
+            listeners.append(threading.Thread(target=telefon_kapisi._kapi.kapat, daemon=True))
         for listener in listeners:
             listener.start()
         for thread in workers + listeners:

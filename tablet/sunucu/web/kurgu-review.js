@@ -4,7 +4,7 @@
 // Playback or notes NEVER approve a company delivery or publish a video.
 
 function kurguArchiveReview(work, savedItems, history) {
-  const section=companyDetails('KURGU-06 · Gerçek WebM videolarını izle ve zaman kodlu düzeltme yaz');
+  const section=companyDetails('Kayıtlı videoyu izle ve düzeltme yaz');
   section.append(element('p','Yalnız daha önce aynı esere kaydedilmiş gerçek KURGU-04 WebM taslakları. '+
     'Video ana cihazda açılır; önce video ve üç WAV kaynağının SHA-256 bütünlüğü doğrulanır. '+
     'Kayıt izlemek veya yorum yazmak, insan kabulü, teslim onayı ya da yayın değildir.'));

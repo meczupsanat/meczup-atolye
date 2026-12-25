@@ -51,7 +51,8 @@ def norm(text):
 def flow_same(old, new):
     """Aynı sahne isteği mi? İstem (yoksa tarif), süre ve ses aynıysa evet."""
     import flow_requests
-    prompt = re.sub(r'\n\[[^\]]*\]\s*$', '', str(old['prompt'] or ''))  # sahne planının biçim/süre etiketi
+    import sahne_kisi
+    prompt = re.sub(r'\n\[[^\]]*\]\s*$', '', sahne_kisi.yalin(old['prompt']))  # Atölye'nin eklediği kişi tarifi ve biçim/süre etiketi
     a = norm(prompt if new.get('prompt') else old['description'])
     b = norm(new.get('prompt') or new.get('description'))
     return (a == b and bool(old['audio']) == bool(new['audio'])  # süre Flow'un 4/6/8 sn kovasıyla (plan hizası oynatır)

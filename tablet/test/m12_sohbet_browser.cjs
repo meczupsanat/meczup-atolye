@@ -33,7 +33,9 @@ signal.pause()
   assert.equal(await md.locator('ol > li').count(),1);
   assert.equal(await md.locator('a').getAttribute('href'),'https://example.org/yol');
   assert.ok(!(await md.textContent()).includes('**'));
-  // Yarım kalan tek satır
+  // Yarım kalan tek satır (L20: sohbet penceresinde; kapalıyken alt satır haber verir)
+  assert.match(await page.locator('#meczup-peek').textContent(),/yarım kalan istek var/);
+  await page.locator('#meczup-peek').click();
   const line=page.locator('.chat-unresolved');
   assert.match(await line.textContent(),/Yarım kalan 1 istek · son: “Bölüm 2 için ne düşünüyorsun\?”/);
   assert.equal(await page.getByText('Bu isteğin durumunu kontrol et',{exact:true}).count(),0);
@@ -66,6 +68,10 @@ signal.pause()
   const [chooser]=await Promise.all([phone.waitForEvent('filechooser'),clip.click()]);
   await chooser.setFiles({name:'gufte-taslak.txt',mimeType:'text/plain',buffer:Buffer.from('Gölgenin içinde bir ses\n')});
   const turn=phone.locator('.meczup-dialogue-turn').filter({hasText:'📎 gufte-taslak.txt'});await turn.waitFor();
+  // L6 (K7): sohbette eser konuşulmadıysa dosya son esere sessizce girmez; Meczup sorar, sahip eserin adını söyler.
+  await phone.locator('.meczup-dialogue-turn').filter({hasText:'Eklediğin dosyayı hangi esere ekleyeyim?'}).last().waitFor();
+  await phone.locator('#phone-chat-host textarea[data-chat-input]').fill('Eşik');
+  await phone.getByRole('button',{name:'Gönder',exact:true}).click();
   await phone.locator('.meczup-dialogue-turn').filter({hasText:'eserine eklendi'}).last().waitFor();
   await phone.locator('summary[aria-label="Sohbet ayarları"]').click();
   const box=await phone.locator('.chat-settings-body').boundingBox();const entry=await phone.locator('.chat-entry-row').boundingBox();

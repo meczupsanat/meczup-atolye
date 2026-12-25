@@ -8,11 +8,23 @@ Atölye bir **ana cihazda** çalışır: Android tablet ya da Windows, macOS vey
 
 ## Android tablet
 
-Güncelleme MatePad'de Termux'ta tek komutla yapılır. Ayrıntılı adımlar, ilk açılış ve kabul listesi [MatePad güncelleme ve toplu kabul](../tablet/MATEPAD_TOPLU_KABUL.md) belgesindedir.
+Yeni sürüm çıkınca Atölye Bugün'de sorar: "Yeni sürüm … hazır: güncellensin mi?". İndirme, denetim ve imza kendiliğinden yürür. İlk açılış ve kabul [MatePad güncelleme ve toplu kabul](../tablet/MATEPAD_TOPLU_KABUL.md) belgesindedir.
+
+### Tek dokunuşla güncelleme
+
+1. Bugün'deki kartta **Güncelle**'ye dokun. İlk seferde kartın altındaki gizli kutuya imza deposu parolası iki kez yazılır; cihaz kasasında kalır, bir daha sorulmaz. Android ilk dokunuşta Termux'a komut izni sorar.
+2. Termux son başarılı `main` çıktısını indirir, SHA-256'yı denetler, imzalar ve sertifikayı doğrular. Başarıda penceresi kendiliğinden kapanır; durursa neden ekranda kalır ve kart iki saat sonra yeniden gelir.
+3. Android'in kurulum ekranında **Güncelle**'ye bas.
+
+Yalnız `main`e alınan sürüm önerilir. Depo gizliyse GitHub bağlantısının belirtecine (Ayarlar → Bağlantılar → GitHub) **Actions** ve **Contents** okuma izni gerekir; eksikse Atölye bunu Bugün'de söyler.
+
+### İlk kurulum ve elle yol
+
+Tek dokunuş, aşağıdaki adımlar bir kez yapıldıktan sonra çalışır. 0.86-test.2'den sonraki ilk sürüm de bu yolla kurulur (kurulu sürümde tek dokunuş yok).
 
 1. Bir kez: `pkg install gh unzip openjdk-17`, `termux-setup-storage`, `gh auth login`.
-2. Güncelle: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh ~/meczup`. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. GitHub'a ulaşılamazsa betik İndirilenler'deki en yeni `meczup-unsigned-build*.zip` dosyasını kendisi kullanır.
-3. Betik SHA-256'yı denetler, özgün `.p12` ile imzalar, sertifikayı doğrular ve Android'in kurulum ekranını açar. Elle kalan tek şey **Güncelle**.
+2. Betiği indir ve çalıştır: `gh run download -R meczupsanat/meczup-atolye -n meczup-unsigned-build -D ~/meczup`, ardından `bash ~/meczup/termux_guncelle.sh`. Betik paketi GitHub'dan kendisi indirir ve `main`'in çıktısı olduğunu doğrulamadan imzalamaz; doğrulayamazsa sorar. `gh` çalışmazsa tarayıcıdan indirilen `meczup-unsigned-build` ZIP'inin yolunu ver: `bash termux_guncelle.sh ~/storage/downloads/meczup-unsigned-build.zip`. GitHub'a ulaşılamazsa betik İndirilenler'deki `meczup-unsigned-build*.zip` dosyalarına bakar, özeti tutanı kullanır.
+3. Betik imza deposu parolasını sorar, SHA-256'yı denetler, özgün `.p12` ile imzalar, sertifikayı doğrular ve Android'in kurulum ekranını açar. Kendini `~/meczup`'a koyar; sonraki sürümler Bugün'den gelir.
 
 Kurulu uygulamayı **kaldırma**; güncelleme üzerine kurulur. CI'daki imzasız APK tek başına mevcut uygulamanın üzerine kurulamaz; imzayı betik cihazdaki anahtarla atar. Anahtar ve parola cihazdan çıkmaz, GitHub'a konmaz.
 
@@ -57,14 +69,14 @@ HarmonyOS için yerel Atölye paketi henüz yayımlanmadı. Cihaz Android APK ku
 
 ## Telefon
 
-Telefon paneli tarayıcıda açılır ve ana cihazdaki Atölye'ye bağlanır. Panelden talimat verebilir, durum ve onayları takip edebilirsin.
+Telefon paneli tarayıcıda açılır ve ana cihazdaki Atölye'ye bağlanır. Panelden Meczup'a yazar, bekleyen onaylara karar verirsin.
 
 1. Ana cihazda Atölye'yi çalıştır. Bilgisayar ana cihazsa başlatıcıyı `--lan` ile çalıştır: Windows'ta `tablet\baslat.cmd --lan`, macOS veya Linux'ta `sh tablet/baslat.sh --lan`.
 2. Telefonu ve ana cihazı aynı Wi-Fi ağına bağla.
-3. Ana cihazda **Ayarlar → Telefon bağlantısı → Telefonu eşleştir → Yeni telefon kodu oluştur** seç. QR kodunu telefonla okut ve bağlantıyı tarayıcıda aç.
-4. Telefonda **Talimat**, **Durum** ve **Onay** ekranlarını kullan.
+3. Ana cihazda **Ayarlar → Telefon bağlantısı → Telefonu eşleştir**'i aç; QR kod kendiliğinden hazırdır. Telefonla okut ve bağlantıyı tarayıcıda aç.
+4. Telefonda iki sekme var: **Meczup** (sohbet ve iş verme) ve **Onay**. Çalışan işler üstteki durum satırında görünür.
 
-Ana cihazın sunucusu açık kalmalı. Yeni kod önceki eşleştirmeyi iptal eder. Farklı ağlardan erişim için güvenli bağlantı ayrıca yapılandırılır.
+Ana cihazın sunucusu açık kalmalı. **Yeni QR oluştur** önceki eşleştirmeyi iptal eder; **Telefon erişimini kaldır** bağlantıyı hemen keser. Ev dışından erişim aynı pencerede: **Ev dışından erişim** bölümüne Tailscale ya da HTTPS adresini yaz. Parola ve anahtar telefondan girilmez, tablette girilir.
 
 - **Android:** İstersen tarayıcı menüsünden paneli ana ekrana ekle.
 - **iPhone:** Bağlantıyı Safari'de aç. Ana ekrana eklemek için Safari'nin paylaşım menüsünü kullan. Cihaz testi bekliyor.

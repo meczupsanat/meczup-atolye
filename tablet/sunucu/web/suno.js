@@ -110,11 +110,6 @@ async function sunoPanel(work, host) {
     + (c.continued ? ' · %80 freni bu ay kaldırıldı' : '')
     + (data.downloads ? ' · indirme ' + data.downloads.used + ' / ' + data.downloads.limit : ''), 'suno-credits');
   host.append(line);
-  if (c.source !== 'suno') {
-    const input = studioControl('input', {type:'number', min:10, max:100000, value:c.total, 'aria-label':'Aylık Suno kredisi'});
-    input.addEventListener('change', () => sunoAction({action:'monthly', value:Number(input.value)}, refresh));
-    host.append(studioField('Aylık Suno kredisi', input));
-  }
   if (data.studio) {
     host.append(element('p', data.studio.text, 'suno-studio'),
       studioButton('Şimdilik değil', () => sunoAction({action:'dismiss_studio'}, refresh)));

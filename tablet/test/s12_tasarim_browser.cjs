@@ -25,13 +25,13 @@ finally:fx.doCleanups()
   await page.route('**/*',route=>new URL(route.request().url()).origin===info.url?route.continue():route.abort());
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
-  // (a)+(b) Boş sohbet yalnız yazma satırı kadar; yalnız Dosya ekle + Gönder.
+  // (a)+(b) L20: harita ana ekran; sohbet kapalıyken tek satır. Yalnız Dosya ekle + Gönder.
   const chat=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
   await chat.getByRole('button',{name:'Gönder',exact:true}).waitFor();
-  const emptyBox=await page.locator('.chat-frame.is-docked').boundingBox();
-  assert.ok(emptyBox.height<=130,'boş sohbet daralmalı: '+JSON.stringify(emptyBox));
+  const emptyBox=await page.locator('#desk-bottom').boundingBox();
+  assert.ok(emptyBox.height<=80,'boş sohbet daralmalı: '+JSON.stringify(emptyBox));
   // İş düğmesi yok: yalnız Dosya ekle + Gönder (+ 7c sonrası "Kaldığımız yer" çipi: bağlam, iş değil).
-  const chatButtons=await page.locator('.chat-frame.is-docked .chat-composer button:visible:not(.chat-context-chip)').evaluateAll(els=>els.map(e=>e.textContent.trim()));
+  const chatButtons=await page.locator('.chat-frame.is-docked .chat-composer button:visible:not(.chat-context-chip)').evaluateAll(els=>els.map(e=>e.getAttribute('aria-label')||e.textContent.trim()));
   assert.deepEqual(chatButtons,['Dosya ekle','Gönder']);
   // (c) Üst çubuk: boşta sakin; model durumu anlaşılır.
   await page.waitForFunction(()=>/^Sakin · 10 oda hazır/.test(document.getElementById('atelier-live-status').textContent));
@@ -93,7 +93,7 @@ finally:fx.doCleanups()
   const userTurn=text=>chat.locator('.meczup-dialogue-turn.is-user').filter({has:page.getByText(text,{exact:true})});
   const hello=userTurn('Merhaba, nasılsın?');
   await hello.locator('.chat-tools button').first().waitFor();  // ayar değişince sohbet yeniden çizilir
-  assert.deepEqual(await hello.locator('.chat-tools button').evaluateAll(els=>els.map(e=>e.textContent.trim())),
+  assert.deepEqual(await hello.locator('.chat-tools button').evaluateAll(els=>els.map(e=>e.getAttribute('aria-label'))),
     ['Kopyala','Seslendir','Talimata çevir','Seç']);
   assert.equal(await chat.getByLabel('Mesaj seçenekleri',{exact:true}).count(),0);
   const tiny=await chat.locator('.chat-tools button').evaluateAll(els=>els.map(e=>e.getBoundingClientRect()).filter(r=>r.height<48||r.width<48).length);
@@ -101,6 +101,11 @@ finally:fx.doCleanups()
   // Ctrl+tık tek tek, Shift+tık aralık; şerit geçici; Esc bırakır.
   const strip=chat.getByRole('region',{name:'Seçili mesajlar'});
   await hello.getByText('Merhaba, nasılsın?',{exact:true}).click({modifiers:['Control']});
+  await strip.getByText('1 mesaj',{exact:true}).waitFor();
+  // Seçim sırasında sohbet yenilenirse (iş ilerledi, bildirim düştü) Shift+tık yine ilk seçilenden başlar.
+  await hello.evaluate(node=>{node.dataset.eski='1';});
+  await page.evaluate(()=>showMeczupChat('',true,false));
+  await page.waitForFunction(()=>!document.querySelector('.meczup-dialogue-turn[data-eski]'));
   await strip.getByText('1 mesaj',{exact:true}).waitFor();
   await userTurn('evet').getByText('evet',{exact:true}).click({modifiers:['Shift']});
   assert.match(await strip.locator('.chat-select-count').textContent(),/^[4-9] mesaj$/);
@@ -166,7 +171,7 @@ finally:fx.doCleanups()
   await page.locator('#phone-pairing form[method=dialog] button').click();
   await page.locator('#open-settings').click();
   // (i) Ana yüzeyde görünür düğmeler en az 44×44 (hedef 48); sohbet ve ray düğmeleri 48.
-  const small=await page.evaluate(()=>[...document.querySelectorAll('#desk-dock > button, #desk-bottom > nav button, .rail-toggle, .chat-entry-row > button, .top-status-bar > *')]
+  const small=await page.evaluate(()=>[...document.querySelectorAll('#desk-dock > button, #desk-bottom > nav button, #desk-bottom > button, .rail-toggle, .chat-entry-row > button, .top-status-bar > *')]
     .filter(el=>el.offsetParent).map(el=>[el.id||el.textContent.trim().slice(0,20),el.getBoundingClientRect()])
     .filter(([,r])=>r.height<44||r.width<44).map(([n,r])=>n+':'+Math.round(r.width)+'x'+Math.round(r.height)));
   assert.deepEqual(small,[]);
