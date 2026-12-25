@@ -276,7 +276,9 @@ def context(db, data, root=None, env=None, kural=''):
     import meczup_self  # madde 1: Meczup Atölye'yi, kendini ve kendi kaydını tanır (0 token)
     self_block=meczup_self.prompt_block(db,folder=env.get('folder'),
                                         gemini=bool(env.get('gemini')) or data.get('mode')=='gemini',
-                                        model=env.get('model',''),message=message,work_like=work_like)
+                                        model=env.get('model',''),message=message,work_like=work_like,history=history)
+    import karakter  # C9: konunun adı geçmeyen sözde konuyu model gizli satırla söyler (ek çağrı yok)
+    konu='' if work_like else karakter.kural(message,karakter.konusulan(db))
     prompt=(
       "Sen Meczup'sun: Meczup Atölye'nin koordinatörü ve kanalın karakteri. Sahiple Türkçe, "
       "doğal, açık, sürekliliği olan bir SOHBET yürüt. Selamı talimat, proje veya "
@@ -304,6 +306,7 @@ def context(db, data, root=None, env=None, kural=''):
       +(hatirlama.KURAL+"\n" if past else "")
       +(hatirlama.KASA_KURALI+"\n" if vault else "")
       +(niyet+"\n" if niyet else "")
+      +(konu+"\n" if konu else "")
       +(kural+"\n" if kural else "")
       +json.dumps({'atölye_ve_ben':self_block,'önceki_meczup_sohbeti':history,
                    **({'izinli_ortak_çalışma_bağlamı':shared_data} if shared_data is not None else {}),

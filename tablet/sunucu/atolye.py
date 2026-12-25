@@ -151,6 +151,7 @@ import tekrar  # B11
 import hatirlama  # B5
 import modelsiz  # B9
 import cevap_sirasi  # ADR-047: önce kendisi, en son model
+import karakter  # C9
 import guide_workspace
 import meczup_dialogue
 import meczup_self
@@ -781,6 +782,7 @@ def initialize():
         kota_saati.initialize(db)
         modelsiz.initialize(db)
         cevap_sirasi.initialize(db)
+        karakter.initialize(db)
         _restore_free_key_billing(db)
     model_gateway.restore(DB.parent)
     mcp_tools.restore(DB.parent)
@@ -5587,7 +5589,10 @@ class Handler(BaseHTTPRequestHandler):
                     answer, intent, donus = self.modelsiz_cevap(data, claim, kapali, intent, pasted)
                     claim = {**claim, 'model': tekrar.KAYITTAN}
                 ham, yol = answer, '' if donus else 'kendi'
+                konu = ''
                 if model_answered and isinstance(answer, str):
+                    answer, konu = karakter.ayikla(answer)
+                    ham = answer
                     answer, yol = cevap_sirasi.kaynakla(answer, bulunan)
                     ham = answer if yol == 'kaynakli' else cevap_sirasi.kaynakla(ham, None)[0]
                 if model_answered and isinstance(answer, str):  # A1–A3, A13: kural emin değildi, modele soruldu
@@ -5618,6 +5623,10 @@ class Handler(BaseHTTPRequestHandler):
                                                     shown_result=bool(result_act and result_act['kind'] == 'show'
                                                                       or repeat and repeat['round'] is not None))
                     sohbet_eylem.remember(db, 'meczup', done['id'], actions)
+                    if model_answered:
+                        konu = konu or next((b.ad for b in karakter.sec(data.get('message', ''), karakter.konusulan(db))), '')
+                        if konu:
+                            karakter.konustuk(db, konu)
                     if yol and not (launched or offer or result_act or repeat or intent and intent['kind'] == 'ask') and modelsiz.soru_mu(data.get('message', '')):
                         cevap_sirasi.say(db, yol)
                     if donus:
@@ -7415,7 +7424,7 @@ def soru_tick():
             raise
         if ham:  # karar gibi duran söz: gizli satırı ``modelsiz`` okur, o da yalnız sahibe sorar
             return text
-        text = sohbet_eylem.parse_tags(anlama.modelden(cevap_sirasi.kaynakla(text, bulunan)[0])[0])[0]  # yalnız cevap: gizli kayıt ve iş satırı uygulanmaz
+        text = sohbet_eylem.parse_tags(anlama.modelden(cevap_sirasi.kaynakla(karakter.ayikla(text)[0], bulunan)[0])[0])[0]  # yalnız cevap: gizli kayıt ve iş satırı uygulanmaz
         with database() as db:
             return meczup_self.screen_text(finance_desk.plain(text, db))
     return modelsiz.don(database, sor)

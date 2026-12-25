@@ -5,8 +5,8 @@ Meczup'un sohbet istemine üç şey girer, hepsi yerel kayıttan, 0 token:
 * **Yetenek haritası** — odalar ve ajanları ne yapar; hangi servis bağlı, hangisi değil (bağlı değilse
   "şunu bağlarsan yaparım"); MP4, Suno, Flow, dublaj ve paylaşım neyle çalışır.
 * **Karakter** — Meczup kimdir, nasıl konuşur. Sahibin onayladığı başlangıç kararlarından gelen kısa bir
-  taban (kaynağıyla) + cihazdaki karakter özeti (``meczup_character``; dayanak kartlarından gelir,
-  kişisel eser metni GitHub'a girmez).
+  taban (kaynağıyla) + ``karakter`` (C9: nasıl konuştuğu ve konuya uyan bakışı) + varsa cihazdaki özet
+  (``meczup_character``). Dayanak kartları ve eser metni ne depoya ne modele girer.
 * **Kendi kaydı** — bu turun modeli, son sohbet turlarının maliyeti (model defterinden), bu ayki toplam
   ve son açılan oda/ajan işleri.
 
@@ -128,18 +128,16 @@ def _safe(fn, fallback=None):
 
 # ------------------------------------------------------------------ karakter
 
-def character(db):
+def character(db, message='', history=()):
+    import karakter  # C9: nasıl konuştuğu her zaman, konuya uyan bakışı yalnız emin olunca
     rows = [f'{text} [{source}]' for text, source in CHARACTER_BASE]
     saved = None
     if _has(db, 'meczup_character'):
         saved = db.execute('SELECT summary,sources,updated FROM meczup_character WHERE id=1').fetchone()
-    out = {'taban': rows}
+    out = {'taban': rows, **karakter.bolum(db, message, history)}
     if saved and saved['summary'].strip():
         out['dayanaklardan_özet'] = saved['summary'][:3000]
         out['dayanak_sayısı'] = len(json.loads(saved['sources'] or '[]'))
-    else:
-        out['dayanaklardan_özet'] = ('Henüz yok. Sahip eserlerini tek tek anlatıyor; özet onlardan kurulacak. '
-                                     'O zamana kadar üslup uydurma: sade, sıcak, kısa konuş; kişisel ayrıntı icat etme.')
     if _has(db, 'meczup_character_proposals'):
         added = [f"{r['text']} [{r['source']}]" for r in db.execute(
             "SELECT text,source FROM meczup_character_proposals WHERE state='accepted' ORDER BY decided LIMIT 30")]
@@ -404,11 +402,11 @@ def rules(work_like=False, room='', lang='tr'):
     return lines
 
 
-def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False):
+def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=()):
     """Meczup isteminin "Atölye ve ben" bölümü (sözlük; istem JSON'una girer)."""
     room = likely_room(message) if work_like else ''
     return {'kurallar': rules(work_like, room, ceviri.language(db)),
-            'karakter': _safe(lambda: character(db), {'taban': [t for t, _ in CHARACTER_BASE]}),
+            'karakter': _safe(lambda: character(db, message, history), {'taban': [t for t, _ in CHARACTER_BASE]}),
             'atölye_yetenek_haritası': capability_map(db, folder, gemini),
             'kendi_kaydım': own_record(db, model)}
 

@@ -174,7 +174,8 @@ def draft_meczup_reply(platform, author, body, category, *, model_call=None, ide
     """Yanıtı model yazar; cevap vermediyse ya da hiç bağlı değilse '' (A16, C11): hazır cümle yazılmaz, yorum bekler."""
     if model_call is None:
         return ''
-    who = identity or "Meczup'un kendi sesi (sade, içten, düşünen bir hesap)"
+    import karakter
+    who = identity or "Meczup'un kendi sesi. " + karakter.SES  # C9
     prompt = (
         f"Bu hesaptan yazıyorsun; hesabın kimliği: {who}. Bu kimliğin sesiyle bir yoruma kısa, "
         "yapmacık olmayan, insanca ve 1–2 cümlelik bir yanıt yaz.\n"

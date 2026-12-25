@@ -26,6 +26,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import autonomy_policy
 import dis_servisler
+import karakter
 import platform_metni
 import social_accounts
 import sanat
@@ -531,7 +532,8 @@ def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
         f"Hazırlayan: {', '.join(route_info['collaborators'])} ({route_info['note']})\n"
         f"Platform: {platform} · Biçim: {fmt}\n{platform_metni.satirlar([platform])}\n"
         f"Konu / Gündem: {topic}\n"
-        "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili.\n"
+        + karakter.paylasim(topic) +
+        "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan Türkçe.\n"
         "X kısa fikir/tartışma ise <= 270 karakter; anket ise ilk satır soru, sonraki 2–4 satır '- seçenek'; "
         "uzun yazı ise 3–5 paragraflık derin metin yaz. Yalnız paylaşılacak metni döndür."
     ) + route_info.get('defter', '')
@@ -556,7 +558,8 @@ def _compose_multi_platform_posts(topic, platform_formats, route_info, *, model_
         f"Hazırlayan: {', '.join(route_info['collaborators'])} ({route_info['note']})\n"
         f"Konu / Gündem: {topic}\n"
         f"Hedef platformlar ve biçimler: {specs}\n{platform_metni.satirlar(p for p, _ in platform_formats)}\n{platform_metni.KURAL}\n"
-        "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan, özgün Meczup Türkçe dili. "
+        + karakter.paylasim(topic) +
+        "Üslup: Doğal, düşündüren, abartısız, tıklama tuzağı olmayan Türkçe. "
         "X kısa ise <= 270 karakter; Instagram/TikTok dikey kart/Reels anlatısı; YouTube sakin okuma açıklaması.\n"
         + (secim + '\nÇIKTI BİÇİMİ: Yalnızca geçerli JSON nesnesi döndür: {"metinler":{' + ','.join(f'"{p}":…' for p, _ in platform_formats)
            + '},"yer_nedeni":"…","konu_turu":"…"}' if secim else
@@ -2919,7 +2922,7 @@ def _run_meczup_creative_pipeline(
             f"{work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
             f"Uzman Oda ({room_label} · {agent}) özü: {specialist_core}\n"
             f"Kaynak başlık: {headline}\nKaynak URL: {url}\n" + ('' if platforms else f"Hedef platform: {platform}\n") +
-            "Hiçbir olgu uydurma. Türkçe, doğal, samimi, kendi sesi olan bir dil kullan.\n" + (
+            "Hiçbir olgu uydurma. Türkçe, doğal, samimi bir dil kullan.\n" + karakter.paylasim(headline) + (
                 "Meczup bu bulguyu zaten seçti; alaka puanı verme, yalnız paylaşımı hazırla.\n" if decided else
                 RELEVANCE_RULE + f"Puan eşiği {RELEVANCE_MIN}; altındaysa keep=false döndür.\n") +
             "YALNIZCA geçerli JSON döndür: "
