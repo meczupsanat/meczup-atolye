@@ -63,6 +63,8 @@ GUNDEM = {}  # `sosyal=True`: {'X': [başlık], 'YouTube': [başlık]}: platform
 HABERLER = []  # haber başlığı ya da (başlık, adres): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
 FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
 MAKALELER = {}  # konu sözü → [(ad, yıl)]: Crossref'in taklidi
+ARSIV = {}  # İngilizce konu sözü → [(ad, lisans kodu)]: Wikimedia Commons'ın taklidi; lisans süzgeci gerçek kodundur
+CEVIRI = {}  # Türkçe madde → İngilizce adı (Vikipedi'nin dil bağlantısı)
 ANSIKLOPEDI = {'yağmur': 'Yağmur, atmosferdeki su buharının yoğunlaşıp damlalar hâlinde yeryüzüne düşmesidir.'}
 
 
@@ -71,7 +73,16 @@ def _sayfa(url):
     if 'tr.wikipedia.org' in url:
         found = next((k for k in ANSIKLOPEDI if k in urllib.parse.unquote_plus(url).lower()), None)
         return json.dumps({'query': {'pages': [{'pageid': 1, 'index': 1, 'title': found.capitalize(), 'extract': ANSIKLOPEDI[found],
-                                                'fullurl': 'https://tr.wikipedia.org/wiki/' + found}] if found else []}}).encode()
+                                                **({'langlinks': [{'title': CEVIRI[found]}]} if found in CEVIRI else {}), 'fullurl': 'https://tr.wikipedia.org/wiki/' + found}] if found else []}}).encode()
+    if 'commons.wikimedia.org' in url:
+        found = next((v for k, v in ARSIV.items() if k in urllib.parse.unquote_plus(url).lower()), [])
+        return json.dumps({'query': {'pages': [{'pageid': n, 'index': n, 'title': f'File:{ad}.jpg', 'imageinfo': [{
+            'mime': 'image/jpeg', 'width': 3000, 'height': 2000, 'thumburl': f'https://upload.wikimedia.org/{n}.jpg', 'descriptionurl': f'https://commons.wikimedia.org/wiki/File:{n}',
+            'extmetadata': {'License': {'value': lisans}, 'Artist': {'value': 'Deneme'}}}]} for n, (ad, lisans) in enumerate(found)]}}).encode()
+    if 'upload.wikimedia.org' in url:
+        return jpeg(1280, 853)
+    if 'metmuseum.org' in url:
+        return b'{"objectIDs": []}'
     if 'api.crossref.org' in url:
         found = next((v for k, v in MAKALELER.items() if k in urllib.parse.unquote_plus(url).lower()), [])
         return json.dumps({'message': {'items': [{'title': [t], 'DOI': f'10.1234/deneme.{n}', 'published': {'date-parts': [[y]]}, 'container-title': ['Dergi']}
@@ -153,7 +164,7 @@ class FakeGemini:
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = None
-        self.yayinlar, self.yer = [], None
+        self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -210,6 +221,8 @@ class FakeGemini:
                                            **(outer.yer(prompt) if outer.yer else {})}, ensure_ascii=False)
                     else:
                         text = json.dumps(own_text, ensure_ascii=False)
+                if prompt.startswith('ÇİZİM TARİFİ'):
+                    text = outer.cizim
                 if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # güvenle gidecek paylaşım: `din(istem)` → 'VAR' / 'YOK' / ''
                     text = outer.din(prompt) if outer.din else 'YOK'
                 own = outer.metin(prompt) if outer.metin and _text(prompt) in text else ''
@@ -406,3 +419,45 @@ class Atolye:
     def istemler(self, text):
         with self.gemini.lock:
             return [c['prompt'] for c in self.gemini.calls if text in c['prompt']]
+
+
+def jpeg(en, boy):
+    """Verilen ölçüde geçerli başlıklı, küçük bir JPEG (içeriği boş kare; ölçüyü okuyan yer için)."""
+    return (b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00' + b'\xff\xc0\x00\x0b\x08' + boy.to_bytes(2, 'big') + en.to_bytes(2, 'big')
+            + b'\x01\x01\x11\x00' + b'\xff\xda\x00\x08\x01\x01\x00\x00?\x00' + b'\x00' * 64 + b'\xff\xd9')
+
+
+class Ekran:
+    """Tabletin açık ekranı yerine: `/api/cizim`'den sıradaki kareyi alır, o ölçüde bir JPEG yollar. `kareler`: aldığı kareler."""
+
+    def __init__(self, a):
+        self.a, self.kareler, self.dur = a, [], threading.Event()
+
+    def __enter__(self):
+        self.a.api('/api/cizim')
+        self.is_ = threading.Thread(target=self._dongu, daemon=True)
+        self.is_.start()
+        return self
+
+    def __exit__(self, *_):
+        self.dur.set()
+        self.is_.join(10)
+
+    def yolla(self, istek, raw):
+        request = urllib.request.Request(f"http://127.0.0.1:{self.a.port}/api/cizim-sonuc?" + urllib.parse.urlencode({'id': istek['id'], 'no': istek['no']}), data=raw,
+                                         headers={'Authorization': 'Bearer deneme-kodu', 'Content-Type': 'application/octet-stream'})
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=30) as reply:
+                return json.loads(reply.read())
+        except urllib.error.HTTPError as error:
+            return {'hata': error.code, 'neden': error.read().decode()[:300]}
+
+    def _dongu(self):
+        while not self.dur.wait(.3):
+            try:
+                istek = self.a.api('/api/cizim').get('istek')
+            except OSError:
+                return
+            if istek:
+                self.kareler.append(istek['kare'])
+                self.yolla(istek, jpeg(istek['kare']['en'], istek['kare']['boy']))

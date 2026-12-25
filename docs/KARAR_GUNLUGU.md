@@ -530,6 +530,21 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** ADR-034, ADR-036, ADR-038; PR #56; `test_b9_bes_eksik.py`.
 **İlgili sonraki iş:** B8'in görsel kısmı, C8.
 
+## ADR-046 — 2026-12-25 — Ressam çizer: kapak, afiş ve paylaşım kartı JPEG olur, önce kotasız
+**Durum:** Kodda (B8'in görsel kısmı, C8). Gerçek arşivle ve tablette denenmedi.
+**Kararı veren:** Sahip (22 Aralık 2026: "evet, Atölye çizsin", önce kotasız; sanat işine arşiv görseli girmez). Sahneler, renkler ve ölçüler Atölye'nin başlangıç davranışıdır.
+**Bağlam / sorun:** "Kapak tasarla" beş model çağrısı harcayıp yalnız yazı getiriyordu, iş Video Kurgucusu'na gidiyordu. Paylaşım kartı tablette (FFmpeg yok) SVG kalıyordu.
+**Karar:**
+1. **Sıra.** Eserin kendi görseli → açık arşiv → üç boyutlu çizim → en son model. Arşiv görseli bulunduysa ve konunun sahnesi de biliniyorsa iki hâl gelir; kapakta son seçim sahibindir (GEL-026-C4).
+2. **Açık arşiv.** Wikimedia Commons ve The Met; yalnız CC0 ya da kamu malı, kişilik hakkı ve marka gibi başka sınır yazmayan. Kaynağı ve lisansı `asset_rights`'a yazılır. Dışarıya yalnız konu sözleri gider. Şarkı, şiir, kitap, sergi gibi sanat işinde arşive hiç çıkılmaz.
+3. **Çizim.** Sahne, basit üç boyutlu parçaların listesidir. On yedi başlangıç sahnesi vardır; bilinmeyen konuyu model bir kez tarif eder, tarif saklanır, aynı konuda yeniden sorulmaz. Modele ulaşılamazsa sade bir kompozisyon çizilir ve bu söylenir.
+4. **Açık ekran.** Three.js sunucuda çalışmaz: sunucu isteği kuyruğa koyar, açık ekran çizip JPEG'i geri yollar. Ekran kapalıysa iş "Ekran açılınca çizerim" diye bekler, açılınca kendiliğinden sürer.
+5. **Düzeltme.** Renk, başlık, boy, başka bir nesne ve "başka olsun" kuralla uygulanır; anlaşılmayan not modele bir kez sorulur. "Bundan sonra kırmızı kullanma" gibi ders çizimde de geçerlidir.
+6. **Seri ve kitap** (Ses ve Yankı, İz ve Gölge, metni korunan eser) kendi süreciyle yürür. Yağlı boya, fotoğraf gibi kare, portre ve logo bu yola girmez.
+**Risk ve bedeli:** Arşiv araması kelimeyledir, soyut konuda yanlış görsel seçebilir; bu yüzden çizilen hâli de gösterilir. "Kamu malı" bilgisi kaynağın kendi kaydıdır. Yanında yazı da istenen işte ("afiş ve tanıtım yazısı") eski yol sürer.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-030 (madde 1), ADR-033, ADR-037; PR #56; `cizim.py`, `web/cizim.js`; `test_c8_cizim.py`, `s17_cizim_browser.cjs`.
+**İlgili sonraki iş:** C9 (Meczup'un karakteri), C10.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

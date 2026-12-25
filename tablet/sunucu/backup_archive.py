@@ -138,6 +138,8 @@ USER_FOLDERS = ('eser-dosyalari', 'Meczup Havuzu')
 OWN_NOTICE = "mode='bildirim'"
 OWN_CARDS = "SELECT media_asset_id FROM character_posts WHERE work='' AND state='pending_approval' AND revision_note=''"
 
+OWN_ARCHIVE = "SELECT asset FROM asset_rights WHERE work='' AND origin='dis'"  # o kartın çizimini bekleyen açık arşiv görseli (cizim.hazirla)
+
 
 def untouched_install(target):
     """Hedef yalnız ilk açılışın kurduğu boş Atölye mi? Emin olunamazsa False (koruma sürer)."""
@@ -161,8 +163,9 @@ def untouched_install(target):
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             own = {'meczup_conversation': f'NOT ({OWN_NOTICE})'}
             if 'character_posts' in tables:
-                own['assets'] = f'id NOT IN ({OWN_CARDS})'
-                present -= {'eser-dosyalari/' + row[0] for row in db.execute(OWN_CARDS)}
+                mine = OWN_CARDS + (f' UNION {OWN_ARCHIVE}' if 'asset_rights' in tables else '')
+                own['assets'] = f'id NOT IN ({mine})'
+                present -= {'eser-dosyalari/' + row[0] for row in db.execute(mine)}
             if present:
                 return False
             for table in USER_TABLES:

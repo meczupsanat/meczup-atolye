@@ -11,6 +11,8 @@ Kural: yaratıcı odalarda (Müzik, Yazı, Görsel ve Kurgu) varsayılan iki aja
 diğer odalarda tek ajan; ikinci/üçüncü ajan ancak talimatta o uzmanlığın işareti varsa eklenir.
 Ajana doğrudan verilen iş o ajanda kalır. En çok üç ajan.
 """
+import re
+
 import workspace_tools as studio
 
 MAX_AGENTS = 3
@@ -77,11 +79,15 @@ def _norm(text):
     return ' ' + str(text or '').casefold().replace('i̇', 'i') + ' '
 
 
+_RESIM = re.compile(r'\b(?:kapa[kğ]|afiş|poster|görsel|illüstrasyon|resi?m|davetiye|pankart)')
+_VIDEO = re.compile(r'\b(?:video|kli[pb]|film|kurgu|montaj|altyazı|sahne|reels|animasyon)')
 POEM_SIGNALS = ('şiir', 'dize', 'mısra', 'kafiye', 'güfte', 'söz yaz')
 
 
 def refine_lead(room, text, lead):
-    """Yazı odasında yedek seçim "Şair"di; şiir işareti yoksa metin işini Yazar üstlenir."""
+    """Yazı odasında yedek seçim "Şair"di; şiir işareti yoksa metin işini Yazar üstlenir. C8: resim isteyen iş Ressam'ındır."""
+    if room == 'Kurgu' and lead == 'Video Kurgucusu' and _RESIM.search(_norm(text)) and not _VIDEO.search(_norm(text)):
+        return 'Ressam'
     if room == 'Redaktör' and lead == 'Şair' and not any(t in _norm(text) for t in POEM_SIGNALS):
         return 'Yazar'
     return lead

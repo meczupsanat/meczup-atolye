@@ -39,7 +39,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | B5 | Bilgi kasası ve eski konuşmalar sohbette de çalışsın. **Denemesi geçti, 24 Aralık (`test_b5_hafiza_sohbette.py`)** |
 | B6 | 17 başlangıç kararı kendiliğinden yüklensin. **Denemesi geçti, 24 Aralık (`test_b6_baslangic.py`)** |
 | B7 | Her platform kendi metnini alsın. **Denemesi geçti, 24 Aralık (`test_b7_kendi_metni.py`)** |
-| B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmı (açık arşiv, çizim) 6. adımda, açık |
+| B8 | Önce kotasız dene. **Kuralın denemesi geçti, 23 Aralık (`test_b8_once_kendi_araci.py`)**; görsel kısmının (açık arşiv, çizim) denemesi geçti, 25 Aralık (`test_c8_cizim.py`, `s17_cizim_browser.cjs`, ADR-046); gerçek arşivle ve cihazda denenmedi |
 | B9 | Model yokken ve kota doluyken soruya cevap. **Denemesi geçti, 24 Aralık (`test_b9_modelsiz_cevap.py`, `test_b9_soylenen_karar.py`; karşılaştırma, sahibin sınırı, eş anlam, iki kaydı birleştirme, modelin cevabından kalan ve akademik kapılar `test_b9_kalan.py`; benzer ad, gündem, kendi yazımız ve bulunmuş yayın `test_b9_bes_eksik.py`)**; gerçek Vikipedi, Crossref ve cihazda denenmedi |
 | B10 | Oda kendi verisi ve aracıyla çalışsın. **Denemesi geçti, 23 Aralık (`test_b10_oda_verisi.py`)**; gerçek hesapların verisiyle denenmedi |
 | B11 | Aynı bilgi için ikinci kez model harcanmasın. **Denemesi geçti, 23 Aralık (`test_b11_tekrar.py`)** |
@@ -56,7 +56,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C5 | Kabul sihirbazı uzun ve eski ölçüte bağlıydı. **Denemesi geçti, 24 Aralık (`test_c5_kabul.py`)** |
 | C6 | Sohbete yapıştırılan kitap metni ücretsiz modele gidiyor. Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
 | C7 | Düzeltmede önceki metin gereksiz yere yeniden gidiyordu. **Denemesi geçti, 24 Aralık (`test_c7_duzeltme_istemi.py`)** |
-| C8 | Sıfırdan resim çizen yol yok |
+| C8 | Sıfırdan resim çizen yol yok. **Denemesi geçti, 25 Aralık (`test_c8_cizim.py`, `s17_cizim_browser.cjs`, ADR-046)**; cihazda denenmedi |
 | C9 | Meczup'un karakterinin dayanağı sahibin malzemesini bekliyor |
 | C10 | Sahneler arası aynı karakter, kelime düzeyi altyazı |
 | C11 | Kota dolunca ya da model yokken kalıp paylaşım metni yazılmaz. **Denemesi geçti, 25 Aralık (`test_c11_kalip_metin.py`, ADR-044)** |
@@ -86,6 +86,6 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 3. ~~B5, B9~~ (ADR-034).
 4. ~~B1–B4~~ (ADR-035).
 5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); ~~B7~~ (ADR-039), ~~C5~~ (ADR-040); ~~gündem paylaşımı~~ (ADR-041); ~~C16–C18, A17~~ (ADR-042). 5. adım bitti.
-6. ~~Paylaşım kartı sohbetten de yönetilir~~ (ADR-043), ~~C11~~ (ADR-044); B8'in görsel kısmı ve C8 sırada.
+6. ~~Paylaşım kartı sohbetten de yönetilir~~ (ADR-043), ~~C11~~ (ADR-044), ~~B8'in görsel kısmı ve C8~~ (ADR-046); C9 ve C10 sırada.
 7. C9, C10.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

@@ -82,3 +82,48 @@ function resultVideo(film) {
   box.append(toggle);
   return box;
 }
+
+// C8 (ADR-046): Ressam'ın çizimi açık ekranda yapılır. Sunucuda sıradaki kare varsa çizilir, JPEG geri yollanır.
+let cizimSuruyor = false;
+async function siradakiniCiz() {
+  if (cizimSuruyor || document.hidden || !token) return;
+  cizimSuruyor = true;
+  try {
+    for (let n = 0; n < 6; n++) {
+      const {istek} = await api('/api/cizim');
+      if (!istek) break;
+      try {
+        const {ciz} = await import('/cizim.js');
+        let img = null;
+        if (istek.kare.gorsel) img = await createImageBitmap(await fetchAssetBlob(istek.kare.gorsel.asset));
+        const blob = await ciz(istek.kare, img);
+        const cevap = await fetch(queryPath('/api/cizim-sonuc', {id: istek.id, no: istek.no}),
+          {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream'}, body: blob});
+        if (!cevap.ok) throw new Error((await cevap.json().catch(() => ({}))).error || 'Çizim kaydedilemedi.');
+      } catch (hata) {
+        await api('/api/cizim', {id: istek.id, neden: String(hata?.message || hata).slice(0, 200)});
+        break;  // aynı kare hemen değil, sonraki turda yeniden denenir
+      }
+    }
+  } finally {
+    cizimSuruyor = false;
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof isPhone === 'undefined' || !isPhone) degisinceCalistir(siradakiniCiz, {yedek: 20000});
+});
+
+// Sohbetteki sonucun çizimleri: dokununca dosya iner.
+function resultImages(files) {
+  const box = element('div', '', 'result-images');
+  for (const file of files) {
+    const open = button('', () => studioAction(open, () => downloadWorkAsset(file.asset, file.name)));
+    open.setAttribute('aria-label', file.name + ' dosyasını indir');
+    const img = element('img');
+    img.alt = file.name;
+    workThumb(file.asset).then(url => { if (url) img.src = url; });
+    open.append(img);
+    box.append(open);
+  }
+  return box;
+}

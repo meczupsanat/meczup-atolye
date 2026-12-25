@@ -1482,6 +1482,13 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
         if 'orchestra' not in st:
             st['orchestra'] = orchestra_lifecycle.stage_plan(db, work=work_id, stage=st, goal_text=goal_text, index=idx, total=total)
         return [{'tool': 'oda_kaydi', 'args': {'_creative_preferences': ctx.get('pref'), '_stage_meta': st, 'goal_text': goal_text}}]
+    import cizim
+    if total == 1 and st['room'] == 'Kurgu' and cizim.benim(db, goal_text, work_id):  # C8: Ressam kendi eliyle çizer; düzeltme de buradan
+        st.update(agent='Ressam', agents=['Ressam'], intra_agents=('Ressam',), model='', model_provider='', model_tier='local',
+                  model_reason='Ressam’ın kendi çizimi', routing_tokens=0, agent_mode='local', review_mode='local')
+        if 'orchestra' not in st:
+            st['orchestra'] = orchestra_lifecycle.stage_plan(db, work=work_id, stage=st, goal_text=goal_text, index=idx, total=total)
+        return [{'tool': 'cizim', 'args': {'_creative_preferences': ctx.get('pref'), '_stage_meta': st, 'goal_text': goal_text, 'note': revision_note}}]
     # Bekleme bilgisi olmayan eski zincirde önceki aşamayı devralma (eski davranış) sürer.
     inherits = bool(st.get('waits_positions')) if 'waits_positions' in st else idx > 0
     stage_signal = st.get('focus') or goal_text
@@ -1769,9 +1776,10 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
     model_plan, pre_picked = None, None
     # Gemini hiç bağlı değilse (yerel kip, sahibin seçimi) kural planı; bağlı ama ulaşılamıyorsa iş bekler.
     if route == 'meczup' and not explicit_rooms and not template:
+        import cizim
         import oda_verisi
         with database() as db:
-            model_plan = oda_verisi.kendi_plani(db, goal_text)  # B8: önce odanın kendi aracı, yetmezse model
+            model_plan = oda_verisi.kendi_plani(db, goal_text) or cizim.plan(db, goal_text, work_id)  # B8: önce odanın kendi aracı, yetmezse model
     if (not model_plan and planner and planner.get('models') and route == 'meczup'
             and TEMPLATE_ALIASES.get(template, template) not in PIPELINE_TEMPLATES and not explicit_rooms):
         model_plan, pre_picked = _meczup_model_plan(database, planner, data, goal_text, work_id=work_id,

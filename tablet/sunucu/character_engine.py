@@ -743,6 +743,8 @@ def render_meczup_vertical_card(db, root, title, body, *, platform, work='', dom
         'INSERT INTO assets(id,work,name,size,url,created) VALUES(?,?,?,?,?,?)',
         (asset_id, work or '', name, len(svg_bytes), None, now_iso),
     )
+    import cizim  # C8: FFmpeg'siz cihazda kart, ekran açıkken aynı dosya kimliğiyle JPEG olur
+    cizim.kart_iste(db, asset_id, title, body, platform, look, work=work, sanat_mi=look == sanat.kart('muzik'))
     return {'asset_id': asset_id, 'kind': 'svg_card', 'name': name, 'size': len(svg_bytes)}
 
 

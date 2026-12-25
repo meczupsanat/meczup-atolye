@@ -591,6 +591,16 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
                 db.execute("UPDATE personal_runs SET state='blocked',owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),reason,identity))
             return {'kind':'blocked','run':identity,'reason':reason}
+        if operation['tool']=='cizim':
+            import cizim  # C8: çizim açık ekranda yapılır; ekran kapalıysa iş vazgeçmeden bekler
+            result,reason=cizim.yap(database,root,run,position,args,agent)
+            with database() as db:
+                if result is None:
+                    db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
+                    db.execute("UPDATE personal_runs SET state='blocked',owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),reason,identity))
+                    return {'kind':'blocked','run':identity,'reason':reason}
+                db.execute("UPDATE personal_tool_operations SET state='done',result=?,error='' WHERE run=? AND position=? AND ordinal=?",(json.dumps(result,ensure_ascii=False),identity,position,operation['ordinal']))
+            return {'kind':'tool_completed','run':identity,'tool':operation['tool']}
         if operation['tool'] in MODEL_TOOLS:
             import model_gateway,model_usage,paid_requests,production_quality
             contract=json.loads(run['contract'])

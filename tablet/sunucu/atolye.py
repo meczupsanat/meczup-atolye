@@ -117,6 +117,7 @@ import stopped_runs
 import anlama
 import chain_keeper
 import usta
+import cizim  # C8
 import kapak
 import kitap_metni
 import dijital_urun
@@ -324,6 +325,8 @@ STUDIO_GET.update(('/api/hiyerarsi','/api/atolye-klasorler'))
 STUDIO_POST.update(('/api/hiyerarsi-islem','/api/cinecode-webm','/api/model-bildirim','/api/flow-istek','/api/flow-ses','/api/suno','/api/muzik-odasi'))
 STUDIO_GET.update(('/api/flow-istek','/api/suno','/api/finans-masasi'))
 STUDIO_POST.add('/api/finans-masasi')
+STUDIO_GET.add('/api/cizim')  # C8: açık ekranın çizeceği sıradaki kare
+STUDIO_POST.update(('/api/cizim', '/api/cizim-sonuc'))
 STUDIO_GET.add('/api/baglantilar')  # L19: bütün bağlantılar tek pencerede
 STUDIO_POST.add('/api/baglantilar')
 STUDIO_GET.update(('/api/kendi-kurgu','/api/dil','/api/dis-servisler','/api/guven','/api/oda-karnesi','/api/hafiza-katmanlari','/api/sosyal-hesaplar','/api/otonomi-kurallari','/api/karakter-akisi','/api/yorum-otomasyon','/api/dublaj','/api/telefon-uzak'))
@@ -386,6 +389,7 @@ ASSETS = {
     '/kabul.js': ('kabul.js', 'text/javascript; charset=utf-8'),
     '/dis-servisler.js': ('dis-servisler.js', 'text/javascript; charset=utf-8'),
     '/arayuz-turu.js': ('arayuz-turu.js', 'text/javascript; charset=utf-8'),  # Yol haritası 19
+    '/cizim.js': ('cizim.js', 'text/javascript; charset=utf-8'),  # C8: Ressam'ın çizdiği yer (ES modül)
     '/uc-mekan.js': ('uc-mekan.js', 'text/javascript; charset=utf-8'),  # S15: 3B mekân (ES modül)
     '/three.module.js': ('three.module.js', 'text/javascript; charset=utf-8'),  # three.js r187, gömülü (MIT)
     '/three.core.js': ('three.core.js', 'text/javascript; charset=utf-8'),
@@ -683,6 +687,7 @@ def initialize():
         anlama.initialize(db)
         usta.initialize(db)
         kapak.initialize(db)
+        cizim.initialize(db)
         kaynak_dunya.initialize(db)
         model_gateway.initialize(db)
         orchestra_ops.initialize(db)
@@ -3149,6 +3154,8 @@ class Handler(BaseHTTPRequestHandler):
                     'work_permission':autonomy_policy.work_permission(db,work) if work else None,
                     'book_channel_ready':autonomy_policy.book_text_channel_ready(db),
                 }
+            if path=='/api/cizim':
+                return {'istek':cizim.siradaki(db)}
             if path=='/api/karakter-akisi':
                 return {**character_engine.overview(db),'free_research_model':free_research_model_info(db)}
             if path=='/api/yorum-otomasyon':
@@ -4510,6 +4517,8 @@ class Handler(BaseHTTPRequestHandler):
                     return autonomy_policy.check_sealed_book_leak(
                         db,studio.field(data,'work',32),studio.field(data,'text',20000,False))
             raise ValueError('Geçerli bir otonomi kural işlemi seç.')
+        if path=='/api/cizim':
+            return cizim.hata(database,studio.field(data,'id',32),studio.field(data,'neden',300,False))
         if path=='/api/karakter-akisi':
             action=studio.field(data,'action',32,False) or 'generate'
             use_live_ai=(bool(API_KEY) and data.get('use_ai') is True)
@@ -6400,6 +6409,12 @@ class Handler(BaseHTTPRequestHandler):
                             db, asset_root(), studio.field(q, 'work', 32), studio.field(q, 'storyboard', 32),
                             raw_webm, room=q.get('room') or 'Kurgu', agent=q.get('agent') or 'Video Kurgucusu',
                             version=int(q['version']) if str(q.get('version') or '').isdigit() else None)
+                elif path == '/api/cizim-sonuc':
+                    q, size = dict(parse_qsl(request.query, keep_blank_values=True)), int(self.headers.get('Content-Length', '0'))
+                    if not 64 <= size <= cizim.EN_COK_BAYT or self.headers.get_content_type() != 'application/octet-stream' or not str(q.get('no') or '').isdigit():
+                        raise ValueError('Çizim okunamadı.')
+                    self.connection.settimeout(60)
+                    result = cizim.teslim(database, asset_root(), studio.field(q, 'id', 32), int(q['no']), self.rfile.read(size))
                 else:
                     size = int(self.headers.get('Content-Length', '0'))
                     limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi') else 250000 if path in ('/api/hiyerarsi-islem',) or path.startswith('/api/kisisel-calisma') else 50000
@@ -6968,6 +6983,7 @@ def waiting_stage_ctx(db, work_id, goal_text, explicit_model, route):
 
 
 atelier_hierarchy.STAGE_CTX = waiting_stage_ctx
+cizim.MODEL = lambda prompt: call_free_research_model(prompt, purpose='Ressam’ın sahne tarifi')
 
 
 def backup_cycle(force=False):
@@ -7314,6 +7330,12 @@ def personal_worker(stop=None):
                 stopped_runs.cycle(db)
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
             background_failure('Duran işler', exc, location='personal_worker')
+        try:  # C8: paylaşım kartının görseli hazırlanır; ekran kapalıyken bekleyen çizim bir kez söylenir
+            cizim.hazirla(database,asset_root())
+            with database() as db:
+                cizim.bekleyeni_soyle(db)
+        except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
+            background_failure('Çizim', exc, location='personal_worker')
         try:  # B10: model yokken bekleyen işin odası elindeki kaydı bir kez getirir (iş beklemeyi sürdürür)
             oda_verisi.ara_haber(database,asset_root())
         except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:

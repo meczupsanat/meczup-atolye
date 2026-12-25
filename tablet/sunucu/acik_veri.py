@@ -49,6 +49,8 @@ KAPILAR = {
     'openalex': ('openalex', 1.0, 10),
     'crossref': ('crossref', 1.0, 300),
     'arxiv': ('arxiv', 3.0, 300),
+    'commons': ('wikimedia', 1.0, 200),  # B8: serbest görsel
+    'met': ('met', 1.0, 200),
 }
 ANSIKLOPEDI = ('wikipedia', 'wikidata')
 AKADEMIK = ('openalex', 'crossref', 'arxiv')
@@ -103,18 +105,18 @@ def _retry_after(headers):
         return None
 
 
-def getir(url):
+def getir(url, limit=MAX_BYTES):
     """Sabit açık veri adreslerinden bayt okur. Testler bunu taklit eder; gerçek ağa yalnız buradan çıkılır."""
-    request = urllib.request.Request(url, headers={'User-Agent': AGENT, 'Accept': 'application/json, application/atom+xml'})
+    request = urllib.request.Request(url, headers={'User-Agent': AGENT, 'Accept': 'application/json, application/atom+xml' if limit == MAX_BYTES else 'image/jpeg, image/png'})
     try:
         with urllib.request.build_opener(_NoRedirect()).open(request, timeout=TIMEOUT) as response:
-            raw = response.read(MAX_BYTES + 1)
+            raw = response.read(limit + 1)
     except urllib.error.HTTPError as exc:
         with exc:
             if exc.code in (403, 409, 429) or exc.code >= 500:
                 raise Dinlen(_retry_after(exc.headers)) from None
         raise ValueError(f'Açık veri kaynağı HTTP {exc.code}') from None
-    if len(raw) > MAX_BYTES:
+    if len(raw) > limit:
         raise ValueError('Açık veri yanıtı çok büyük.')
     return raw
 
@@ -153,7 +155,7 @@ def _dinlendir(database, kapi, seconds, now):
                            (name, now.date().isoformat(), until.isoformat(), run))
 
 
-def _iste(database, kapi, url):
+def _iste(database, kapi, url, **ek):
     """Kapının sırasına girer, aralığı bekler, ister. Döner: bayt (b'' = kaynak sorguyu reddetti) ya da None (günlük
     pay dolu ya da kaynak dinleniyor). Ağ yoksa ``AgYok``."""
     lane, gap, _ = KAPILAR[kapi]
@@ -167,7 +169,7 @@ def _iste(database, kapi, url):
         if wait > 0:
             time.sleep(wait)
         try:
-            raw = getir(url)
+            raw = getir(url, **ek)
         except Dinlen as exc:
             _dinlendir(database, kapi, exc.seconds, datetime.now(timezone.utc))
             return None
@@ -383,6 +385,102 @@ def ara(database, kapilar, words, *, seconds=BUDGET_SECONDS, force=False):
                        (key, kapi, len(cards), studio.stamp(), english))
         total += len(cards)
     return total
+
+
+# ------------------------------------------------------------------ açık arşiv görseli (B8, ADR-046)
+
+GORSEL_BYTES = 6 * 1024 * 1024
+GORSEL_EN = 1280
+GORSEL_YERI = re.compile(r'https://(?:upload\.wikimedia\.org|images\.metmuseum\.org)/')
+
+
+def commons_url(q):
+    return 'https://commons.wikimedia.org/w/api.php?' + urlencode({
+        'action': 'query', 'format': 'json', 'formatversion': 2, 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 12,
+        'gsrsearch': q + ' filetype:bitmap haslicense:unrestricted', 'prop': 'imageinfo', 'iiprop': 'url|mime|size|extmetadata',
+        'iiurlwidth': GORSEL_EN, 'iiextmetadatafilter': 'License|LicenseShortName|Copyrighted|Restrictions|ObjectName|Artist', 'maxlag': 5})
+
+
+def _serbest(meta):
+    """Yalnız CC0 ya da kamu malı; kişilik hakkı, marka gibi başka bir sınır yazıyorsa alınmaz. Döner: lisans adı ya da ''."""
+    read = lambda key: _duz((meta.get(key) or {}).get('value')).strip().lower()
+    code = read('License')
+    if read('Restrictions') or read('Copyrighted') == 'true' and not code.startswith('cc0'):
+        return ''
+    return 'CC0' if re.fullmatch(r'cc0|cc-zero', code) else 'Kamu malı' if re.fullmatch(r'pd(?:-.*)?|public domain', code) else ''
+
+
+def commons(raw):
+    data = _json(raw)
+    if (data.get('error') or {}).get('code') in ('maxlag', 'ratelimited'):
+        raise Dinlen(60)
+    out = []
+    for page in sorted((data.get('query') or {}).get('pages') or [], key=lambda p: p.get('index', 99)):
+        info = (page.get('imageinfo') or [{}])[0]
+        meta, link = info.get('extmetadata') or {}, str(info.get('thumburl') or info.get('url') or '')
+        licence = _serbest(meta)
+        if not licence or info.get('mime') not in ('image/jpeg', 'image/png') or min(info.get('width') or 0, info.get('height') or 0) < 700 or not GORSEL_YERI.match(link):
+            continue
+        name = re.sub(r'^File:|\.\w{3,4}$', '', page['title']).replace('_', ' ')
+        out.append({'ad': _duz(name)[:160], 'gorsel': link, 'url': str(info.get('descriptionurl') or ''), 'lisans': licence, 'kaynak': 'Wikimedia Commons',
+                    'yapan': _duz((meta.get('Artist') or {}).get('value'))[:80]})
+    return out
+
+
+def met_url(q):
+    return 'https://collectionapi.metmuseum.org/public/collection/v1/search?' + urlencode({'hasImages': 'true', 'isPublicDomain': 'true', 'title': 'true', 'q': q})
+
+
+def met(raw):
+    """The Met'in tek eser kaydı; yalnız müzenin "kamu malı" dediği."""
+    r = _json(raw)
+    link = str(r.get('primaryImageSmall') or '')
+    if r.get('isPublicDomain') is not True or not GORSEL_YERI.match(link):
+        return []
+    return [{'ad': _duz(r.get('title'))[:160], 'gorsel': link, 'url': str(r.get('objectURL') or ''), 'lisans': 'CC0', 'kaynak': 'The Met',
+             'yapan': _duz(r.get('artistDisplayName'))[:80]}]
+
+
+def _gorsel_mi(raw):
+    return raw[:3] == b'\xff\xd8\xff' or raw[:8] == b'\x89PNG\r\n\x1a\n'
+
+
+def gorsel(database, words, *, atla=(), seconds=BUDGET_SECONDS):
+    """Konunun açık arşivde serbest (CC0 / kamu malı) görseli: {'ad', 'url', 'lisans', 'kaynak', 'yapan', 'bayt'} ya da None. Dışarıya yalnız
+    konu sözleri gider. Konunun İngilizce adı Vikipedi'den; görselin adında o söz geçmiyorsa alınmaz. ``atla``: beğenilmeyen adresler."""
+    if not words or not bilgi_kasasi.AG.is_set():
+        return None
+    ara(database, ('wikipedia',), words, seconds=seconds)
+    with database() as db:
+        row = db.execute("SELECT ceviri FROM kasa_arama WHERE anahtar=? AND kapi='wikipedia'", (bilgi_kasasi.anahtar(words),)).fetchone()
+    english = re.sub(r'\s*\([^)]*\)', '', row['ceviri']) if row else ''
+    deadline = time.monotonic() + seconds
+    for q in dict.fromkeys(x for x in (english, ' '.join(words)) if x):
+        stems = bilgi_kasasi.kokler(q)
+        uyar = lambda name: stems and all(any(w.startswith(s) for w in re.findall(r'[a-z0-9_]+', work_context.folded(name))) for s in stems)
+        try:
+            raw = _iste(database, 'commons', commons_url(q))
+            cards = [c for c in _cevir('commons', raw) if uyar(c['ad'])] if raw else []
+            if not cards and q == english:
+                raw = _iste(database, 'met', met_url(q))
+                try:
+                    ids = [int(i) for i in (_json(raw).get('objectIDs') or [])[:3]] if raw else []
+                except (ValueError, TypeError):
+                    ids = []
+                for identity in ids:
+                    raw = _iste(database, 'met', f'https://collectionapi.metmuseum.org/public/collection/v1/objects/{identity}')
+                    cards += [c for c in _cevir('met', raw) if uyar(c['ad'])] if raw else []
+            for card in cards:
+                if card['url'] in atla or time.monotonic() > deadline:
+                    continue
+                raw = _iste(database, 'commons' if card['kaynak'] == 'Wikimedia Commons' else 'met', card['gorsel'], limit=GORSEL_BYTES)
+                if raw and _gorsel_mi(raw):
+                    return {**card, 'bayt': raw}
+        except Dinlen as exc:
+            _dinlendir(database, 'commons', exc.seconds, datetime.now(timezone.utc))
+        except AgYok:
+            return None
+    return None
 
 
 # ------------------------------------------------------------------ hangi oda, hangi kapı

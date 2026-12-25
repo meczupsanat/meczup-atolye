@@ -18,7 +18,7 @@ from deneme_duzeni import Atolye
 
 SANAT = re.compile(r'siluet|amber|yağlı ?boya|kömür|lacivert|\bK01|\bD01|mühürlü|asıl nüsha|boğaz pürüzü|İlk harften|Kimseye Etmem|kıta boşluk|çalma liste|'
                    r'müzik liste|16-bit PCM|Kredi bloğu|kredi bloğu', re.I)
-DISI = ('Zeytinyağı markası için kapak tasarla', 'Kahve dükkânı için afiş tasarla', 'Spor salonu için klip hazırla',
+DISI = ('Zeytinyağı markası için sulu boya kapak tasarla', 'Kahve dükkânı için sulu boya afiş tasarla', 'Spor salonu için klip hazırla',
         'Komşu otele iş birliği teklifi yaz', 'Fırın için indirim kampanyası hazırla', 'Kiracıya ihtarname taslağı yaz',
         'Çay ocağı için paylaşım takvimi hazırla')
 

@@ -29,7 +29,7 @@ class OgrenilenPlan(unittest.TestCase):
                 self.assertEqual(self.ver(a, f'{topic} üzerine kısa bir yazı yaz')[0], 1)
             self.assertEqual(self.ver(a, 'Kilim motifleri üzerine kısa bir yazı yaz'), (0, ['Redaktör']))
             # Başka tür iş, başka odanın işi: yine Meczup planlar.
-            self.assertEqual(self.ver(a, 'Çay bahçesi için afiş tasarla')[0], 1)
+            self.assertEqual(self.ver(a, 'Çay bahçesi için yağlı boya afiş tasarla')[0], 1)
             self.assertEqual(self.ver(a, 'Altın fiyatları üzerine kısa bir yazı yaz'), (1, ['finance']))
             self.assertEqual(self.ver(a, 'Kampanya giderleri üzerine kısa bir yazı yaz')[0], 1)
 

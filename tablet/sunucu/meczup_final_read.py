@@ -398,7 +398,7 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
             prompt = build_prompt(db, root, run_row, chain_row, room_names=room_names, check=check)
             work = run_row['work']
             chosen = (model_for(run_row) if callable(model_for) else '') or model
-            own = not db.execute("SELECT 1 FROM personal_tool_operations WHERE run=? AND tool!='oda_kaydi'", (item['run'],)).fetchone()
+            own = not db.execute("SELECT 1 FROM personal_tool_operations WHERE run=? AND tool NOT IN ('oda_kaydi','cizim')", (item['run'],)).fetchone()
         state, verdict, text, note = 'rules', '', '', RULES_ONLY
         offered = {}
         if callable(model_call) and model and not own:  # B8: odanın kaydı olduğu gibi gider, okunacak yazı yok

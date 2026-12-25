@@ -3,7 +3,7 @@ import sqlite3
 import sys
 import unittest
 
-from deneme_duzeni import SERVER, Atolye
+from deneme_duzeni import SERVER, Atolye, Ekran
 
 sys.path.insert(0, str(SERVER))
 import meczup_routing
@@ -59,7 +59,7 @@ class YeniKonu(unittest.TestCase):
     def test_konusu_ortusen_yeni_yazi_sormadan_baglanmaz(self):
         """Eserle tek ortak sözü olan yeni yazı: Meczup "yeni bir iş mi?" diye sorar. İşin kendisine söylenen söz sorulmaz."""
         with Atolye() as a:
-            self.ver(a, 'Zeytinyağı şişesi için etiket kapağı tasarla')
+            self.ver(a, 'Zeytinyağı şişesi için yağlı boya etiket kapağı tasarla')
             a.soyle('teşekkürler')
             db = sqlite3.connect((a.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True)
             self.addCleanup(db.close)
@@ -76,7 +76,7 @@ class YeniKonu(unittest.TestCase):
     def test_ard_arda_verilen_isler_kendi_eserinde(self):
         orders = ('göç üzerine deneme yaz', 'kahve dükkânı için afiş tasarla', 'su tasarrufu üzerine yazı yaz',
                   'düğün konuşması yaz', 'bu hafta hava nasıl olacak araştır', 'bu dönemin gelir gider özetini çıkar')
-        with Atolye() as a:
+        with Atolye() as a, Ekran(a):  # afişi Ressam ekranda çizer
             self.ver(a, 'arı kovanı bakımı üzerine kısa bir yazı yaz')
             for message in orders:
                 self.ver(a, message)
@@ -85,7 +85,7 @@ class YeniKonu(unittest.TestCase):
             self.assertEqual(len(titles), 1 + len(orders))
 
     def test_emin_degilse_sorar_ve_ogrenir(self):
-        with Atolye() as a:
+        with Atolye() as a, Ekran(a):  # afişi Ressam ekranda çizer
             self.ver(a, 'arı kovanı bakımı üzerine kısa bir yazı yaz')
             reply = a.soyle('konser afişi hazırla')['reply']
             print('> konser afişi hazırla\n  <', reply)

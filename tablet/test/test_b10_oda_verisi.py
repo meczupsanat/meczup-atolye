@@ -16,7 +16,7 @@ import google_reports
 import kitap_metni
 import oda_verisi
 import test_workflow_operations as fixtures
-from deneme_duzeni import FREE_KEY, Atolye
+from deneme_duzeni import FREE_KEY, Atolye, Ekran
 
 VADE = (date.today() + timedelta(days=20)).isoformat()
 GECMIS = (date.today() - timedelta(days=5)).isoformat()
@@ -146,13 +146,18 @@ class OdaVerisi(unittest.TestCase):
                 for job, room in (('Bu ayın gider özetini hazırla', 'Muhasebe'), ('İzlenme raporu hazırla', 'Analiz Masası'),
                                   ('Yeni okur kampanyası için plan hazırla', 'Pazarlama'), ('Otele teklif mektubu yaz', 'İş Birlikleri'),
                                   ('Gelecek hafta için paylaşım takvimi hazırla', 'Sosyal Medya'), ('Piyasa için kısa bir değerlendirme yaz', 'Finans'),
-                                  ('Rüzgâr için bir şarkı bestele', 'Müzik Atölyesi'), ('Rüzgâr için kapak tasarla', 'Görsel ve Kurgu'),
+                                  ('Rüzgâr için bir şarkı bestele', 'Müzik Atölyesi'),
                                   ('Yağmur üzerine kısa bir yazı yaz', 'Yazı Atölyesi'), ('Yağmur hakkında araştırma yap', 'Tasarı Odası')):
                     a.soyle(job)
                     got = a.bekle(lambda: a.oku("SELECT answer FROM meczup_conversation WHERE mode='bildirim' AND answer LIKE ?", f'“{job}”%'), 25)
                     print(f'> {job}\n  < {got and got[0][0]}')
                     if not got or f'\n{room} · ' not in got[0][0]:
                         empty.append(room)
+                with Ekran(a):  # Görsel ve Kurgu elindekini getirmekle kalmaz: Ressam modelsiz çizer (C8)
+                    n = a.sonuc_sayisi()
+                    a.soyle('Rüzgâr için kapak tasarla')
+                    if not a.bekle(lambda: a.sonuc_sayisi() > n, 40):
+                        empty.append('Görsel ve Kurgu')
             self.assertEqual(empty, [])
 
 

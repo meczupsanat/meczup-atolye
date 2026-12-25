@@ -1335,6 +1335,10 @@ def karar(db, message, conversation='meczup', *, kesin=False):
     if not want:
         return None
     istek, extra, emin = want
+    if len(pending) > 1 and not found['bulunan'] and istek != 'share':  # "kapağı beğenmedim": yazıyla kapağı beklerken kapağa söylenmiştir; yayın yine sorulur
+        said = [w for w, _, _, _ in kelimeler(text) if _bicim(w)]
+        ofkind = [i for i in pending if any(ayni(w, b) for w in said for b in _ad(i['title'], i['goal'])['bicim'])]
+        pending = ofkind if len(ofkind) == 1 else pending
     ask = {'kind': 'sor', 'istek': istek, 'message': text, 'conversation': conversation, 'soz': found['soz']}
     if emin and istek == 'approve' and not found['bulunan'] and not known and 'hep' not in low \
             and not any(_bicim(w) for w, _, _, _ in kelimeler(text)) and _araya_soz_girdi(db, pending, conversation):

@@ -492,6 +492,8 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       result.classList.add('is-result');
       const film = state.videos?.[turn.request_id];  // L17: kurgulanan klip burada izlenir
       if (film && !isPhone) result.append(resultVideo(film));
+      const resimler = state.resimler?.[turn.request_id];  // C8: çizilen kapak burada görünür
+      if (resimler?.length && !isPhone) result.append(resultImages(resimler));
       continue;
     }
     if (turn.mode === 'bildirim' && turn.model === 'donus') {  // B9: "bakıp döneceğim" dediği sorunun cevabı

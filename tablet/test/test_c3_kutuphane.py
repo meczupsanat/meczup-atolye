@@ -7,7 +7,7 @@ import unittest
 import workspace_tools as studio
 from deneme_duzeni import Atolye
 
-ISLER = {'Müzisyen': 'Fuar için kısa bir tema müziği tarif et, yaz', 'Redaktör': 'Fuar davetini yeniden yaz', 'Kurgu': 'Fuar için afiş tasarla',
+ISLER = {'Müzisyen': 'Fuar için kısa bir tema müziği tarif et, yaz', 'Redaktör': 'Fuar davetini yeniden yaz', 'Kurgu': 'Fuar için yağlı boya afiş tasarla',
          'Tasarı': 'Fuar için iş planı hazırla', 'analysis': 'Fuar için ziyaretçi değerlendirme yazısı yaz', 'finance': 'Fuar için kur notu hazırla',
          'social': 'Fuar için Instagram paylaşımı hazırla', 'marketing': 'Fuar için kampanya planı hazırla',
          'mail': 'Fuar için iş birliği mektubu yaz', 'ledger': 'Fuar için bütçe açıklaması yaz'}
