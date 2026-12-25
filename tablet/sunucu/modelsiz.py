@@ -682,8 +682,16 @@ def siradaki(db, message):
     """Az önce saydığı haber ya da yayınlardan biri: "ikincisini anlat" yeni iş değildir; kasadaki metni ve bağlantısı gelir."""
     import trust_system
     found = _SIRALI.fullmatch(' '.join(_DOLGU.sub(' ', _kat(message)).split()))
-    last = found and db.execute("SELECT answer FROM meczup_conversation WHERE mode!='bildirim' AND answer!='' ORDER BY created DESC,rowid DESC LIMIT 1").fetchone()
-    if not last or not last[0].startswith((HABERLER, YAYIN)):
+    # Liste hemen önceki cevapta ya da listeden bir şey sorulmuşsa ("ikincisini anlat", ardından "ilkini anlat") onun önündedir.
+    said = found and db.execute("SELECT message,answer FROM meczup_conversation WHERE mode!='bildirim' AND answer!='' ORDER BY created DESC,rowid DESC LIMIT 4").fetchall() or []
+    last = None
+    for r in said:
+        if r['answer'].startswith((HABERLER, YAYIN)):
+            last = (r['answer'],)
+            break
+        if not _SIRALI.fullmatch(' '.join(_DOLGU.sub(' ', _kat(r['message'])).split())):
+            break
+    if not last:
         return ''
     links = re.findall(r'(?m)^  (https?://\S+)$', last[0])
     at = {'ilk': 0, 'birinci': 0, 'ikinci': 1, 'ucuncu': 2, 'dorduncu': 3, 'besinci': 4}.get(found.group(1), len(links) - 1)

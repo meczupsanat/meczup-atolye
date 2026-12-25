@@ -38,6 +38,34 @@ _DINI = re.compile(r'\b(?:farz|haram|helal|caiz|gunah|sevap|vacip|mekruh|mubah)\
 _BU_KONU = re.compile(r'\b(?:bu|o) (?:konu\w*|mesele\w*)|\b(?:bunun|onun) (?:hakkinda|uzerine)|\b(?:bununla|onunla) ilgili')
 
 
+_KAYNAGIN = re.compile(r'(?:peki |senin )?(?:kaynag(?:in|iniz|i) (?:ne\w*|kim|var mi|neresi)|kaynak(?: ne\w*| goster\w*| ver\w*)|nere(?:den|ye) (?:biliyor\w*|dayan\w*|cikardin)|neye dayan\w*|bunu nereden biliyor\w*)')
+_SURER = re.compile(r'(?:peki|ya|e|ee|hani|yani)\b')
+_DEGISTI = re.compile(r'\b(?:artik|degil|tasin\w*|degis\w*|yanlis\w*|aslinda|birak\w*|satt\w*|ayril\w*|yeni|oyle degil|duzelt\w*|vefat|kaybett\w*)\b')
+
+
+def _kaynagim(db):
+    """Az önce söylediğinin kaynağı: cevabın altındaki satır."""
+    last = db.execute("SELECT answer FROM meczup_conversation WHERE mode!='bildirim' AND answer!='' ORDER BY created DESC,rowid DESC LIMIT 1").fetchone()
+    found = last and re.search(r'(?ms)^(?:Kaynak|Baktığım kaynaklar): .*\Z', last[0])
+    return found.group().strip() if found else 'Az önce söylediğimin yazılı bir kaynağım yok; kendi sözümdü.' if last else ''
+
+
+def _sonradan_degisti(db, message, text):
+    """Alıntılanan sözden sonra sahip aynı şeyi değiştiren bir şey söyledi mi ("artık orada değil, Bursa'ya taşındı")?"""
+    import modelsiz
+    stems, turns = hatirlama.aranan(message), hatirlama._turlar(db)[:-300:-1]
+    for at, row in enumerate(turns):
+        turn = hatirlama._tur(db, row)
+        body = ' '.join(str(turn['message']).split())
+        if not modelsiz.soru_mu(body):
+            if body and body.rstrip('.')[:50] in text:
+                return False
+            before = hatirlama._tur(db, turns[at + 1])['answer'] if at + 1 < len(turns) else ''
+            if _DEGISTI.search(work_context.folded(body)) and (str(before).startswith('Şöyle demiştin') or any(hatirlama.gecer(s, hatirlama._kelimeler(body)) for s in stems)):
+                return True
+    return False
+
+
 class Arama:
     """Bir sorunun dış aramaları: hepsi birlikte en çok ``SANIYE`` bekletir."""
 
@@ -177,9 +205,11 @@ def once(database, message, *, onceki='', dosyalar=True):
     if not (modelsiz.soru_mu(message) or yayin) or modelsiz._SELAM.match(low) or _HASSAS.search(low):
         return None
     with database() as db:
-        text = sayim(db, message)
+        text = sayim(db, message) or _KAYNAGIN.fullmatch(low.rstrip(' .!?')) and _kaynagim(db)
     if text:
         return _cevap(text)
+    if _SURER.match(low) and len(hatirlama.aranan(message)) < 3 and not yayin:
+        return None  # "peki geçen ay kaçtı?": konusu bir önceki sözde; konuşmayı bilen model cevaplar
     if yayin and _BU_KONU.search(low) and onceki:  # "bu konuda makale var mı?": konu bir önceki sözdedir
         message = f"{re.sub(r'[?.!]+$', '', onceki)} üzerine makale var mı?"
     opinion = bool(_FIKIR.search(low) or _DERT.search(low)) and not yayin
@@ -187,6 +217,9 @@ def once(database, message, *, onceki='', dosyalar=True):
     if arama.disari and not yayin:
         _tazele(database, message, arama)
     text, whole = modelsiz._bul(database, message, onceki, dosyalar, arama)
+    if text.startswith('Şöyle demiştin'):
+        with database() as db:
+            whole = whole and not _sonradan_degisti(db, message, text)
     if text and whole and not opinion and (_tek_soru(message) or yayin):
         return _cevap(text)
     if yayin and arama.yayin and not text:

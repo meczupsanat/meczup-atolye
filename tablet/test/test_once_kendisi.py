@@ -84,6 +84,30 @@ class ModelAcikken(Duzen):
             self.assertRegex(cevap, r'\b4\b')  # yeğen, yağmur, iki makale sorusu
             print(a.oku('SELECT yol,adet FROM cevap_sayimi'))
 
+    def test_uzun_sohbetin_cikardiklari(self):
+        """Sahip düzeltince eski söz cevap olmaz; "ilkini anlat" yeni iş açmaz; "kaynağın ne?" dışarıda aranmaz."""
+        ANSIKLOPEDI['uyku'] = UYKU
+        MAKALELER['uyku'] = [('Uyku eksikliği ve hafıza', 2021)]
+        with Atolye(ag=True) as a:
+            a.gemini.sohbet = lambda soz: 'Yerleştirir. ⟦kaynak|1⟧' if 'etkiler' in soz else ''
+            a.soyle('yeğenim İzmir’de oturuyor')
+            self.assertIn('İzmir', self.sor(a, 'Yeğenim nerede oturuyor?')[0])
+            a.soyle('yok artık orada değil, Bursa’ya taşındı')
+            self.assertEqual(len(self.sor(a, 'Yeğenim nerede oturuyor?')[1]), 1)  # hangisinin geçerli olduğunu model konuşmadan okur
+            self.sor(a, 'Uyku üzerine makale var mı?')
+            self.assertIn('1 tane saymıştım', self.sor(a, 'ikincisini anlat')[0])
+            self.assertIn('doi.org', self.sor(a, 'ilkini anlat')[0])
+            self.assertEqual(a.oku('SELECT COUNT(*) FROM works')[0][0], 0)
+            self.sor(a, 'Uyku hafızayı nasıl etkiler?')
+            n = len(self.disari())
+            cevap, istem, _ = self.sor(a, 'kaynağın ne?')
+            self.assertEqual(len(istem), 0)
+            self.assertRegex(cevap, r'https://(?:tr\.wikipedia|doi)\.org/')
+            a.soyle('sahilde yürüdüm')
+            self.assertIn('kaynağım yok', self.sor(a, 'kaynağın ne?')[0])
+            self.assertNotIn('kaynak bulamadım', self.sor(a, 'peki geçen ay kaçtı?')[0])
+            self.assertEqual(self.disari()[n:], [])
+
     def test_bes_saniyeden_cok_bekletmez(self):
         ANSIKLOPEDI['uyku'] = UYKU
         YAVAS['wikipedia.org'] = YAVAS['crossref.org'] = 7

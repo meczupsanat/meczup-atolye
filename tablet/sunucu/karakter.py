@@ -103,7 +103,7 @@ _NESNE = re.compile(r'\b(?:film\w*|dizi(?:si|yi|nin)?|sarki\w*|kitab\w*|kitap\w*
                     r'gemi\w*|banka\w*|otobus\w*|toplanti\w*|kargo\w*|fatura\w*|liste\w*|hafta\w*|hava\w*|haber\w*|gundem\w*|makale\w*)\b')
 # İçinden gelen söz: "kendimi affedemiyorum", "eleştiriye tahammülüm yok".
 _ICTEN = re.compile(r'\b(?:\w+(?:[iu]yorum|[ae]m[ae]d[iu]m)|hissed\w*|\w*korkutuyor|tahammul\w*|dayanam\w*|zoruma|(?:beni|bana|icim\w*|kendimi\w*) .+|ozled\w*|yorul(?:dum|muyum)\w*|sinirlendi[mk])\b')
-_ISTEK = re.compile(r'\b(?:yaz|hazirla|yap|ciz|bul|goster|getir|oku)\w*(?:abilir|ebilir|ar|er|ir|ur|dun|din)? ?m[iu]\w*\b')
+_ISTEK = re.compile(r'\b(?:yaz|hazirla|ciz|yazsana|yaziver)\b|\b(?:yaz|hazirla|yap|ciz|bul|goster|getir|oku)\w*(?:abilir|ebilir|ar|er|ir|ur|dun|din)? ?m[iu]\w*\b')
 _HAYAT = re.compile(r'\b(?:insan\w*|hayat\w*|herkes\w*|kimse\w*|insanlar\w*)\b')
 
 

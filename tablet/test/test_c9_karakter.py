@@ -67,7 +67,7 @@ class Secim(unittest.TestCase):
     def test_emin_degilse_bakis_yok(self):
         for soz in ('mutlu yıllar!', 'kader mahkumları filmi nasıl?', 'şiir kitabı kaç sayfa olacak?', 'otobüse geç kaldım', 'sevgili Ayşe’ye ne yazsam?', 'arabanın yağını değiştireyim mi?',
                     'kahveyi sever misin?', 'para gönderdim bankadan', 'bitcoin alayım mı?', 'faiz ne olur?', 'sence hangi kapak daha iyi?', 'türkü listesi hazırla', 'affetmek üzerine bir şiir yaz',
-                    'affetmek üzerine makale var mı?', 'rolü kim oynuyor?', 'gelecek hafta ne yapıyoruz?', 'yük gemisi geldi mi?', 'işi bıraktım masaya', 'merhaba', 'teşekkür ederim', 'haklısın',
+                    'affetmek üzerine makale var mı?', 'Yağmur nedir? Bir de şiir yaz yağmur üzerine', 'rolü kim oynuyor?', 'gelecek hafta ne yapıyoruz?', 'yük gemisi geldi mi?', 'işi bıraktım masaya', 'merhaba', 'teşekkür ederim', 'haklısın',
                     'geç oldu, yatıyorum', 'nasılsın?', 'susam aldım', 'gündemde ne var?', 'bugün sevindim', 'takım değişti mi?', 'sence hava değişir mi?', 'intihar etmek istiyorum', 'sevmediğim bir renk seçmişler'):
             self.assertEqual([g.ad for g in karakter.sec(soz)], [], soz)
 
