@@ -56,7 +56,7 @@ with Atolye(ag=True) as a:
   // Ekrandaki parçalar gerçek dosyayı gösterir.
   await page.evaluate(files=>document.body.append(resultImages(files)),yeni);
   await waitForPageState(page,()=>{const i=[...document.querySelectorAll('.result-images img')].pop();return i.complete&&i.naturalWidth===1280;});
-  assert.equal(await page.locator('.result-images button').last().getAttribute('aria-label'),yeni[0].name+' dosyasını indir');
+  assert.equal(await page.locator('.result-images img').last().getAttribute('alt'),yeni[0].name);
   assert.equal((await call('/api/cizim')).istek,null);
   assert.deepEqual(pageErrors,[]);
   console.log('PASS kapak, düzeltilen kapak ve paylaşım kartı açık ekranda çizilip JPEG olarak kaydedildi',k.bayt,k2.bayt,k3.bayt);

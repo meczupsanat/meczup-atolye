@@ -202,35 +202,35 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/automation-studio.js:407 | düğme | Uzman önerisini onayla | karar | G38 |
 | web/automation-studio.js:413 | düğme | Şimdilik kalsın | vazgeç | G39 |
 | web/automation-studio.js:438 | düğme | Aç | gezinme | G10 |
-| web/automation-studio.js:485 | düğme | Onayla ve Yanıtla | karar | G38 |
-| web/automation-studio.js:491 | düğme | Kapat | gezinme | G10 |
-| web/automation-studio.js:511 | form | Taslak oluştur | istek | G34 |
-| web/automation-studio.js:556 | düğme | Reels MP4 indir / 9:16 Meczup Kartını indir | çıktı | G35 |
-| web/automation-studio.js:608 | düğme | ✅ Onayla ve Takvime Al | karar | G38 |
-| web/automation-studio.js:617 | düğme | ↩ Düzeltme İste | karar | G38 |
-| web/automation-studio.js:627 | düğme | ✕ Reddet | karar | G38 |
-| web/automation-studio.js:662 | düğme | ✅ Onayla ve Odada Başlat | karar | G38 |
-| web/automation-studio.js:671 | düğme | ⏸ Ertele | vazgeç | G39 |
-| web/automation-studio.js:679 | düğme | ✕ Reddet | karar | G38 |
-| web/automation-studio.js:706 | düğme | ✅ Beceri Önerisini Onayla | karar | G38 |
-| web/automation-studio.js:714 | düğme | ✕ Reddet | karar | G38 |
-| web/automation-studio.js:741 | düğme | ✅ Onayla ve Yanıtla | karar | G38 |
-| web/automation-studio.js:747 | düğme | Kapat | gezinme | G10 |
-| web/automation-studio.js:769 | düğme | ✅ Uzman önerisini onayla | karar | G38 |
-| web/automation-studio.js:775 | düğme | Şimdilik kalsın | vazgeç | G39 |
-| web/automation-studio.js:822 | form | Eser ayarını elle kaydet | ayar | G37 |
-| web/automation-studio.js:847 | düğme | Eski kalkana dön (tam metin kapalı) | ayar | G37 |
-| web/automation-studio.js:854 | düğme | Otomatik kurala dön | ayar | G37 |
-| web/automation-studio.js:870 | düğme | Dublajı kapat / Dublajı aç | ayar | G37 |
-| web/automation-studio.js:871 | düğme | Varsayılana dön | ayar | G37 |
-| web/automation-studio.js:901 | düğme | WAV indir | çıktı | G35 |
-| web/automation-studio.js:920 | düğme | Geri al | vazgeç | G39 |
-| web/automation-studio.js:958 | düğme | Tüm platformlarda güven | ayar | G37 |
-| web/automation-studio.js:960 | düğme | Güveni geri çek | ayar | G37 |
-| web/automation-studio.js:966 | düğme | Yeniden güven | ayar | G37 |
-| web/automation-studio.js:997 | düğme | Kaldır | karar | G38 |
-| web/automation-studio.js:1004 | form | Kalıp ekle | ayar | G37 |
-| web/automation-studio.js:1014 | form | Eşiği kaydet | ayar | G37 |
+| web/automation-studio.js:486 | düğme | Onayla ve Yanıtla | karar | G38 |
+| web/automation-studio.js:492 | düğme | Kapat | gezinme | G10 |
+| web/automation-studio.js:512 | form | Taslak oluştur | istek | G34 |
+| web/automation-studio.js:558 | düğme | Reels MP4 indir / 9:16 Meczup Kartını indir | çıktı | G35 |
+| web/automation-studio.js:610 | düğme | ✅ Onayla ve Takvime Al | karar | G38 |
+| web/automation-studio.js:619 | düğme | ↩ Düzeltme İste | karar | G38 |
+| web/automation-studio.js:629 | düğme | ✕ Reddet | karar | G38 |
+| web/automation-studio.js:664 | düğme | ✅ Onayla ve Odada Başlat | karar | G38 |
+| web/automation-studio.js:673 | düğme | ⏸ Ertele | vazgeç | G39 |
+| web/automation-studio.js:681 | düğme | ✕ Reddet | karar | G38 |
+| web/automation-studio.js:708 | düğme | ✅ Beceri Önerisini Onayla | karar | G38 |
+| web/automation-studio.js:716 | düğme | ✕ Reddet | karar | G38 |
+| web/automation-studio.js:743 | düğme | ✅ Onayla ve Yanıtla | karar | G38 |
+| web/automation-studio.js:749 | düğme | Kapat | gezinme | G10 |
+| web/automation-studio.js:771 | düğme | ✅ Uzman önerisini onayla | karar | G38 |
+| web/automation-studio.js:777 | düğme | Şimdilik kalsın | vazgeç | G39 |
+| web/automation-studio.js:824 | form | Eser ayarını elle kaydet | ayar | G37 |
+| web/automation-studio.js:849 | düğme | Eski kalkana dön (tam metin kapalı) | ayar | G37 |
+| web/automation-studio.js:856 | düğme | Otomatik kurala dön | ayar | G37 |
+| web/automation-studio.js:872 | düğme | Dublajı kapat / Dublajı aç | ayar | G37 |
+| web/automation-studio.js:873 | düğme | Varsayılana dön | ayar | G37 |
+| web/automation-studio.js:903 | düğme | WAV indir | çıktı | G35 |
+| web/automation-studio.js:922 | düğme | Geri al | vazgeç | G39 |
+| web/automation-studio.js:960 | düğme | Tüm platformlarda güven | ayar | G37 |
+| web/automation-studio.js:962 | düğme | Güveni geri çek | ayar | G37 |
+| web/automation-studio.js:968 | düğme | Yeniden güven | ayar | G37 |
+| web/automation-studio.js:999 | düğme | Kaldır | karar | G38 |
+| web/automation-studio.js:1006 | form | Kalıp ekle | ayar | G37 |
+| web/automation-studio.js:1016 | form | Eşiği kaydet | ayar | G37 |
 | web/calisma.js:39 | düğme | «label» | istek | G34 |
 | web/calisma.js:72 | düğme | Son eser () «…» | istek | G34 |
 | web/calisma.js:78 | düğme | Başka eser · Başlat | karar | G38 |
@@ -396,15 +396,15 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/chat-workspace.js:60 | düğme | × | istek | G34 |
 | web/chat-workspace.js:82 | pencere | frame | sonraki · M17 | G5 |
 | web/chat-workspace.js:165 | düğme | «action.label» | istek | G34 |
-| web/chat-workspace.js:365 | düğme | Çalıştır | karar | G38 |
-| web/chat-workspace.js:368 | düğme | Vazgeç | vazgeç | G39 |
-| web/chat-workspace.js:399 | düğme | Kopyala | çıktı | G35 |
-| web/chat-workspace.js:400 | düğme | Seslendir | çıktı | G35 |
-| web/chat-workspace.js:401 | düğme | Talimata çevir | istek | G34 |
-| web/chat-workspace.js:402 | düğme | Seç | istek | G34 |
-| web/chat-workspace.js:462 | düğme | Derle | istek | G34 |
-| web/chat-workspace.js:463 | düğme | Talimata çevir | istek | G34 |
-| web/chat-workspace.js:465 | düğme | Bırak | vazgeç | G39 |
+| web/chat-workspace.js:367 | düğme | Çalıştır | karar | G38 |
+| web/chat-workspace.js:370 | düğme | Vazgeç | vazgeç | G39 |
+| web/chat-workspace.js:401 | düğme | Kopyala | çıktı | G35 |
+| web/chat-workspace.js:402 | düğme | Seslendir | çıktı | G35 |
+| web/chat-workspace.js:403 | düğme | Talimata çevir | istek | G34 |
+| web/chat-workspace.js:404 | düğme | Seç | istek | G34 |
+| web/chat-workspace.js:464 | düğme | Derle | istek | G34 |
+| web/chat-workspace.js:465 | düğme | Talimata çevir | istek | G34 |
+| web/chat-workspace.js:467 | düğme | Bırak | vazgeç | G39 |
 | web/cinecode-player.js:307 | düğme | 3B’yi yine dene | karar | G38 |
 | web/cinecode-player.js:363 | düğme | ▶ Sesli Oynat / Duraklat | çıktı | G35 |
 | web/cinecode-player.js:384 | düğme | ⏮ Başa sar | çıktı | G35 |
@@ -592,12 +592,12 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/meczup-dialogue.js:311 | düğme | Meczup seçsin | vazgeç | G39 |
 | web/meczup-dialogue.js:349 | düğme | Aç | gezinme | G10 |
 | web/meczup-dialogue.js:354 | düğme | Şimdilik değil | vazgeç | G39 |
-| web/meczup-dialogue.js:530 | düğme | Yeniden dene | karar | G38 |
-| web/meczup-dialogue.js:533 | düğme | Bırak | vazgeç | G39 |
-| web/meczup-dialogue.js:627 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
-| web/meczup-dialogue.js:679 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
-| web/meczup-dialogue.js:686 | düğme | Sohbete dön | gezinme | G10 |
-| web/meczup-dialogue.js:741 | düğme | Dosya ekle | istek | G34 |
+| web/meczup-dialogue.js:532 | düğme | Yeniden dene | karar | G38 |
+| web/meczup-dialogue.js:535 | düğme | Bırak | vazgeç | G39 |
+| web/meczup-dialogue.js:629 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
+| web/meczup-dialogue.js:681 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
+| web/meczup-dialogue.js:688 | düğme | Sohbete dön | gezinme | G10 |
+| web/meczup-dialogue.js:743 | düğme | Dosya ekle | istek | G34 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G34 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G34 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G10 |

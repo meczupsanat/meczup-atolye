@@ -113,17 +113,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof isPhone === 'undefined' || !isPhone) degisinceCalistir(siradakiniCiz, {yedek: 20000});
 });
 
-// Sohbetteki sonucun çizimleri: dokununca dosya iner.
+// Sohbetteki sonucun ve paylaşım kartının çizimi. Yalnız gösterir: dosya eserde, ekrana yeni düğme gelmez (M3b).
 function resultImages(files) {
   const box = element('div', '', 'result-images');
   for (const file of files) {
-    const open = button('', () => studioAction(open, () => downloadWorkAsset(file.asset, file.name)));
-    open.setAttribute('aria-label', file.name + ' dosyasını indir');
     const img = element('img');
     img.alt = file.name;
     workThumb(file.asset).then(url => { if (url) img.src = url; });
-    open.append(img);
-    box.append(open);
+    box.append(img);
   }
   return box;
 }
