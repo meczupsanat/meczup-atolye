@@ -545,6 +545,37 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** ADR-030 (madde 1), ADR-033, ADR-037; PR #56; `cizim.py`, `web/cizim.js`; `test_c8_cizim.py`, `s17_cizim_browser.cjs`.
 **İlgili sonraki iş:** C9 (Meczup'un karakteri), C10.
 
+## ADR-047 — 2026-12-25 — Meczup önce kendisi bakar, Gemini en son
+**Durum:** Kodda. Gerçek ağla, gerçek Gemini'yle ve tablette denenmedi.
+**Kararı veren:** Sahip (25 Aralık 2026: "konu ne olursa olsun" önce hafıza ve depolar, sonra Atölye'nin kendi taraması, gerekirse Gemini; cihaz taraması yapılmayacak).
+**Bağlam / sorun:** Bu sıra yalnız model yokken çalışıyordu (ADR-034). Model açıkken "Yağmur nedir?" ve "Uyku üzerine makale var mı?" doğrudan modele gidiyordu.
+**Karar:**
+1. **Aynı arama, model açıkken de.** `modelsiz._bul` yeniden yazılmadı; `cevap_sirasi.once` onu modelden önce çağırır.
+2. **Kendi cevabı.** Bulduğu soruya tam uyuyorsa Meczup cevaplar, model çağrılmaz. İki soru birden, evet/hayır, eksik konu, "nasıl / neden / anlat", görüş ve kişiye soru "tam" sayılmaz.
+3. **Kaynağıyla modele.** Anlatmak gerekiyorsa bulunanlar numarayla isteme girer; model dayandığının numarasını gizli satırla söyler, kaynağı ve bağlantıyı Atölye yazar. Model söylemezse "baktığım kaynaklar" denir.
+4. **Bulunamazsa** model cevaplar ve altına "kaynak bulamadım" yazılır. Yayın sorulduysa ve yoksa modele hiç sorulmaz.
+5. **Beş saniye.** Dış aramalar birlikte en çok bu kadar bekletir; süre dolunca arkada biter, bulduğu kasaya yazılır.
+6. **Eskiyen bilgi.** Üç saatten eski fiyat ve bir günden eski haber sorulunca yeniden bakılır; haberin günü ve kaç gün önce olduğu yazılır. Sahip bir sözünü sonradan değiştirdiyse eskisi cevap diye verilmez.
+7. **Bakılmayan.** Dertleşme, görüş, kişisel söz ve dinî hüküm sorusunda dışarı çıkılmaz. Cana kıyma konusunda ne alıntı ne tarama yapılır, söz olduğu gibi modelindir.
+8. **Sayım.** "Kaç soruyu Gemini'siz cevapladın?" son yedi günü söyler.
+**Risk ve bedeli:** Arama kelimeyledir; kaynaksız genel soru en çok beş saniye geç cevaplanır. "Neden" sorusu her zaman modele gider. Süreler ve eskime sınırları başlangıç değeridir.
+**Etkilenen GEL, PR, sürüm ve test:** GEL-027 §4.4; ADR-033, ADR-034, ADR-045; PR #56; `cevap_sirasi.py`; `test_once_kendisi.py`.
+**İlgili sonraki iş:** Bir hafta kullanımdan sonra sayıma bakmak.
+
+## ADR-048 — 2026-12-25 — Meczup'un karakteri: ses her zaman, bakış yalnız emin olunca
+**Durum:** Kodda (C9). Gerçek Gemini'nin bu sesi tutturup tutturmadığı denenmedi.
+**Kararı veren:** Sahip (23 Aralık 2026: karakterin özeti ve yöntem; kart, özgün metin ve kişisel bilgi modele gitmez).
+**Bağlam / sorun:** İstemde "karakter özeti henüz yok" yazıyordu; Meczup'un sesi ve bakışı yoktu.
+**Karar:**
+1. **Ses.** Nasıl konuştuğu her sohbet isteminde, kendi paylaşımında ve yorum yanıtında gider.
+2. **Bakış.** Yirmi sekiz konudan en çok ikisi, yalnız söz gerçekten o konudaysa. Konunun adı yetmez; sözün fikir sorusu, dertleşme ya da hayata dair söz olması gerekir. Emin değilse eklenmez, "kayıtlı bakışın yok" denir ki uydurulmasın.
+3. **Adı geçmeyen konu.** Model aynı cevapta gizli satırla söyler (ek çağrı yok); söz sürerse bakış bir sonraki sözde gelir.
+4. **Alışkanlık.** Son üç cevabı soruyla bittiyse ya da bir kalıbı yinelediyse istemde uyarılır.
+5. **Depo.** Yalnız onaylanmış, kişisel olmayan bakışlar koddadır; şiirden ve notlardan alınma imge ve cümle yoktur.
+**Risk ve bedeli:** Her istem yaklaşık 1.100 harf uzar. Seçim kaçırabilir (bakış gelmez), yanlış seçmesindense bu yeğlendi. Seçim kötü çıkarsa bütün özete dönülebilir.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-035, ADR-041; PR #56; `karakter.py`; `test_c9_karakter.py`.
+**İlgili sonraki iş:** C10; kurulumdan sonra gerçek cevaplara bakmak.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

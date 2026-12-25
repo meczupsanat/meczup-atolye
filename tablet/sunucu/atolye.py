@@ -5485,7 +5485,7 @@ class Handler(BaseHTTPRequestHandler):
                             if meczup_intent.explicit_convert(data.get('message', '')):
                                 # M17: "bunu görev olarak al" — son konuşma iş olur (taslak formu yok).
                                 chat_goal = meczup_intent.conversation_goal(
-                                    [{**t, 'speaker': 'Meczup'} for t in meczup_dialogue._turns(db, 6, 1400)])
+                                    [{**t, 'speaker': 'Meczup'} for t in meczup_dialogue._turns(db, 6, 1400, kayit=True)])
                                 if chat_goal:
                                     intent = {'kind': 'instruction', 'reason': 'Sahip konuşmayı işe çevirdi.',
                                               'work': bind['context_work'] if not bind['free'] else ''}

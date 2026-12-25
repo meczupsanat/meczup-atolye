@@ -170,15 +170,19 @@ def _request(data):
     return identity
 
 
-def _turns(db, limit=8, max_answer_chars=900):
+def _turns(db, limit=8, max_answer_chars=900, kayit=False):
+    """``kayit``: Meczup'un kayıttan verdiği cevaplar da metniyle (konuşma işe çevrilirken)."""
     # S9 (4 Aralık kullanıcı kararı): bildirim turları ekranda kalır ama modele giden geçmişe girmez;
     # gerçek sohbetin yerini kaplamasınlar (0 token, Meczup'un hafızası sohbetin kendisi).
     # B9: "bakıp döneceğim" denen sorunun sonradan gelen cevabı da konuşmadır.
+    import tekrar
     turns=[dict(row) for row in db.execute("""SELECT message,answer,created,model FROM meczup_conversation
        WHERE mode!='bildirim' OR model='donus' ORDER BY created DESC,id DESC LIMIT ?""",(limit,))]
     cleaned=[]
-    for row in reversed(turns):
+    for at,row in enumerate(reversed(turns),1):
         ans=str(row.get('answer') or '')
+        if not kayit and row['model']==tekrar.KAYITTAN and at<len(turns) and len(ans)>40:
+            ans='(Bunu kayıttan sen cevapladın.)'  # ADR-047: sorulan kayıt (gider, dosya, haber) sonraki sözlerle modele taşınmaz
         if row['model']==chain_voice.RESULT:  # A7: gösterilen metin geçmişle gitmez; bilinecekse aşağıda, korumasıyla
             ans=ans.split('\n',1)[0].rstrip(':')+' (metnini gösterdin).'
         if len(ans)>max_answer_chars:

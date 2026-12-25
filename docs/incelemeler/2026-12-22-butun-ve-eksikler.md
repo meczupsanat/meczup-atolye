@@ -57,7 +57,7 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 | C6 | Sohbete yapıştırılan kitap metni ücretsiz modele gidiyor. Denemesi geçti, 23 Aralık (`test_a9_kitap_korumasi.py`) |
 | C7 | Düzeltmede önceki metin gereksiz yere yeniden gidiyordu. **Denemesi geçti, 24 Aralık (`test_c7_duzeltme_istemi.py`)** |
 | C8 | Sıfırdan resim çizen yol yok. **Denemesi geçti, 25 Aralık (`test_c8_cizim.py`, `s17_cizim_browser.cjs`, ADR-046)**; cihazda denenmedi |
-| C9 | Meczup'un karakterinin dayanağı sahibin malzemesini bekliyor |
+| C9 | Meczup'un karakterinin dayanağı yoktu. **Denemesi geçti, 25 Aralık (`test_c9_karakter.py`, ADR-048)**; gerçek modelin sesi tutturması denenmedi |
 | C10 | Sahneler arası aynı karakter, kelime düzeyi altyazı |
 | C11 | Kota dolunca ya da model yokken kalıp paylaşım metni yazılmaz. **Denemesi geçti, 25 Aralık (`test_c11_kalip_metin.py`, ADR-044)** |
 | C12 | Ortak havuzun düzeni, dosya kopyaları. **Denemesi geçti, 23 Aralık (`test_c12_defterler.py`)**; tablette denenmedi |
@@ -86,6 +86,6 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 3. ~~B5, B9~~ (ADR-034).
 4. ~~B1–B4~~ (ADR-035).
 5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); ~~B7~~ (ADR-039), ~~C5~~ (ADR-040); ~~gündem paylaşımı~~ (ADR-041); ~~C16–C18, A17~~ (ADR-042). 5. adım bitti.
-6. ~~Paylaşım kartı sohbetten de yönetilir~~ (ADR-043), ~~C11~~ (ADR-044), ~~B8'in görsel kısmı ve C8~~ (ADR-046); C9 ve C10 sırada.
-7. C9, C10.
+6. ~~Paylaşım kartı sohbetten de yönetilir~~ (ADR-043), ~~C11~~ (ADR-044), ~~B8'in görsel kısmı ve C8~~ (ADR-046).
+7. ~~Model açıkken de önce kendi hafızası ve taraması (`test_once_kendisi.py`)~~ (ADR-047); ~~C9~~ (ADR-048); C10 sırada.
 8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.

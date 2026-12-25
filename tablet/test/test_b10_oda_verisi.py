@@ -88,8 +88,9 @@ class OdaVerisi(unittest.TestCase):
                                 ('videolar kaç izlendi?', ('48.213',)), ('Pelikan Otel parayı yatırdı mı?', ('7.777 TL',)),
                                 ('kime borcumuz var?', ('Foto Yakamoz', '2.500 TL')), ('kampanya nasıl gidiyor?', ('Yaz okuru',)),
                                 ('peki geçen ay?', ('Yaz okuru',))):
-                a.soyle(said)
-                prompt = a.istemler('"yeni_mesaj":' + json.dumps(said, ensure_ascii=False))[-1]
+                reply = a.soyle(said)['reply']
+                asked = a.istemler('"yeni_mesaj":' + json.dumps(said, ensure_ascii=False))
+                prompt = asked[-1] if asked else reply  # ADR-047: kayıttan kendisi cevapladıysa modele gitmez
                 missing[said] = [m for m in marks if m not in prompt]
             self.assertEqual({k: v for k, v in missing.items() if v}, {})
             for said in ('günaydın', 'bugün hava çok güzel', 'rüyamda bir martı gördüm'):  # sorulmadıkça mali kayıt gitmez
