@@ -59,6 +59,13 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/meczup-083-$sha" "$sha"
             python3 tablet/test/migrate_083.py "$RUNNER_TEMP/meczup-083-$sha"
           done
+      - name: 0.86-test.2 source migrations with synthetic data (installed on the tablet)
+        run: |
+          for sha in 1f2f6e93b788cf5cc7c43dbde178b6d2bb8994f7 bce5ef41e760725965b9099ca7e75fff4c283c6e; do
+            git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$sha"
+            git worktree add --detach "$RUNNER_TEMP/meczup-086-$sha" "$sha"
+            python3 tablet/test/migrate_086.py "$RUNNER_TEMP/meczup-086-$sha"
+          done
 
   tarayici:
     # Python takımı tek başına 41 dakika sürüyor; aynı işte sıraya giren tarayıcı senaryoları 50 dakika
