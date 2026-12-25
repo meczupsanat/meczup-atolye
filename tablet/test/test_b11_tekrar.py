@@ -76,8 +76,11 @@ class Tekrar(unittest.TestCase):
                 self.assertEqual(calls, 0, said)
                 self.assertIn(first, again)
             self.assertEqual(self.soyle(a, 'yeniden düşün, deniz feneri ne işe yarar?')[1], 1)
-            for said in ('bugün nasılsın?', 'bugün nasılsın?', 'bu ay ne kadar harcadık?', 'bu ay ne kadar harcadık?'):
-                self.assertEqual(self.soyle(a, said)[1], 1, said)  # zamana ve kayda bağlı: her seferinde yeniden
+            for said in ('bugün nasılsın?', 'bugün nasılsın?'):
+                self.assertEqual(self.soyle(a, said)[1], 1, said)  # zamana bağlı: her seferinde yeniden
+            for _ in range(2):  # kayda bağlı: her seferinde kayıttan, modele gitmeden (ADR-047)
+                reply, calls = self.soyle(a, 'bu ay ne kadar harcadık?')
+                self.assertEqual((calls, 'Muhasebe kaydı' in reply), (0, True), reply)
 
     def test_islerin_durumu_kayittan_soylenir(self):
         with Atolye() as a:

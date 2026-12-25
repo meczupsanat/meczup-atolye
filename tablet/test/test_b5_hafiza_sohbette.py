@@ -12,10 +12,10 @@ DIZELER = ('Kırık bir saatin içinde büyüdü akşam\nTaşlara yaslanıp sust
 
 
 def onu(a, said):
-    """Bu söz söylenince modele giden istemin verisi."""
-    a.soyle(said)
+    """Bu söz söylenince modele giden istemin verisi; Meczup modele gitmeden kendisi cevapladıysa (ADR-047) o cevap."""
+    reply = a.soyle(said)['reply']
     found = a.istemler('"yeni_mesaj":' + json.dumps(said, ensure_ascii=False))
-    return found[-1] if found else ''
+    return found[-1] if found else reply
 
 
 class Konusma(unittest.TestCase):

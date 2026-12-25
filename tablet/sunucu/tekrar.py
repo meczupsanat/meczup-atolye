@@ -140,11 +140,23 @@ def cevap(db, message):
 _YENIDEN = _iz('yeniden tekrar düşün düşünür müsün')  # "yeniden düşün, …": son söylediği geçerlidir
 
 
-def ozel(db, message):
-    """Söz kişiye, konuşmanın gidişine, Atölye'nin kaydına, bir esere ya da zamana mı bağlı? (genel bilgi sorusu değil)"""
+def kisisel(message):
+    """Söz konuşanlardan birine ya da bir önceki söze mi bakıyor ("sen", "bana", "o", "gidiyoruz")?"""
     low = work_context.folded(hatirlama.su(message))
-    if _BAGLI.search(low) or _HALI.search(re.sub(r'\bne ise yarar\b', '', low)) or len(str(message)) > 300 \
-            or any(_KISI.fullmatch(w) for w in re.findall(r'\w+', low)) or _degisen(db, message):
+    return bool(_BAGLI.search(low)) or any(_KISI.fullmatch(w) for w in re.findall(r'\w+', low))
+
+
+def ozel(db, message, degisen=True):
+    """Söz kişiye, konuşmanın gidişine, Atölye'nin kaydına, bir esere ya da zamana mı bağlı? (genel bilgi sorusu değil)
+    ``degisen=False``: zamanla değişen genel konu ("Merkez Bankası faiz kararı ne oldu?") özel sayılmaz; odaların kaydı sayılır."""
+    low = work_context.folded(hatirlama.su(message))
+    hali = re.sub(r'\bne ise yarar\b', '', low)
+    if not degisen:
+        import oda_verisi
+        hali = re.sub(r'\b(?:durum(?:u|da)?|karar(?:i|ini)?|oldu)\b', ' ', hali)
+        if any(room in oda_verisi.RAKAMLI and room != 'finance' for room in oda_verisi.konusu(db, message)):
+            return True
+    if kisisel(message) or _HALI.search(hali) or len(str(message)) > 300 or degisen and _degisen(db, message):
         return True
     return any(len(t) > 3 and t in low for t in (work_context.folded(r[0]) for r in db.execute('SELECT title FROM works'))) \
         or bool(anlama.an(message, anlama.isler(db))['bulunan'])  # bir eseri ya da getirdiği işi soruyor

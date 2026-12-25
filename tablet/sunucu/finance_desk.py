@@ -293,15 +293,19 @@ def evds_url(code, today):
     return f"{EVDS_URL}series={code}&startDate={start}&endDate={today.strftime('%d-%m-%Y')}&type=json"
 
 
-def fetch_all(fetch=None, today=None, evds=None):
+def fetch_all(fetch=None, today=None, evds=None, yalniz=()):
     """Bütün araçların serileri. Döner: ({anahtar: {gün: değer}}, {kaynak: hata}).
 
-    ``evds``: {'key': kişisel anahtar, 'series': seri kodu} — yoksa EVDS araçları hiç çekilmez (hata da sayılmaz)."""
+    ``evds``: {'key': kişisel anahtar, 'series': seri kodu} — yoksa EVDS araçları hiç çekilmez (hata da sayılmaz).
+    ``yalniz``: yalnız bu anahtarlar (sorulan fiyat eskimişse; ADR-047)."""
+    wanted = {*yalniz, *(('ALTIN', 'USDTRY') if 'GRAMALTIN' in yalniz else ())}
     fetch = fetch or http_get
     today = today or datetime.now(timezone.utc).date()
     data, errors = {}, {}
     start = (today - timedelta(days=420)).isoformat()
     for key, _, _, source, ident in INSTRUMENTS:
+        if wanted and key not in wanted:
+            continue
         if source == 'evds':
             if not evds or not evds.get('key'):
                 continue
@@ -324,6 +328,8 @@ def fetch_all(fetch=None, today=None, evds=None):
                 data[key] = parse_fred(raw)
         except Exception as exc:  # tek kaynak düşerse ötekiler sürer
             errors[key] = type(exc).__name__
+    if wanted and not any(BY_KEY[k][3] == 'ecb' for k in wanted):
+        return {k: v for k, v in data.items() if v}, errors
     try:
         raw = fetch('https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml')
         ecb = parse_ecb(raw)

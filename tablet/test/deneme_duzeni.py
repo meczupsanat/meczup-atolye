@@ -60,16 +60,20 @@ community_sync._api_json = lambda url, token='', *a, **k: _gonder('gundem/' + ur
     else _asil(url, token, *a, **k)
 '''
 GUNDEM = {}  # `sosyal=True`: {'X': [başlık], 'YouTube': [başlık]}: platformun kendi gündemi
-HABERLER = []  # haber başlığı ya da (başlık, adres): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
+HABERLER = []  # haber başlığı, (başlık, adres) ya da (başlık, adres, yayın günü): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
 FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
 MAKALELER = {}  # konu sözü → [(ad, yıl)]: Crossref'in taklidi
 ARSIV = {}  # İngilizce konu sözü → [(ad, lisans kodu)]: Wikimedia Commons'ın taklidi; lisans süzgeci gerçek kodundur
 CEVIRI = {}  # Türkçe madde → İngilizce adı (Vikipedi'nin dil bağlantısı)
+YAVAS = {}  # adresin bir parçası → saniye: o kaynak geç cevap verir
+ISTENEN = []  # açık kaynaklara giden adresler (`ag=True`)
 ANSIKLOPEDI = {'yağmur': 'Yağmur, atmosferdeki su buharının yoğunlaşıp damlalar hâlinde yeryüzüne düşmesidir.'}
 
 
 def _sayfa(url):
     """Coinbase günlük mumları (60 gün, son gün `FIYAT`) ve Türkçe Vikipedi araması; öteki kaynaklar yok (404)."""
+    ISTENEN.append(urllib.parse.unquote_plus(url))
+    time.sleep(next((v for k, v in YAVAS.items() if k in url), 0))
     if 'tr.wikipedia.org' in url:
         found = next((k for k in ANSIKLOPEDI if k in urllib.parse.unquote_plus(url).lower()), None)
         return json.dumps({'query': {'pages': [{'pageid': 1, 'index': 1, 'title': found.capitalize(), 'extract': ANSIKLOPEDI[found],
@@ -92,7 +96,7 @@ def _sayfa(url):
     if HABERLER and ('news.google' in url or 'rss' in url.lower() or 'feed' in url.lower()):
         return ('<rss><channel>' + ''.join(
             f'<item><guid>{abs(hash(t))}</guid><title>{t}</title><link>{link or f"https://example.org/{abs(hash(t))}"}</link>'
-            '<description>Kaynağın kısa özeti.</description></item>' for t, link in ((h, '') if isinstance(h, str) else h for h in HABERLER)) + '</channel></rss>').encode()
+            f'<description>Kaynağın kısa özeti.</description>{gun and f"<pubDate>{gun}</pubDate>"}</item>' for t, link, gun in (((h, '') if isinstance(h, str) else h) + ('',) * (3 - len(h) if isinstance(h, tuple) else 1) for h in HABERLER)) + '</channel></rss>').encode()
     last = next((v for k, v in FIYAT.items() if k in url), None)
     if last is None:
         return None

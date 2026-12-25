@@ -84,7 +84,7 @@ class Sohbetten(Deneme):
         with Atolye(ag=True) as a:
             a.gemini.status = kota_dolu
             for soz in ('Gündemde ne var?', 'Merkez Bankası faizi ne yaptı?', 'Arı kovanı bakımı nasıl yapılır?', 'uyku ve hafıza üzerine makale var mı?'):
-                self.assertRegex(self.soyle(a, soz), 'bilmiyorum|haber yok', soz)
+                self.assertRegex(self.soyle(a, soz), 'bilmiyorum|haber yok|yayın bulamadım', soz)
 
 
 class Sozler(unittest.TestCase):
