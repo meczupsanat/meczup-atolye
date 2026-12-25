@@ -435,3 +435,10 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Kişisel Atölye'de gerçek değişiklik:** Meczup nerede konuşacağını kendisi seçer, haber başına tek onay kartı gelir, karttan çıkarılan yerden öğrenir. Kapanan uygulamanın işi hemen sürer; telefon kapısı gerekince açılır; bakarken bildirim gelmez; güncelleme parolası yalnız doğrulanan pakete verilir.
 - **Ticari ürün için olası değer (yalnız fikir):** Kanal seçimini kullanıcının geri çevirdiklerinden öğrenen yayın akışı.
 - **Ticari kod durumu:** YAPILMADI.
+
+
+### 2026-11-18 — Dış esin atlası, kişisel Atölye araştırması (kod yok)
+- **Kişisel durum:** GitHub üzerindeki [esin atlası](ESIN_ATLASI_ILK_TARAMA_2026-11-18.md) Meczup/Tasarı'nın mevcut yönlendirme, hafıza, kaynaklı araştırma, sürümlü onay ve yaratıcı üretim alanlarında örnekleri inceler. Bu bir **araştırma seçkisidir**, özellik, APK, entegrasyon veya cihaz kabulü değil.
+- **Ticari olası değer:** Kaynaktan küçük fikir çıkarma, kaynak/karar kanıtı ve güvenli iş devri başka kullanıcılar için de yararlı olabilir; kanıtlanmış müşteri değeri değildir.
+- **Farklar/engeller:** Kullanıcı izolasyonu, medya/telif, kaynak erişimi ve maliyet koşulları gelecekte ayrıca araştırılmalı. Bugün yalnız kişisel uygulamaya odaklanılır.
+- **Ticari kod durumu:** YAPILMADI. Yeni ticari görev/ödeme/üyelik geliştirmesi açılmadı.
