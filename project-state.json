@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "25 Aralık: 22 Aralık incelemesinin bütün eksikleri (A, B, C, D) kapandı (ADR-030–050); sürüm 0.87-test.2 (kod 92), dal fix/kurulum-oncesi-20261216, PR #56. 0.87-test.1 kurulmadan geçildi. Sıradaki: CI yeşil ve imzasız APK → sahibin onayıyla Termux'ta imza ve kurulum → S29 kabulü. Esin taraması dalı ile #16, #18, #20, #22, #43 kayıtları sahibin onayını bekler.",
+  "next_action": "25 Aralık: 22 Aralık incelemesinin bütün eksikleri (A, B, C, D) kapandı (ADR-030–050); sürüm 0.87-test.2 (kod 92), dal fix/kurulum-oncesi-20261216, PR #56. 0.87-test.1 kurulmadan geçildi. CI koşusu 51796893481 (4bc09a3): Python, geçişler, tarayıcı ve imzasız APK yeşil. Sıradaki: sahibin onayıyla Termux'ta imza ve kurulum → S29 kabulü.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
