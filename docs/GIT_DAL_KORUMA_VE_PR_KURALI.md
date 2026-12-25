@@ -3,7 +3,7 @@
 **Karar tarihi:** 17 Kasım 2026  
 **Karar:** Kullanıcının açıkça seçtiği çalışma politikası  
 **Geçerli karar (GitHub Free):** Kullanıcı şu anda GitHub Pro alamıyor. **Ücretli geçiş, genel erişime açma veya dal koruma ayarının etkinleştirilmesi bu sürümün ön koşulu değildir.** `main` teknik olarak korunmuyor; GitHub Free'de riskin farkında olarak **ayrı dal + PR + test + bilinçli merge + geri dönüş referansı** uygulanır.  
-**Mevcut depo:** `meczupsanat/meczup-atolye`, **private**. Son API kontrolünde `main.protected=false`; Rulesets API `403` ile **“Upgrade to GitHub Pro or make this repository public to enable this feature”** cevabı verdi. GitHub bağlantı aracı repository-administration yazma iznine sahip değildir.
+**Mevcut depo:** `meczupsanat/meczup-atolye`, bugün **geçici olarak herkese açık** (sahip, 9 ve 15 Aralık 2026; aşağıda). 17 Kasım'daki API kontrolünde, depo gizliyken, `main.protected=false`; Rulesets API `403` ile **“Upgrade to GitHub Pro or make this repository public to enable this feature”** cevabı verdi. GitHub bağlantı aracı repository-administration yazma iznine sahip değildir.
 
 ## Kullanıcının çalışma kararı
 1. **`main` mevcut çalışan/geri döndürülebilen kaynağın sakınarak yönettiğimiz referansıdır**; GitHub tarafından kilitli değildir. Burada doğrudan kod yazma veya test amaçlı deneme yapılmaz.
@@ -13,7 +13,7 @@
 5. **Her yenilik**, kişisel GEL/sürüm planına ek olarak ticari vizyonun [etki günlüğü](urun/TICARI_URUN_ETKI_GUNLUGU.md) üzerinden değerlendirilir. İlgisizse **“ticari etkisi yok”** diye kayıt açılır; kopya ticari kod üretilmez.
 
 ## GitHub Free'de şimdi uygulanacak güvenlik düzeni
-- Depo **özel kalır**; herkese açık yapılmaz, Pro satın alma şartı aranmaz. **Geçici istisna (sahip, 9 Aralık 19:27; SON_HAL 8f Dİ-3):** özel depo için GitHub Actions dakika kotası dolduğundan depo PR #49 bitene dek **herkese açık**; geçmiş tarandı (anahtar, parola, imza dosyası, veritabanı, eser yok). PR #49 `main`e birleşince sahip depoyu yeniden **Private** yapar.
+- Depo **özel kalır**; herkese açık yapılmaz, Pro satın alma şartı aranmaz. **Geçici istisna (sahip, 9 Aralık 19:27; SON_HAL 8f Dİ-3):** özel depo için GitHub Actions dakika kotası dolduğundan depo **herkese açık**; geçmiş tarandı (anahtar, parola, imza dosyası, veritabanı, eser yok). PR #49 15 Aralık'ta birleşti; sahibin aynı günkü kararıyla depo Actions kotası yenilenene dek açık kalır, sonra sahip yeniden **Private** yapar.
 - **Sürüm başına bir PR** (sahip, 10 Aralık 2026): 0.87'den itibaren bir PR yalnız bir sürüm (en fazla bir GEL ya da bir SON_HAL turu) taşır; ayrıntı [protokol](SURUM_VE_DEVIR_PROTOKOLU.md) "Sürüm başına bir PR". PR #49 son istisnadır.
 - **Bütün değişiklikler ayrı dal + PR**. Kuralın gerçekten uygulanmasını insan/araç disiplini sağlar; GitHub'ın doğrudan push/force push engeli **yoktur**.
 - Her PR'ın güncel commit'inde en az **`Version / docs / secrets guard`** ve **`Python unit and regression suite`** kontrollerini incele. Android ve kullanıcı-verisi etkisi varsa ilgili ilave test/kabul olmadan merge yok.

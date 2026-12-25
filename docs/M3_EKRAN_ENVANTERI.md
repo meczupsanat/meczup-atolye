@@ -6,7 +6,7 @@ Toplam **603** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten
 
 Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608** → C5 kabul üç adım, üst çubukta **605** → ADR-041 (haber başına tek paylaşım kartı) **603**.
 
-Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form.
+Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form → 0.87-test.2 **46** pencere, **94** form.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
@@ -405,11 +405,11 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/chat-workspace.js:464 | düğme | Derle | istek | G34 |
 | web/chat-workspace.js:465 | düğme | Talimata çevir | istek | G34 |
 | web/chat-workspace.js:467 | düğme | Bırak | vazgeç | G39 |
-| web/cinecode-player.js:307 | düğme | 3B’yi yine dene | karar | G38 |
-| web/cinecode-player.js:363 | düğme | ▶ Sesli Oynat / Duraklat | çıktı | G35 |
-| web/cinecode-player.js:384 | düğme | ⏮ Başa sar | çıktı | G35 |
-| web/cinecode-player.js:556 | düğme | 🎬 Tablette Sesli Video Üret | karar | G38 |
-| web/cinecode-player.js:558 | düğme | Canlı stüdyoyu kapat | gezinme | G10 |
+| web/cinecode-player.js:301 | düğme | 3B’yi yine dene | karar | G38 |
+| web/cinecode-player.js:357 | düğme | ▶ Sesli Oynat / Duraklat | çıktı | G35 |
+| web/cinecode-player.js:378 | düğme | ⏮ Başa sar | çıktı | G35 |
+| web/cinecode-player.js:550 | düğme | 🎬 Tablette Sesli Video Üret | karar | G38 |
+| web/cinecode-player.js:552 | düğme | Canlı stüdyoyu kapat | gezinme | G10 |
 | web/dis-servisler.js:17 | düğme | «label» | istek | G34 |
 | web/dis-servisler.js:114 | düğme | Bağlantıyı kaldır | bağlantı | G36 |
 | web/dis-servisler.js:118 | düğme | Bağla · «…» | istek | G34 |
@@ -488,20 +488,20 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/finans.js:66 | düğme | Geri çek | vazgeç | G39 |
 | web/finans.js:101 | düğme | Finans masası | gezinme | G10 |
 | web/finans.js:174 | form | Geçmişte dene | istek | G34 |
-| web/flow.js:42 | düğme | Geri al | vazgeç | G39 |
-| web/flow.js:52 | düğme | Yine de yerleştir (kırpılır) | istek | G34 |
-| web/flow.js:56 | düğme | Klibi çıkar | istek | G34 |
-| web/flow.js:83 | düğme | İstemi kopyala | çıktı | G35 |
-| web/flow.js:84 | düğme | Klibi getir | istek | G34 |
-| web/flow.js:85 | düğme | Gerek yok | vazgeç | G39 |
-| web/flow.js:99 | düğme | … · … · … sn | istek | G11 |
-| web/flow.js:105 | düğme | Flow klibi değil | vazgeç | G39 |
-| web/flow.js:117 | düğme | Geri al (Flow’un özgün sesi) | vazgeç | G39 |
-| web/flow.js:123 | düğme | Tamam | vazgeç | G39 |
-| web/flow.js:136 | düğme | Şimdilik değil | vazgeç | G39 |
-| web/flow.js:147 | düğme | Anahtarı bağla | bağlantı | G36 |
-| web/flow.js:152 | düğme | Şimdilik değil | vazgeç | G39 |
-| web/flow.js:162 | düğme | Bu ay devam et | vazgeç | G39 |
+| web/flow.js:70 | düğme | Geri al | vazgeç | G39 |
+| web/flow.js:80 | düğme | Yine de yerleştir (kırpılır) | istek | G34 |
+| web/flow.js:84 | düğme | Klibi çıkar | istek | G34 |
+| web/flow.js:113 | düğme | İstemi kopyala | çıktı | G35 |
+| web/flow.js:118 | düğme | Klibi getir | istek | G34 |
+| web/flow.js:119 | düğme | Gerek yok | vazgeç | G39 |
+| web/flow.js:133 | düğme | … · … · … sn | istek | G11 |
+| web/flow.js:139 | düğme | Flow klibi değil | vazgeç | G39 |
+| web/flow.js:151 | düğme | Geri al (Flow’un özgün sesi) | vazgeç | G39 |
+| web/flow.js:157 | düğme | Tamam | vazgeç | G39 |
+| web/flow.js:170 | düğme | Şimdilik değil | vazgeç | G39 |
+| web/flow.js:181 | düğme | Anahtarı bağla | bağlantı | G36 |
+| web/flow.js:186 | düğme | Şimdilik değil | vazgeç | G39 |
+| web/flow.js:196 | düğme | Bu ay devam et | vazgeç | G39 |
 | web/gel005.js:30 | form | Çalışma ilkelerimi yeni sürüm olarak kaydet | ayar | G37 |
 | web/gel005.js:107 | form | Kaynaklarda ara (isteğe bağlı) | istek | G34 |
 | web/gel005.js:125 | düğme | Bu kaynağı Atlas’a kaydet | istek | G34 |
@@ -733,49 +733,49 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/telefon.js:319 | düğme | Bildirimleri aç | bağlantı | G36 |
 | web/yedek.js:36 | form | Parolayı değiştir / Parolayı kaydet | bağlantı | G36 |
 | web/yedek.js:67 | düğme | · Buraya geri yükle / · Şifreli dosya olarak indir | çıktı | G35 |
-| web/index.html:50 | düğme | Görevler #open-tasks | gezinme | G10 |
-| web/index.html:51 | düğme | Eserler #open-works | gezinme | G10 |
-| web/index.html:52 | düğme | Meczup’un Hafızası #open-guide | gezinme | G10 |
-| web/index.html:53 | düğme | Esin Atlası #open-atlas | gezinme | G10 |
-| web/index.html:54 | düğme | Gelişim #open-development | gezinme | G10 |
-| web/index.html:55 | düğme | Yayın takvimi #open-publication | gezinme | G10 |
-| web/index.html:58 | düğme | Durum kontrol ediliyor… #atelier-live-status | gezinme | G10 |
-| web/index.html:59 | düğme | Model durumu… #model-status | gezinme | G10 |
-| web/index.html:67 | düğme | Bağlan | bağlantı | G36 |
-| web/index.html:75 | düğme | Yeni QR oluştur #create-phone-pairing | bağlantı | G36 |
-| web/index.html:79 | düğme | Adresi kaydet #save-phone-remote | bağlantı | G36 |
-| web/index.html:82 | düğme | Telefon erişimini kaldır #revoke-phone-pairing | bağlantı | G36 |
-| web/index.html:83 | düğme | Kapat | gezinme | G10 |
-| web/index.html:91 | düğme | Meczup | gezinme | G10 |
-| web/index.html:92 | düğme | Onay 0 | gezinme | G10 |
-| web/index.html:96 | düğme | ☀Bugün #open-today | gezinme | G10 |
-| web/index.html:112 | düğme | ← Tüm odalar #back-to-rooms | gezinme | G10 |
-| web/index.html:112 | düğme | Odayla konuş #room-chat | gezinme | G10 |
-| web/index.html:112 | düğme | Kampanyalar #room-marketing | gezinme | G10 |
-| web/index.html:112 | düğme | Performans #room-analysis | gezinme | G10 |
-| web/index.html:112 | düğme | Eser muhasebesi #room-ledger | gezinme | G10 |
-| web/index.html:116 | düğme | Meczup #graph-hub | gezinme | G10 |
-| web/index.html:130 | düğme | Sohbet et · iş ver #agent-chat | gezinme | G10 |
-| web/index.html:146 | düğme | Meczup’la konuş | gezinme | G10 |
-| web/index.html:147 | düğme | Notlar | gezinme | G10 |
-| web/index.html:148 | düğme | − #meczup-close | gezinme | G1 |
-| web/index.html:150 | düğme | MeczupSohbeti aç #meczup-peek | gezinme | G1 |
-| web/index.html:155 | düğme | Kaydet | istek | G34 |
-| web/index.html:161 | düğme | ⚙Ayarlar #open-settings | gezinme | G10 |
-| web/index.html:167 | düğme | Telefonu eşleştir #pair-phone | bağlantı | G36 |
-| web/index.html:188 | düğme | ZIP yedeği al #device-backup | bağlantı | G36 |
-| web/index.html:189 | düğme | Sunucuyu durdur #device-stop | bağlantı | G36 |
-| web/index.html:192 | düğme | Bağlantılar #open-connections | gezinme | G10 |
-| web/index.html:193 | düğme | Google raporları #open-google-reports | gezinme | G10 |
-| web/index.html:194 | düğme | Kurallar ve kurulum #open-setup | gezinme | G10 |
-| web/index.html:195 | düğme | Yönetim #open-management | gezinme | G10 |
-| web/index.html:196 | düğme | Haftalık plan #open-weekly | gezinme | G10 |
-| web/index.html:197 | düğme | Gündem ve Fırsatlar #open-bulletin | gezinme | G10 |
-| web/index.html:203 | düğme | Tümü | gezinme | G10 |
-| web/index.html:203 | düğme | Onaylar | gezinme | G10 |
-| web/index.html:208 | düğme | Kapat #desk-close | gezinme | G10 |
-| web/index.html:64 | form | #login | bağlantı | G7 |
-| web/index.html:70 | pencere | #phone-pairing | sonraki · M17 | G5 |
-| web/index.html:83 | form | #? | sonraki · M17 | G8 |
-| web/index.html:153 | form | #note-form | istek | G9 |
-| web/index.html:206 | pencere | #desk-dialog | sonraki · M17 | G5 |
+| web/index.html:51 | düğme | Görevler #open-tasks | gezinme | G10 |
+| web/index.html:52 | düğme | Eserler #open-works | gezinme | G10 |
+| web/index.html:53 | düğme | Meczup’un Hafızası #open-guide | gezinme | G10 |
+| web/index.html:54 | düğme | Esin Atlası #open-atlas | gezinme | G10 |
+| web/index.html:55 | düğme | Gelişim #open-development | gezinme | G10 |
+| web/index.html:56 | düğme | Yayın takvimi #open-publication | gezinme | G10 |
+| web/index.html:59 | düğme | Durum kontrol ediliyor… #atelier-live-status | gezinme | G10 |
+| web/index.html:60 | düğme | Model durumu… #model-status | gezinme | G10 |
+| web/index.html:68 | düğme | Bağlan | bağlantı | G36 |
+| web/index.html:76 | düğme | Yeni QR oluştur #create-phone-pairing | bağlantı | G36 |
+| web/index.html:80 | düğme | Adresi kaydet #save-phone-remote | bağlantı | G36 |
+| web/index.html:83 | düğme | Telefon erişimini kaldır #revoke-phone-pairing | bağlantı | G36 |
+| web/index.html:84 | düğme | Kapat | gezinme | G10 |
+| web/index.html:92 | düğme | Meczup | gezinme | G10 |
+| web/index.html:93 | düğme | Onay 0 | gezinme | G10 |
+| web/index.html:97 | düğme | ☀Bugün #open-today | gezinme | G10 |
+| web/index.html:113 | düğme | ← Tüm odalar #back-to-rooms | gezinme | G10 |
+| web/index.html:113 | düğme | Odayla konuş #room-chat | gezinme | G10 |
+| web/index.html:113 | düğme | Kampanyalar #room-marketing | gezinme | G10 |
+| web/index.html:113 | düğme | Performans #room-analysis | gezinme | G10 |
+| web/index.html:113 | düğme | Eser muhasebesi #room-ledger | gezinme | G10 |
+| web/index.html:117 | düğme | Meczup #graph-hub | gezinme | G10 |
+| web/index.html:131 | düğme | Sohbet et · iş ver #agent-chat | gezinme | G10 |
+| web/index.html:147 | düğme | Meczup’la konuş | gezinme | G10 |
+| web/index.html:148 | düğme | Notlar | gezinme | G10 |
+| web/index.html:149 | düğme | − #meczup-close | gezinme | G1 |
+| web/index.html:151 | düğme | MeczupSohbeti aç #meczup-peek | gezinme | G1 |
+| web/index.html:156 | düğme | Kaydet | istek | G34 |
+| web/index.html:162 | düğme | ⚙Ayarlar #open-settings | gezinme | G10 |
+| web/index.html:168 | düğme | Telefonu eşleştir #pair-phone | bağlantı | G36 |
+| web/index.html:189 | düğme | ZIP yedeği al #device-backup | bağlantı | G36 |
+| web/index.html:190 | düğme | Sunucuyu durdur #device-stop | bağlantı | G36 |
+| web/index.html:193 | düğme | Bağlantılar #open-connections | gezinme | G10 |
+| web/index.html:194 | düğme | Google raporları #open-google-reports | gezinme | G10 |
+| web/index.html:195 | düğme | Kurallar ve kurulum #open-setup | gezinme | G10 |
+| web/index.html:196 | düğme | Yönetim #open-management | gezinme | G10 |
+| web/index.html:197 | düğme | Haftalık plan #open-weekly | gezinme | G10 |
+| web/index.html:198 | düğme | Gündem ve Fırsatlar #open-bulletin | gezinme | G10 |
+| web/index.html:204 | düğme | Tümü | gezinme | G10 |
+| web/index.html:204 | düğme | Onaylar | gezinme | G10 |
+| web/index.html:209 | düğme | Kapat #desk-close | gezinme | G10 |
+| web/index.html:65 | form | #login | bağlantı | G7 |
+| web/index.html:71 | pencere | #phone-pairing | sonraki · M17 | G5 |
+| web/index.html:84 | form | #? | sonraki · M17 | G8 |
+| web/index.html:154 | form | #note-form | istek | G9 |
+| web/index.html:207 | pencere | #desk-dialog | sonraki · M17 | G5 |

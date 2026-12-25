@@ -73,11 +73,11 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 |---|---|---|
 | D1 | 16 ve 22 Aralık kararları günlükte yoktu | ADR-029, ADR-030 (23 Aralık) |
 | D2 | İki incelemenin özeti depoda yoktu | Bu dosya ve [15 Aralık özeti](2026-12-15-kurulum-oncesi-inceleme.md) (23 Aralık) |
-| D3 | Geçilmiş kararların yanında "geçti" yazmıyor | Açık |
-| D4 | Eski yer ve sürüm anlatan belgeler | Açık |
+| D3 | Geçilmiş kararların yanında "geçti" yazmıyor | Yazıldı (25 Aralık) |
+| D4 | Eski yer ve sürüm anlatan belgeler | Bugünkü hâle çekildi (25 Aralık) |
 | D5 | Denemede kalan işlerde "Tamam" yazıyordu | Kaldırıldı (23 Aralık) |
-| D6 | PR #56'nın açıklaması, eski dal ve kayıtlar | Açık |
-| D7 | Aynı sürüm adıyla farklı kod | Açık; sonraki aday 0.87-test.2 |
+| D6 | PR #56'nın açıklaması, eski dal ve kayıtlar | Açıklama güncellendi (25 Aralık); dal ve kayıtlar sahibin onayını bekler |
+| D7 | Aynı sürüm adıyla farklı kod | 0.87-test.2, kod 92 (25 Aralık) |
 
 ## Sıra (sahip 23 Aralık'ta onayladı)
 0. D1, D2, D5; sonra A16 ve A15.
@@ -88,4 +88,4 @@ Durum sütunu iş bitince güncellenir. "Açık" = denemesi bugün kalıyor.
 5. ~~B9'un kalanı, C14, C15~~ (ADR-036); ~~ajan birleştirme (36 → 30, `test_ajan_birlesimi.py`), B6, C1–C3, C7, C13~~ (ADR-037; kalan üç kontrol ve iki eski kusur ADR-038); ~~B7~~ (ADR-039), ~~C5~~ (ADR-040); ~~gündem paylaşımı~~ (ADR-041); ~~C16–C18, A17~~ (ADR-042). 5. adım bitti.
 6. ~~Paylaşım kartı sohbetten de yönetilir~~ (ADR-043), ~~C11~~ (ADR-044), ~~B8'in görsel kısmı ve C8~~ (ADR-046).
 7. ~~Model açıkken de önce kendi hafızası ve taraması (`test_once_kendisi.py`)~~ (ADR-047); ~~C9~~ (ADR-048); ~~C10~~ (ADR-049, ADR-050). 7. adım bitti.
-8. Kapanış: D3, D4, D6, D7; 0.87-test.2, CI, imzasız APK, kurulum, S29 kabulü.
+8. Kapanış: ~~D3, D4, D7, 0.87-test.2, 0.86-test.2 geçiş denemesi (`migrate_086.py`)~~; D6'nın dal ve kayıt kısmı, CI, imzasız APK, kurulum, S29 kabulü.

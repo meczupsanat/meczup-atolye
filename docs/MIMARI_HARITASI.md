@@ -47,14 +47,14 @@ Haricî platformlar / modeller
 
 ## Çalışma verisi ve cihaz sınırı
 - SQLite ve eser dosyaları yerel saklanır; Android uygulamasının özel `Meczup` veri alanı ve masaüstündeki `veri` dizini kaynak koddan ayrıdır.
-- Güncel 0.64 yedekleme; yerel arşiv/manifest/şifreli yedek ve boş hedefe geri yükleme davranışına yöneliktir. Sırlar/eşleştirme belirteçleri taşınmaz.
+- Yedek her gece kendiliğinden, sahibin parolasıyla şifreli alınır; yeni cihazda aynı parolayla bulunur ve boş kuruluma yerinde açılır. Şifresiz yedek yoktur. Sırlar/eşleştirme belirteçleri taşınmaz.
 - Telefon ana sunucuyla aynı ağa bağlanır ve daha sınırlı bir yönetim yüzeyi kullanır. Telefonun canlı mali/özel veri alanlarına erişimi olmadığını gerçek cihazda da sınamak gerekir.
 - Bir dosyanın adı kimlik değildir: sürüm, kaynak özetleri, görev/teslim ID'si ve hak kaydı korunur.
 
 ## Teknik yetenek / garanti ayrımı
 - **Teknik olarak kodlanmış:** yerel PCM, SRT/VTT, A/B/C önizleme, DOCX dönüşümü, eser ve dosya kayıtları, onay çizgisi, rutinler ve paketler.
 - **Testte geçmiş:** önceki sürüm raporları ve seçili regresyonlar — test edilen SHA ve veri türüyle sınırlıdır.
-- **İlk fiziksel kabul:** 0.64 tablete kuruldu; açıldı ve önceki kayıtlar kullanıcıya göre yerindedir.
+- **Fiziksel kabul:** kurulu sürüm ve kabul durumu [project-state.json](../project-state.json) `current.installed_on_device` ve `current.user_device_acceptance` alanlarındadır. (İlk cihaz açılışı 0.64'tü.)
 - **Açık:** gerçek Eşik yaratıcı kesiti ve güfte senkronu, telefonun yeni sürüm akışı, gerçek kitap/ekip kabulü, Android şifreli restore, final video renderı, gerçek hesap/sağlayıcı doğrulaması.
 
 ## Değişiklik disiplinleri

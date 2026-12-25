@@ -1,6 +1,22 @@
 {
  "aciklama": "Yol haritası 23: sahibe görünen sürüm notları. Masa yeni sürümün ilk açılışında 'Bu sürümde ne değişti' penceresini bir kez gösterir. Satırlar sahibin dilinde yazılır: ne değişti, ona ne kazandırdı. Geliştirici ayrıntısı docs/surumler/<sürüm>.md içinde kalır.",
  "surumler": {
+  "0.87-test.2": [
+   "Meczup sözünün hangi işe ve hangi esere olduğunu anlıyor; emin değilse yeni iş açmak yerine soruyor.",
+   "Bir soruya önce kendi hafızasına ve açık kaynaklara bakarak cevap veriyor; Gemini’ye en son gidiyor.",
+   "Kota dolduğunda da konuşabiliyorsun: bildiğini söylüyor, bilmediğine bakıp dönüyor.",
+   "Kapak, afiş ve paylaşım kartını Atölye kendisi çiziyor; çizim için uygulamanın ekranda açık olması gerekiyor.",
+   "Bir haber için tek paylaşım kartı geliyor; Meczup nerede söyleyeceğini seçiyor, her yere ayrı metin yazıyor.",
+   "Paylaşım kartını sohbetten de yönetebiliyorsun: “Threads’i çıkar”, “X’inki daha kısa olsun”.",
+   "Aynı kişi birden çok sahnedeyse her sahneye aynı tarif gidiyor; gelen klibin karesi sonrakine örnek oluyor.",
+   "Altyazıda söylenen kelime parlıyor; zamanı kayarsa sohbetten söyleyip düzeltebiliyorsun.",
+   "Kitabının metni ücretsiz modele ve paylaşıma gitmiyor; bunun için kitabı önce kendi eserine yüklemen gerekiyor.",
+   "Dinî hüküm taşıyan yazı, güven vermiş olsan bile önce senin onayına geliyor.",
+   "Oda haritası ekranın en geniş yeri; Meczup sohbeti haritanın üstünde açılan, taşınabilen bir pencere.",
+   "Gece yedeğini yeni bir tablette aynı parolayla geri açabiliyorsun; parolayı Meczup soruyor.",
+   "Kabul üç adıma indi; gerisini Atölye sen çalışırken kendisi işaretliyor.",
+   "Bundan sonraki sürümleri Bugün’deki “Güncelle” ile kurabiliyorsun; imza parolası yalnız ilk seferde soruluyor."
+  ],
   "0.87-test.1": [
    "Oda haritası ekranın en geniş yeri; Meczup sohbeti haritanın üstünde açılan, taşınabilen bir pencere.",
    "İş verdiğinde ara rapor gelmiyor; sonuç, işi verdiğin sohbete geliyor ve her işin tek onayı var.",

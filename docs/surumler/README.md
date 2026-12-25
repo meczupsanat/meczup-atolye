@@ -2,7 +2,11 @@
 
 ## Aktif 0.87 adayı
 
-[0.87-test.1 · Kurulum öncesi düzeltmeler: L1–L21 ve L23](0.87-test.1.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 91). İmza ve tablete kurulum sahipte.
+[0.87-test.2 · 22 Aralık incelemesinin eksikleri kapandı](0.87-test.2.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 92). İmza ve tablete kurulum sahipte.
+
+## Kurulmadan geçilen 0.87-test.1
+
+[0.87-test.1 · Kurulum öncesi düzeltmeler: L1–L21 ve L23](0.87-test.1.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 91). Kurulmadı ve kurulmayacak (ADR-030).
 
 ## Kurulu 0.86 sürümü
 

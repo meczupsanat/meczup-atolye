@@ -116,11 +116,11 @@ ve kur/kaynak notuyla ayrıdır. Banka mutabakatı/ödeme aktarımı otomatik ya
 
 ## Yedekle, dene ve taşı
 
-1. Güncellemeden önce mevcut kurulumdan ZIP al; uygulamayı kaldırma. Anahtarı
+1. Güncellemeden önce gece yedeğinin alındığına bak; uygulamayı kaldırma. Anahtarı
    güvenli imzalama ortamında tut. Farklı imzalı/imzasız APK doğrudan güncelleme değildir.
-2. Eser merkezi **Özel yedek** ile düz ZIP veya en az 10 karakterli parolayla
-   AES-256-GCM özel yedek oluştur. Tarayıcı yolu 128 MB; büyük düz ZIP için
-   Android Ayarlar veya masaüstü streaming yolu. Parola yedekte/depoda saklanmaz.
+2. Atölye yedeği kendisi alır: her gece, seçtiğin parolayla şifreli. Elle yedek gerekirse
+   Ayarlar → Sunucu ve yedekleme aynı parolayla şifreli `.meczup` dosyası verir;
+   şifresiz yedek yoktur. Parola yedekte/depoda saklanmaz.
 3. Arşivi deneme esere ekleyip **deneme doğrulaması** yap: manifest, SHA-256,
    SQLite ve tahmini alan denetlenir. Eski manifest­siz ZIP desteklenir.
 4. Yeni/boş Android kurulumda yedeği seç, normal ZIP için parolayı boş bırak;

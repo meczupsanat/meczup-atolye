@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.87-test.1",
-    "version_code": 91,
+    "version": "0.87-test.2",
+    "version_code": 92,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
     "acceptance_level": "automated_python_browser_migration_ci_verified_device_acceptance_pending",
     "base_source_commit": "1fe81610a0ce71e974bbc4b8e700d7f298792f17",
     "source_application_commit": null,
     "branch": "fix/kurulum-oncesi-20261216",
-    "release_record": "docs/surumler/0.87-test.1.md",
+    "release_record": "docs/surumler/0.87-test.2.md",
     "open_acceptance": "docs/SON_HAL.md",
     "signed_package": {
       "sha256": null,
@@ -29,8 +29,8 @@
       },
       "python": "2152 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
       "browser": "63 senaryo, gerçek Chrome + Playwright (run_browser.py)",
-      "migration": "0.64 ve 0.83 (test.4 310dfd6, test.1 bee4ebb) → güncel, CI'da; temiz kurulumda 351 tablo (22 Aralık ölçümü)",
-      "android": "İmzasız APK her push'ta CI'da (android-unsigned.yml); kurulacak APK 0.87-test.1, bu dalın son yeşil koşusundaki meczup-unsigned-build",
+      "migration": "0.64, 0.83 (test.4 310dfd6, test.1 bee4ebb) ve 0.86-test.2 (1f2f6e9, bce5ef4) → güncel, CI'da; temiz kurulumda 367 tablo (25 Aralık ölçümü)",
+      "android": "İmzasız APK her push'ta CI'da (android-unsigned.yml); kurulacak APK 0.87-test.2, bu dalın son yeşil koşusundaki meczup-unsigned-build",
       "source_checks": "check_project_memory (sayılar, tarih ve kurulu sürüm dahil), check_personal_coverage, node --check, ekran_envanteri"
     },
     "user_device_acceptance": {
@@ -44,7 +44,7 @@
       "version_code": 90,
       "reported_by": "kullanıcı",
       "date": "2026-12-10",
-      "note": "MatePad; sahip kendi anahtarıyla imzaladı. 11 Aralık'ta temiz kuruldu. Kabul sihirbazı S6'da durdu. Kurulu olan main'deki 0.86-test.2 adayıdır; 0.87-test.1 (PR #56) henüz kurulmadı."
+      "note": "MatePad; sahip kendi anahtarıyla imzaladı. 11 Aralık'ta temiz kuruldu. Kabul sihirbazı S6'da durdu. 0.86-test.2 adı iki kod taşıdı (1f2f6e9, bce5ef4); hangisinin kurulu olduğu kesin değil, geçiş ikisiyle de sınanır. 0.87-test.2 (PR #56) henüz kurulmadı."
     }
   },
   "pointers": {
@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "23 Aralık: 0.87-test.1 kurulmayacak; eksikler fix/kurulum-oncesi-20261216 dalında (PR #56) docs/incelemeler/2026-12-22-butun-ve-eksikler.md sırasıyla kapanıyor (ADR-030). A14, A12, A7 (1a), A1–A6, A13 (1b) ve A8–A11, C6 (1c) bitti (ADR-031). 2. adım bitti: B13, C12, C4 (ADR-032), B10, B11, B12 ve B8'in \"önce kendi aracın\" kuralı (ADR-033; B8'in görsel kısmı 6. adımda). 3. adım bitti: B5, B9 (ADR-034). 4. adım bitti: B1–B4 ve modelsiz söylenen kararın sorulması (ADR-035). 5. adımın ilk parçası bitti: B9'un kalanı, sonradan sorulan karar Onay'da, C14, C15 (ADR-036). İkinci parçası bitti: ajan birleştirme (36 → 30), B6, C1–C3, C7, C13 (ADR-037). Üçüncü parçası bitti: B7 (ADR-039), C5 (ADR-040). Son parçası bitti: gündem paylaşımı (ADR-041), C16–C18, A17 (ADR-042). 6. adımdan biten: paylaşım kartı sohbetten de yönetilir (ADR-043), C11 (ADR-044), modelsiz cevabın beş eksiği (ADR-045), B8'in görsel kısmı ve C8 (ADR-046); 6. adım kapandı. 7. adımdan biten: model açıkken de önce kendi hafızası ve taraması (ADR-047), C9 (ADR-048). Sıradaki: C10 ve kapanış. Bitince 0.87-test.2, imza ve kurulum (sahip), S29 kabul.",
+  "next_action": "25 Aralık: 22 Aralık incelemesinin bütün eksikleri (A, B, C, D) kapandı (ADR-030–050); sürüm 0.87-test.2 (kod 92), dal fix/kurulum-oncesi-20261216, PR #56. 0.87-test.1 kurulmadan geçildi. Sıradaki: CI yeşil ve imzasız APK → sahibin onayıyla Termux'ta imza ve kurulum → S29 kabulü. Esin taraması dalı ile #16, #18, #20, #22, #43 kayıtları sahibin onayını bekler.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

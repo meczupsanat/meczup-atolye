@@ -938,6 +938,12 @@
    "pencere": 46,
    "form": 94,
    "not": "2026-12-22 sürüm yükseltmesi; ekran değişmedi, sayılar L20 sonrasıyla aynı."
+  },
+  {
+   "sürüm": "0.87-test.2",
+   "pencere": 46,
+   "form": 94,
+   "not": "2026-12-25 sürüm yükseltmesi."
   }
  ]
 }

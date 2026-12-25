@@ -1,7 +1,7 @@
 # GEL-026 — Mimari Evrim, Sıfır Gereksiz Manuel Adım, Kendi Kendini Geliştiren Hafıza ve Esin Planı
 
 **Tarih:** 6 Aralık 2026  
-**Durum:** **Planlandı — `GEL-026-A4` (`66d087e`), `M10` (`6aad311`) ve `M11 + M25` kodlanıp doğrulandı; kalan `docs/SON_HAL.md` 8f (`M12`–`M21`) tamamlandıktan hemen sonra `GEL-026-A1..A3` ve `GEL-026-B..D` APK imzalama/kurulumdan önce kodlanacak**  
+**Durum:** *(Geçti: hepsi 0.86-test.2'de kodlandı, bkz. [SON_HAL](../SON_HAL.md) 8f.)* **Planlandı — `GEL-026-A4` (`66d087e`), `M10` (`6aad311`) ve `M11 + M25` kodlanıp doğrulandı; kalan `docs/SON_HAL.md` 8f (`M12`–`M21`) tamamlandıktan hemen sonra `GEL-026-A1..A3` ve `GEL-026-B..D` APK imzalama/kurulumdan önce kodlanacak**  
 **Dal / PR:** `docs/son-hal-plani-20261203` (PR #49)  
 **Hedef:** Yalnız kişisel Meczup Atölye (`ADR-013`, `K15` uyarınca çok-kullanıcılı ticari SaaS/abonelik kodu yok; kişisel ekonomik özgürlük ve üretim hatları kişisel Atölye yeteneği olarak kodlanır).
 
