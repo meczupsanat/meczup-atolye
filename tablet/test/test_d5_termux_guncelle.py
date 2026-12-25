@@ -164,6 +164,8 @@ class TermuxUpdateTests(unittest.TestCase):
     def test_r11_fingerprint_formats_are_read(self):
         spaced = ' '.join(self.cert[i:i + 2].upper() for i in range(0, 64, 2))
         for line in (f'Signer (minSdkVersion=24, maxSdkVersion=2147483647) certificate SHA-256 digest: {self.cert}',
+                     f'V2 Signer: certificate SHA-256 digest: {self.cert}',
+                     f'V3.1 Signer (minSdkVersion=33): certificate SHA-256 digest: {spaced}',
                      f'Signer #1 certificate SHA-256 digest: {spaced}\r',
                      'Signer #1 certificate SHA-256 digest: ' + ':'.join(self.cert[i:i + 2] for i in range(0, 64, 2))):
             _exe(self.bin / 'apksigner', 'if [[ $1 == sign ]]; then out=""; prev=""; for a in "$@"; do [[ $prev == --out ]] && out=$a; prev=$a; done; '
