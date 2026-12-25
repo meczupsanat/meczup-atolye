@@ -217,6 +217,11 @@ def once(database, message, *, onceki='', dosyalar=True):
     if arama.disari and not yayin:
         _tazele(database, message, arama)
     text, whole = modelsiz._bul(database, message, onceki, dosyalar, arama)
+    if text.startswith(('Şöyle demiştin', 'Sana şöyle demiştim')):
+        import anlama
+        with database() as db:
+            if anlama.an(message, anlama.isler(db))['bulunan']:
+                return None  # getirdiği işi soruyor ("kedi yazısında ne anlatmıştın?"): işin metni zaten istemde
     if text.startswith('Şöyle demiştin'):
         with database() as db:
             whole = whole and not _sonradan_degisti(db, message, text)

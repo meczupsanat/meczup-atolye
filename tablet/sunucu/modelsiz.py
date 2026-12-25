@@ -375,7 +375,7 @@ def konusma(db, message, now=None):
             if not answer or soru_mu(answer):
                 continue  # kendi sorusu cevap değildir
         if said_by_me:
-            if turn['model'] in ('Kayıttan', 'Yerel') or turn['mode'] == 'local':
+            if turn['model'] in ('Kayıttan', 'Yerel') or turn['mode'] == 'local' or str(body).startswith('Tamam, başlıyorum'):
                 continue
             quote = studio.clip(' '.join(str(body).split()), 500)
         else:

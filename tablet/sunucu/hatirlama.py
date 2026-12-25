@@ -184,10 +184,11 @@ def gun(stamp):
 
 
 def _kisa(row, soz, cevap):
+    import tekrar
     out = {'tarih': gun(row['created'])}
     if row['message']:
         out['sahip'] = studio.clip(' '.join(str(row['message']).split()), soz)
-    if row['answer'] and row['model'] != chain_voice.RESULT:
+    if row['answer'] and row['model'] not in (chain_voice.RESULT, tekrar.KAYITTAN):  # kayıttan cevap (gider, dosya, haber) sorulmadan taşınmaz
         out['sen'] = studio.clip(' '.join(str(row['answer']).split()), cevap)
     return out
 
