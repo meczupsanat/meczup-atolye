@@ -996,6 +996,10 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     if room == 'Kurgu':
         import flow_requests  # S26: Flow'da üretilecek sahneler ayrı satırla (yerelde ayrıştırılır, 0 token)
         envelope['flow_sahne_istegi'] = flow_requests.STAGE_RULE
+        import sahne_kisi  # C10a: eserde ve serisinde tarif edilmiş kişiler yeni sahnede de aynı kalır
+        kayitli = sahne_kisi.kart(db, work)
+        if kayitli:
+            envelope['kayitli_kisiler'] = kayitli
         envelope['vurgu_karesi'] = production_quality.EMPHASIS_RULE  # GEL-026-C5: yayın öncesi ölçülür
     if room == 'Müzisyen':
         import suno_music  # 6v: Suno'da üretilecek müzik ayrı satırla; söz sahipten birebir (Atölye ekler)
@@ -2138,7 +2142,9 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
         # Flow yuvalarıyla kendiliğinden kurulur (eski köprü var olmayan bir tabloya bakıyordu, hiç çalışmıyordu).
         try:
             import flow_requests
-            opened = flow_requests.from_stage(db, root, work_id, job_row['id'], stage_text)
+            said = db.execute('SELECT last_feedback FROM hierarchy_chains WHERE run=?', (run_id,)).fetchone()
+            opened = flow_requests.from_stage(db, root, work_id, job_row['id'], stage_text,
+                                              soz=(said['last_feedback'] if said else '') or contract.get('goal', ''))
             product_jobs += ['Flow'] * len(opened or [])
             if opened:
                 tool_bridge_notes.append(f"Flow’da üretilecek {len(opened)} sahne: istemler Bugün’de kart olarak hazır.")

@@ -27,6 +27,34 @@ async function flowCopy(text) {
   }
 }
 
+// C10a: aynı kişinin önceki sahnedeki karesi. Yeni düğme yok: kare, istem kopyalanınca bir kez cihaza iner.
+const flowKareIndi = new Set();
+function flowExamples(request) {
+  const box = element('div', '', 'flow-card-examples');
+  for (const one of request.ornekler) {
+    const from = one.sahne ? one.sahne + ' klibinden' : 'senin görselinden';
+    const note = element('span', `${one.ad}: ${from}. Bu kareyi Flow’a istemle birlikte ekle.`);
+    const img = element('img');
+    img.alt = `${one.ad} örnek kare`;
+    workThumb(one.asset).then(url => {
+      if (url) { img.src = url; box.append(img, note); return; }
+      note.textContent = `${one.ad}: örnek karesi tablette, bu kartta.`;  // telefon eser dosyasını indiremez
+      box.append(note);
+    });
+  }
+  return box;
+}
+
+async function flowTakeExamples(request) {
+  if (typeof isPhone !== 'undefined' && isPhone) return false;
+  const fresh = (request.ornekler || []).filter(one => !flowKareIndi.has(one.asset));
+  for (const one of fresh) {
+    await downloadWorkAsset(one.asset, `ornek-${one.ad}.jpg`.replace(/[^\p{L}\p{N}.-]+/gu, '-'));
+    flowKareIndi.add(one.asset);
+  }
+  return fresh.length > 0;
+}
+
 function flowRequestCard(request, refresh, {showWork = false} = {}) {
   const card = element('article', '', 'flow-card');
   card.dataset.flowRequest = request.id;
@@ -79,8 +107,14 @@ function flowRequestCard(request, refresh, {showWork = false} = {}) {
     }
     await refresh();
   });
-  card.append(prompt, file,
-    studioButton('İstemi kopyala', async () => { await flowCopy(request.prompt); notify('İstem kopyalandı; Flow’a yapıştır.'); }),
+  card.append(prompt, file);
+  if (request.ornekler?.length) card.append(flowExamples(request));
+  card.append(
+    studioButton('İstemi kopyala', async () => {
+      await flowCopy(request.prompt);
+      const took = await flowTakeExamples(request);
+      notify('İstem kopyalandı; Flow’a yapıştır.' + (took ? ' Örnek kare de indi, istemle birlikte ekle.' : ''));
+    }),
     studioButton('Klibi getir', () => file.click()),
     studioButton('Gerek yok', async () => {
       await api('/api/flow-istek', {action:'cancel', id:request.id});

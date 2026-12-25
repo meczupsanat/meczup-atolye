@@ -225,6 +225,8 @@ def isler(db, conversation='meczup'):
     if not (chain_keeper._has(db, 'chain_results') and chain_keeper._has(db, 'hierarchy_chains')):
         return []
     since = chain_keeper._iso(datetime.now(timezone.utc) - timedelta(days=chain_keeper.REPLY_DAYS))
+    klipte = {r[0] for r in db.execute("SELECT DISTINCT work FROM flow_requests WHERE source='kurgu' AND state IN ('bekliyor','uyumsuz') AND created>=?", (since,))} \
+        if chain_keeper._has(db, 'flow_requests') else set()
     rows = db.execute("""SELECT c.run,c.work,c.goal,c.state,c.revision_round,w.title,r.round,r.created
         FROM hierarchy_chains c JOIN works w ON w.id=c.work
         LEFT JOIN chain_results r ON r.run=c.run AND r.round=(SELECT MAX(round) FROM chain_results x WHERE x.run=c.run)
@@ -238,6 +240,7 @@ def isler(db, conversation='meczup'):
         out.append({'run': row['run'], 'round': row['round'], 'work': row['work'], 'goal_id': row['goal'],
                     'goal': chain_voice._goal_text(db, row['goal']), 'title': row['title'], 'state': row['state'],
                     'created': row['created'] or '', 'etiket': is_adi(db, row['run']),
+                    'planda': row['state'] == 'product' and row['work'] in klipte and place == conversation,  # C10a: Flow kliplerini bekleyen sahne planı düzeltilebilir
                     'hazir': fresh and row['state'] in (*chain_keeper.AWAITING, 'approved', 'product'),
                     'bekliyor': fresh and row['state'] in chain_keeper.AWAITING and row['created'] >= since
                     and place == conversation})
@@ -1258,7 +1261,7 @@ def _eylem(db, istek, message, item, conversation, *, soz='', kayit=None, extra=
         extra = str(message).strip() if istek == 'revise' else read[1] if read[0] == istek else None
     return {'kind': istek, 'extra': extra, 'message': message, 'run': item['run'], 'round': item['round'] or 1,
             'work': item['work'], 'goal': item['goal_id'], 'hedef': item.get('goal', ''), 'etiket': item['etiket'],
-            'conversation': conversation, 'soz': soz, 'kayit': kayit, 'hazir': item['hazir'], 'state': item['state']}
+            'conversation': conversation, 'soz': soz, 'kayit': kayit, 'hazir': item['hazir'] or istek == 'revise' and item.get('planda', False), 'state': item['state']}
 
 
 def _araya_soz_girdi(db, pending, conversation):
@@ -1332,6 +1335,17 @@ def karar(db, message, conversation='meczup', *, kesin=False):
             return None if kesin else {**_eylem(db, 'revise', text, item, conversation, extra=bold['extra']),
                                        'room': bold.get('room', '')}
     want = (known, text if known == 'revise' else None, True) if known and pending else _iste(db, text, found, kesin, pending)
+    if not known and not found['bulunan'] and not (want and want[2]):  # C10a: sahne planına ya da sahnedeki kişiye söylenen
+        import sahne_kisi
+        to = {i['run']: sahne_kisi.plana_mi(db, i['work'], text) for i in items if i.get('planda') or i['bekliyor']}
+        kisi = [i for i in items if to.get(i['run']) == 'kisi'] or [i for i in items if not pending and to.get(i['run']) == 'sahne']
+        plan = [i for i in items if to.get(i['run'])]
+        if kisi:  # "Nuri daha genç olsun", "üçüncü sahne gece olsun"
+            want, pending = ('revise', text, True), kisi
+        elif not pending and plan:  # "klibi düzelt, …": klipler beklenirken yeni iş açılmaz, plan düzelir
+            asked = _iste(db, text, found, kesin, plan)
+            if asked and asked[0] == 'revise' and asked[2]:
+                want, pending = asked, plan
     if not want:
         return None
     istek, extra, emin = want

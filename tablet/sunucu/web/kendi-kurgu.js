@@ -85,6 +85,36 @@ function resultVideo(film) {
 
 // C8 (ADR-046): Ressam'ın çizimi açık ekranda yapılır. Sunucuda sıradaki kare varsa çizilir, JPEG geri yollanır.
 let cizimSuruyor = false;
+// C10a: yerleşen Flow klibinin ortasından bir kare (FFmpeg'siz cihaz); sonraki sahnede aynı kişiye örnek olur.
+async function klipKaresi({video: asset, an, en, boy}) {
+  const url = URL.createObjectURL(await fetchAssetBlob(asset, 'video/mp4'));
+  const video = document.createElement('video');
+  try {
+    video.muted = true; video.playsInline = true; video.preload = 'auto';
+    const bekle = (olay, sure = 15000) => new Promise((tamam, olmadi) => {
+      const saat = setTimeout(() => olmadi(new Error('Klip bu cihazda açılamadı.')), sure);
+      video.addEventListener(olay, () => { clearTimeout(saat); tamam(); }, {once: true});
+      video.addEventListener('error', () => { clearTimeout(saat); olmadi(new Error('Klip bu cihazda açılamadı.')); }, {once: true});
+    });
+    const acildi = bekle('loadeddata');
+    video.src = url;
+    await acildi;
+    const geldi = bekle('seeked');
+    video.currentTime = Math.min(an, Math.max(0, (video.duration || an) - .1));
+    await geldi;
+    const canvas = document.createElement('canvas');
+    canvas.width = en; canvas.height = boy;
+    canvas.getContext('2d').drawImage(video, 0, 0, en, boy);
+    for (const kalite of [.9, .75, .6]) {
+      const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', kalite));
+      if (blob && blob.size <= 2 * 1024 * 1024) return blob;
+    }
+    throw new Error('Kare hazırlanamadı.');
+  } finally {
+    video.removeAttribute('src'); video.load();
+    URL.revokeObjectURL(url);
+  }
+}
 async function siradakiniCiz() {
   if (cizimSuruyor || document.hidden || !token) return;
   cizimSuruyor = true;
@@ -93,10 +123,15 @@ async function siradakiniCiz() {
       const {istek} = await api('/api/cizim');
       if (!istek) break;
       try {
-        const {ciz} = await import('/cizim.js');
-        let img = null;
-        if (istek.kare.gorsel) img = await createImageBitmap(await fetchAssetBlob(istek.kare.gorsel.asset));
-        const blob = await ciz(istek.kare, img);
+        let blob;
+        if (istek.kare.video) {
+          blob = await klipKaresi(istek.kare);
+        } else {
+          const {ciz} = await import('/cizim.js');
+          let img = null;
+          if (istek.kare.gorsel) img = await createImageBitmap(await fetchAssetBlob(istek.kare.gorsel.asset));
+          blob = await ciz(istek.kare, img);
+        }
         const cevap = await fetch(queryPath('/api/cizim-sonuc', {id: istek.id, no: istek.no}),
           {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream'}, body: blob});
         if (!cevap.ok) throw new Error((await cevap.json().catch(() => ({}))).error || 'Çizim kaydedilemedi.');

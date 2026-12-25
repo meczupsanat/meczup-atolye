@@ -332,7 +332,7 @@ def initialize(db):
         id TEXT PRIMARY KEY, tur TEXT NOT NULL, hedef TEXT NOT NULL, work TEXT NOT NULL, tarif TEXT NOT NULL, state TEXT NOT NULL,
         asset TEXT NOT NULL DEFAULT '[]', hata INTEGER NOT NULL DEFAULT 0, neden TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, updated TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS cizim_sahne(konu TEXT PRIMARY KEY, parcalar TEXT NOT NULL, created TEXT NOT NULL);
-    """)  # state: hazirlanacak · bekliyor · cizildi · cizilemedi
+    """)  # state: hazirlanacak · kesilecek (klibin karesi, FFmpeg'le) · bekliyor · cizildi · cizilemedi
 
 
 def _anahtar(words):
@@ -635,7 +635,7 @@ def kart_iste(db, asset, title, body, platform, look, *, work='', sanat_mi=False
 def hazirla(database, root):
     """Arka plan turu: sırası gelen kartın görselini bulur (ağ, kilit dışında). Kartın sahnesi bilinmiyorsa kart yazıyla kalır, model çağrılmaz."""
     with database() as db:
-        row = db.execute("SELECT * FROM cizim_istek WHERE state='hazirlanacak' ORDER BY created LIMIT 1").fetchone()
+        row = db.execute("SELECT * FROM cizim_istek WHERE state='hazirlanacak' AND tur='kart' ORDER BY created LIMIT 1").fetchone()
     if not row:
         return False
     recipe = json.loads(row['tarif'])
@@ -701,6 +701,8 @@ def teslim(database, root, identity, no, raw):
         photo = one.get('gorsel')
         if row['tur'] == 'kart':
             saved = _karti_degistir(db, root, row['hedef'], raw)
+        elif one.get('video'):  # C10a: yerleşen klibin karesi
+            saved = project_center.save_file(db, root, row['work'], re.sub(r'[^a-z0-9]+', '-', work_context.folded(one['baslik'])).strip('-') + '.jpg', raw, 'Kurgu', 'Video Kurgucusu')
         else:
             stem = re.sub(r'[^a-z0-9]+', '-', work_context.folded(one['baslik'] or ' '.join(recipe['konu']))).strip('-')[:40] or 'cizim'
             turn = db.execute('SELECT COUNT(*) FROM cizim_istek WHERE hedef=? AND created<?', (row['hedef'], row['created'])).fetchone()[0]
@@ -716,7 +718,10 @@ def teslim(database, root, identity, no, raw):
         files = sorted([*files, {**(saved or {}), 'no': no}], key=lambda f: f['no'])
         done = len(files) == len(recipe['kareler'])
         db.execute('UPDATE cizim_istek SET asset=?,state=?,updated=? WHERE id=?', (json.dumps(files, ensure_ascii=False), 'cizildi' if done else 'bekliyor', studio.stamp(), identity))
-        if done and row['tur'] != 'kart':
+        if done and one.get('video'):
+            import sahne_kisi
+            sahne_kisi.geldi(db, row, saved['asset'])
+        elif done and row['tur'] != 'kart':
             _surdur(db, row['hedef'].partition(':')[0])
     return {'ok': True}
 

@@ -2064,6 +2064,8 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
 .chat-panel .meczup-dialogue-turn.is-notice { border-left: 3px solid var(--warn, #c9963b); }
 .flow-card-note { flex: 1 1 100%; margin: 0; font-size: .82rem; line-height: 1.4; }
 .flow-card-prompt { flex: 1 1 100%; min-height: 5.5rem; font: .82rem/1.45 ui-monospace, monospace; resize: vertical; }
+.flow-card-examples { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .82rem; line-height: 1.4; }
+.flow-card-examples img { height: 7rem; width: auto; max-width: 45%; border-radius: 6px; }
 .flow-card-warn { border-color: var(--warn, #c9963b); }
 .flow-card-done { background: transparent; }
 .flow-card button, .flow-unmatched button, .acceptance-card button { min-height: 48px; }

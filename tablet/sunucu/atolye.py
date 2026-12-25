@@ -54,6 +54,7 @@ import tek_kart  # Yol haritası 20: aynı olay tek kartta
 import onay_sayisi  # L7 (K3): tek onay sayısı
 import ajan_birlesimi  # ADR-030, madde 6
 import ajan_isleri  # L7 (K9): ajan kartında ajana verilen iş
+import sahne_kisi  # C10a: sahneler arasında aynı kişi
 import kart_sohbet  # ADR-043: paylaşım kartı sohbetten de yönetilir
 import kart_gorunum  # Yol haritası 21: görülüp geçilen kart
 import guncelleme  # Yol haritası 24: tek dokunuşla güncelleme
@@ -2341,6 +2342,7 @@ def kurgu_tick():
 
     def run():
         try:
+            sahne_kisi.tur(database, asset_root())  # C10a: yerleşen klibin karesi, kişinin tarifi
             while kurgu_cycle():
                 pass
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:

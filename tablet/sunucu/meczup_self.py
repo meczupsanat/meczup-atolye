@@ -443,11 +443,11 @@ def strip_labels(text):
 
 
 # L8 (Ö32): Suno/Flow istek satırları iş ve kart açar; sohbette ham hâliyle görünmez (kartı ayrıca gelir).
-_PRODUCTION = re.compile(r'^[ \t]*[-*•]?[ \t]*\**[ \t]*(?:SUNO|FLOW)[ \t]*\**[ \t]*(?:→|->)[^\n]*\n?', re.I | re.M)
+_PRODUCTION = re.compile(r'^[ \t]*[-*•]?[ \t]*\**[ \t]*(?:SUNO|FLOW|KARAKTER)[ \t]*\**[ \t]*(?:→|->)[^\n]*\n?', re.I | re.M)
 
 
 def hide_production_lines(text):
-    """`SUNO → …` / `FLOW → …` satırlarını çıkarır (kod bloğu dışında). Satır yoksa metin aynen döner."""
+    """`SUNO → …` / `FLOW → …` / `KARAKTER → …` satırlarını çıkarır (kod bloğu dışında). Satır yoksa metin aynen döner."""
     raw = str(text or '')
     if not _PRODUCTION.search(raw):
         return text

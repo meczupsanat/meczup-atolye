@@ -35,7 +35,7 @@ PAYLOAD = '\n'.join([
 ])
 _TAG = re.compile(r'([⟦\[]{1,2})\s*(kaydet|sor)\s*\|', re.IGNORECASE)
 _HEADS = re.compile(
-    r'^(\s*(?:[-*•>]\s*)?(?:\*\*)?\s*)(?=(?:KARAR|İHTİYAÇ|IHTIYAC|İhtiyaç|E[\s-]?POSTA|KAPAK|NİŞ|NIS|SEÇİLEN|SECILEN|'
+    r'^(\s*(?:[-*•>]\s*)?(?:\*\*)?\s*)(?=(?:KARAR|KARAKTER|İHTİYAÇ|IHTIYAC|İhtiyaç|E[\s-]?POSTA|KAPAK|NİŞ|NIS|SEÇİLEN|SECILEN|'
     r'MAĞAZA|MAGAZA|ÜRÜN\s*ADI|URUN\s*ADI|X\s*DİZİSİ|X\s*DIZISI|ALINTI\s*KARTI|KESİT|KESIT|VURGU|KLİŞE|KLISE|YIKIM|'
     r'KAYNAK\s*DÜNYA|DOĞRULA|DOGRULA|TEŞHİS|TESHIS|FLOW|SUNO|ÖNGÖRÜ|ONGORU|ÖNERİ|ONERI|ANAYASA|GÖZDEN\s*KAÇAN|CESUR\s*YOL|KANIT|'
     r'\d{1,2}\s*/\s*\d{1,2})\b)', re.IGNORECASE | re.MULTILINE)
