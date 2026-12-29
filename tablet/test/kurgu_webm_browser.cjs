@@ -64,12 +64,12 @@ finally:fx.doCleanups()
   await page.locator('details[data-work-other] > summary').click();
   await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
   await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
-  await page.getByText('KURGU-03 · İz ve Gölge · üç konuşmacı · Video Kurgucusu',{exact:true}).click();
-  await page.getByText(/Değerlendirme bekliyor · KURGU-03/).click();
-  await page.getByText('KURGU-03 · Çıktılar ve teknik kanıt · Hazır',{exact:true}).click();
+  await page.getByText('Kaba kurgu · İz ve Gölge · üç konuşmacı · Video Kurgucusu',{exact:true}).click();
+  await page.getByText(/Değerlendirme bekliyor · Kaba kurgu/).click();
+  await page.getByText('Kaba kurgu · Çıktılar ve teknik kanıt · Hazır',{exact:true}).click();
   await page.getByRole('button',{name:'Sesli kaba kurgu önizlemesini aç',exact:true}).click();
   const frame=page.locator('.kurgu-preview');
-  await frame.getByText('KURGU-04 · Yerel WebM video denemesi · gerçek ses',{exact:true}).click();
+  await frame.getByText('Yerel WebM video denemesi · gerçek ses',{exact:true}).click();
   assert.equal(await frame.getByRole('button',{name:'Yerelde gerçek WebM video kaydet · 320×180'}).count(),1,
    'Chromium fixture must support a real WebM+Opus export');
   await frame.getByRole('button',{name:'Yerelde gerçek WebM video kaydet · 320×180'}).click();
@@ -175,10 +175,10 @@ finally:fx.doCleanups()
   await page.locator('details[data-work-other] > summary').click();await page.getByText('Ses, altyazı ve kurgu',{exact:true}).click();
   await page.getByText('Kayıtlı videoyu izle ve düzeltme yaz',{exact:true}).click();
   await page.getByRole('button',{name:'Kaydedilmiş gerçek WebM’yi aç ve izle'}).click();
-  const videoPlayer=page.locator('video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]');
+  const videoPlayer=page.locator('video[aria-label="Kaydedilmiş WebM inceleme oynatıcısı"]');
   await videoPlayer.waitFor({state:'visible'});
   await page.waitForFunction(()=>{
-    const player=document.querySelector('video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]');
+    const player=document.querySelector('video[aria-label="Kaydedilmiş WebM inceleme oynatıcısı"]');
     return player && player.readyState>=1 && player.videoWidth===320 && player.videoHeight===180;
   });
   const playedTime=await videoPlayer.evaluate(async video=>{
@@ -243,7 +243,7 @@ finally:fx.doCleanups()
   const returnToPlay=page.getByRole('button',{name:'Oynatıcıyı kapat'});
   await returnToPlay.click();
   await page.waitForFunction(()=>!document.querySelector(
-    'video[aria-label="KURGU-06 kaydedilmiş WebM inceleme oynatıcısı"]'));
+    'video[aria-label="Kaydedilmiş WebM inceleme oynatıcısı"]'));
 
 
   // KURGU-07: chosen, human-confirmed SRT appears in REAL FFmpeg-decoded
@@ -258,13 +258,13 @@ finally:fx.doCleanups()
   await page.locator('details[data-work-other] > summary').click();
   await page.getByRole('button',{name:'Ekip akışı',exact:true}).click();
   await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
-  await page.getByText('KURGU-03 · İz ve Gölge · üç konuşmacı · Video Kurgucusu',{exact:true}).click();
-  await page.getByText(/Değerlendirme bekliyor · KURGU-03/).click();
-  await page.getByText('KURGU-03 · Çıktılar ve teknik kanıt · Hazır',{exact:true}).click();
+  await page.getByText('Kaba kurgu · İz ve Gölge · üç konuşmacı · Video Kurgucusu',{exact:true}).click();
+  await page.getByText(/Değerlendirme bekliyor · Kaba kurgu/).click();
+  await page.getByText('Kaba kurgu · Çıktılar ve teknik kanıt · Hazır',{exact:true}).click();
   await page.getByRole('button',{name:'Sesli kaba kurgu önizlemesini aç',exact:true}).click();
   const captionFrame=page.locator('.kurgu-preview');
-  await captionFrame.getByText('KURGU-04 · Yerel WebM video denemesi · gerçek ses',{exact:true}).click();
-  await captionFrame.getByText('KURGU-07 · Gerçek videoya zaman kodlu altyazı işle · isteğe bağlı',{exact:true}).click();
+  await captionFrame.getByText('Yerel WebM video denemesi · gerçek ses',{exact:true}).click();
+  await captionFrame.getByText('Gerçek videoya zaman kodlu altyazı işle · isteğe bağlı',{exact:true}).click();
   await captionFrame.getByLabel('Son üç konuşmacılı kurgunun zamanlarına uyarladığım SRT')
     .setInputFiles({name:'human-final-mix.srt',mimeType:'application/x-subrip',
       buffer:Buffer.from(srtText,'utf8')});

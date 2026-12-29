@@ -299,7 +299,8 @@ def _finance(db, since):
     posted = 0
     for row in db.execute("SELECT id,headline,day FROM finance_reports WHERE state='hazir' AND seen=0 AND created>=?",
                           (since,)).fetchall():
-        message = f"Günlük piyasa özeti hazır ({row['day']}): {row['headline']}"
+        import oda_verisi
+        message = f"Günlük piyasa özeti hazır ({oda_verisi._gun(row['day'])}): {row['headline']}"
         if post(db, f"finans:{row['id']}", line('finance', 'Piyasa', message, ask=False, agent='Makro Analist')):
             posted += 1
     return posted

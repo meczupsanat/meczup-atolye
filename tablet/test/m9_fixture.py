@@ -39,4 +39,9 @@ def seed():
                     'meczup_görevleri listesinde iki iş var; güncel_kararlar da gemini-3.1-pro-preview ile '
                     + now + ' tarihinde okundu. Çalışma tercihlerini paylaş [kural].', 'gemini',
                     'gemini-3.1-pro-preview', now))  # M27: istem etiketi de kaçıyordu (cihaz 7 Aralık)
+        # Tur 3 (G11): 0.87-test.2'nin yazdığı bildirim; son söz alttaki Meczup kutusunda da görünür.
+        db.execute("INSERT INTO meczup_conversation(id,request_id,message,answer,mode,model,shared_context,digest,created) "
+                   "VALUES(?,?,'',?,'bildirim','',0,'',?)",
+                   (atolye.studio.identifier(), atolye.studio.identifier(),
+                    'Günlük piyasa özeti hazır (2026-12-28): Gümüş günü %-9,63 ile kapattı', atolye.studio.stamp()))
     return {'phone': f.address, 'admin': fx.address, 'code': f.code, 'token': atolye.TOKEN, 'works': ['Eşik']}

@@ -30,11 +30,11 @@ finally:fx.doCleanups()
  await page.getByRole('heading',{name:'Durum',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('meczup-ux-events')),null);
  await page.locator('details[data-work-other] > summary').click();
- await page.getByText('Ses, altyazı ve kurgu',{exact:true}).click();await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();await page.getByText('elle yap · ajan deneme okuması',{exact:true}).click();
+ await page.getByText('Ses, altyazı ve kurgu',{exact:true}).click();await page.getByText('Sesinden sahne planı',{exact:true}).click();await page.getByText('elle yap · ajan deneme okuması',{exact:true}).click();
  await page.getByLabel('Onaylı ses teslimi ve sürümü',{exact:true}).selectOption(info.source.source_job);await page.getByLabel('Kaynak giriş (saniye)',{exact:true}).fill('3');await page.getByLabel('Kaynak çıkış (saniye)',{exact:true}).fill('15');
  await page.getByLabel('Sahne planı brifi',{exact:true}).fill(info.source.brief);
  await page.getByRole('button',{name:'Sesi yerelde oku ve sahne planını kaydet',exact:true}).click();
- await page.waitForFunction(()=>document.body.textContent.includes('KURGU-01 · esik-ornek-v2.wav'));
+ await page.waitForFunction(()=>document.body.textContent.includes('Ses planı · esik-ornek-v2.wav'));
  const docs=page.locator('details').filter({has:page.locator(':scope > summary',{hasText:'Metin ve belge'})});await docs.locator(':scope > summary').click();
  await docs.getByLabel('Düzenlenebilir metin',{exact:true}).fill('Örnek bölüm.\nSürüme bağlı cümle.');await docs.getByRole('button',{name:'Yeni metin sürümünü kaydet',exact:true}).click();await docs.getByText('Kaydedildi.',{exact:true}).waitFor();
  // M13: düğme yok; metin geçmişi bölüm açıkken olayla yerinde yenilenir (açık bölüm kapanmaz).

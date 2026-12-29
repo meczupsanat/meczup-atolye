@@ -3,7 +3,7 @@
 // Audio-Envelope (Zarf) Reactive Amber Lamp, and FFmpeg-Free Offline Sound .webm Recorder.
 
 async function fetchAssetBlob(assetId, expectedMime = '') {
-  const resp = await fetch(queryPath('/api/eser-indir', {id: assetId}), {
+  const resp = await sunucuyaSor(queryPath('/api/eser-indir', {id: assetId}), {
     headers: {Authorization: 'Bearer ' + token}
   });
   if (!resp.ok) throw new Error('Sahne medya dosyası yüklenemedi (' + assetId.slice(0, 8) + ').');
@@ -163,7 +163,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated, auto = null
     });
     let rawWavBuffer = null;
     if (spec.audio_asset) {
-      const resp = await fetch(queryPath('/api/eser-indir', {id: spec.audio_asset}), {
+      const resp = await sunucuyaSor(queryPath('/api/eser-indir', {id: spec.audio_asset}), {
         headers: {Authorization: 'Bearer ' + token}
       });
       if (resp.ok) {
@@ -523,7 +523,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated, auto = null
         const blob = new Blob(chunks, {type: blobType});
         if (!blob.size) throw new Error('Kayıt boş çıktı; cihaz WebView video kodlayıcısı bu çözünürlüğü desteklememiş olabilir.');
         recStatus.textContent = (blobType === 'video/mp4' ? 'MP4' : 'WebM') + ' video esere ve Kurgu Teslimler klasörüne arşivleniyor…';
-        const uploadResp = await fetch(
+        const uploadResp = await sunucuyaSor(
           queryPath('/api/cinecode-webm', {work: work.id, storyboard: board.id, ...(spec.version ? {version: spec.version} : {})}),
           {
             method: 'POST',
@@ -534,8 +534,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated, auto = null
             body: await blob.arrayBuffer()
           }
         );
-        const saved = await uploadResp.json();
-        if (!uploadResp.ok) throw new Error(saved.error || 'Video arşivlenemedi.');
+        const saved = await cevapOku(uploadResp, true, 'Video arşivlenemedi.');
         if (!auto) notify(saved.notice || 'Sesli 2.5D video esere kaydedildi.');
         recStatus.textContent = 'Tamamlandı: ' + (saved.video?.name || '25d-sahne') + (saved.station ? ' · ' + saved.station : '');
         if (onUpdated) await onUpdated(board.id);

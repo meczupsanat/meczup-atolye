@@ -2516,3 +2516,13 @@ body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; i
   .desk-chat:not(.is-open) > #chat-dock-slot { flex: none; }
   body:not(.phone) .desk-rail { --open-width: calc(100vw - 54px); }
 }
+
+/* Tur 3 (17): İşler penceresinde yürüyen ekip işleri; ajan kartındaki satırın aynısı. */
+#team-jobs { display: grid; gap: .4rem; margin-top: .6rem; }
+#team-jobs:empty { display: none; }
+#team-jobs .agent-job { display: flex; justify-content: space-between; align-items: center; gap: .8rem; min-height: 48px; padding: .5rem .8rem; text-align: left;
+  background: #223040; border: 1px solid #4b5b65; border-radius: 12px; }
+#team-jobs .agent-job > span { min-width: 0; overflow-wrap: anywhere; }
+#team-jobs .agent-job > small { flex: none; color: var(--gold); }
+/* Tur 3 (18): kendi ajanı olmayan yer, ona bakan ajanın adının altında. */
+.graph-label > small { display: block; font-size: 1em; }

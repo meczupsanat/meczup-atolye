@@ -59,7 +59,7 @@ finally:
       await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
     };
     await open();
-    await page.getByText('KURGU-01 · Sesinden sahne planı',{exact:true}).click();
+    await page.getByText('Sesinden sahne planı',{exact:true}).click();
     await page.getByText('elle yap · ajan deneme okuması',{exact:true}).click();
     await page.getByLabel('Onaylı ses teslimi ve sürümü',{exact:true}).selectOption(info.data.source_job);
     await page.getByLabel('Kaynak giriş (saniye)',{exact:true}).fill('3');
@@ -73,11 +73,11 @@ finally:
     });
     const run=page.getByRole('button',{name:'Sesi yerelde oku ve sahne planını kaydet',exact:true});
     await run.click();await run.waitFor({state:'visible'});await assert.doesNotReject(()=>run.click());
-    await page.waitForFunction(()=>document.body.textContent.includes('KURGU-01 · esik-ornek-v2.wav'));
+    await page.waitForFunction(()=>document.body.textContent.includes('Ses planı · esik-ornek-v2.wav'));
     assert.equal(bodies.length,2);assert.deepEqual(bodies[0],bodies[1]);
     await page.getByText('Ajan değerlendirmeleri',{exact:true}).click();
-    await page.getByText('KURGU-01 · esik-ornek-v2.wav · Video Kurgucusu',{exact:true}).click();
-    await page.getByText(/Değerlendirme bekliyor · KURGU-01/).click();
+    await page.getByText('Ses planı · esik-ornek-v2.wav · Video Kurgucusu',{exact:true}).click();
+    await page.getByText(/Değerlendirme bekliyor · Ses planı/).click();
     await page.getByText('Ses okuma kanıtı ve sahne zaman çizelgesi',{exact:true}).click();
     await page.getByText('Diğer · geliştirici kanıtı',{exact:true}).click();
     const download=page.waitForEvent('download');await page.getByRole('button',{name:'Ölçüm kaydını indir',exact:true}).click();
@@ -98,7 +98,7 @@ finally:
     }
     // The same persisted result is reachable after a new page/session render.
     await page.reload();await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
-    await open();await page.getByText('KURGU-01 · esik-ornek-v2.wav · Video Kurgucusu',{exact:true}).waitFor();
+    await open();await page.getByText('Ses planı · esik-ornek-v2.wav · Video Kurgucusu',{exact:true}).waitFor();
     const publications=await api('/api/yayin');assert.equal(publications.entries.length,0);
     assert.deepEqual(errors,[]);
     console.log('PASS: normal evaluation form; approved v2 PCM 3–15 seconds; timed scene rationale; JSON download; lost response one run; reload persists; zero publications/providers');

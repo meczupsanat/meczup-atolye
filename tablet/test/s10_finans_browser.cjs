@@ -81,7 +81,7 @@ finally:fx.doCleanups()
   await lab.locator('summary').click();
   await lab.getByRole('button',{name:'Geçmişte dene',exact:true}).click();
   await lab.locator('li',{hasText:'10/30 gün'}).waitFor();
-  assert.match(await lab.locator('li').first().textContent(),/strateji %.*al ve tut %.*işlem/);
+  assert.match(await lab.locator('li').first().textContent(),/strateji [+−]?%.*al ve tut [+−]?%.*işlem/);
   if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+'/s10-masa.png'});
   await page.locator('#desk-close').click();
   // Tamam: kart Bugün'den kalkar.

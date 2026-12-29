@@ -199,10 +199,8 @@ def fmt(value, digits=2):
 def fmt_change(key, value):
     if value is None:
         return '—'
-    sign = '+' if value > 0 else ''
-    if is_rate(key):
-        return f'{sign}{fmt(value, 2)} puan'
-    return f'{sign}%{fmt(value, 2)}'
+    sign = '+' if value > 0 else '−' if value < 0 else ''
+    return f'{sign}{fmt(abs(value), 2)} puan' if is_rate(key) else f'{sign}%{fmt(abs(value), 2)}'
 
 
 # ------------------------------------------------------------------ veri çekme (ağ, işlem dışında)

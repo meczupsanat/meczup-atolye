@@ -57,9 +57,9 @@ METHODS = {
     'Sosyal Medya Koordinatörü': 'Mecraya göre yayın sırasını, içerik biçimini ve kontrol adımını planla. Başlık, paylaşım metni ve '
                                 'yayın öncesi kontrol listesi hazırla.',
     'YouTube': 'YouTube uzun/Shorts başlığı, çok dilli SRT izleri, kapak, seri listesi ve görünürlük adımını hazırla.',
-    'Instagram': 'Reels dikey kadrajı, ilk saniye görsel kancası ve açıklama ritmini hazırla.',
+    'Instagram': 'Reels dikey kadrajı, ilk saniye görsel kancası ve açıklama ritmini hazırla. Facebook Sayfası istenirse ona kendi metnini yaz.',
     'TikTok': 'Dikey kesit akışı, altyazı güvenli alanı ve gelen kutusu teslim metnini hazırla.',
-    'X': '280 karakter sınırı içinde özlü anlatı, görsel/kesit eşleşmesi ve seri dizisini hazırla.',
+    'X': '280 karakter sınırı içinde özlü anlatı, görsel/kesit eşleşmesi ve seri dizisini hazırla. Threads istenirse ona, en çok 500 karakterle, kendi metnini yaz.',
     'Kampanya Stratejisti': 'Eserin ruhuna uygun organik tanıtım, PR ve ölçülebilir kampanya hipotezi kur.',
     'SEO ve GEO Uzmanı': 'Çok dilli arama niyeti, başlık/açıklama terimleri ve keşfedilebilirlik yapısını düzenle.',
     'Reklam ve Bütçe Uzmanı': 'Otomatik harcama yapmadan bütçe tavanlı, zarar sınırlı medya/reklam planı oluştur. Mobil uygulamada vitrini, '

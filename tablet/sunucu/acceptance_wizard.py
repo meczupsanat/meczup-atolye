@@ -684,7 +684,7 @@ def report(db, session_id=None):
                 for e in errs:
                     out.append('  - Hata kaydı: ' + e)
         out.append('')
-    out.append('_Atölye S16 kabul sihirbazının raporu; sürüm, cihaz ve zaman kendiliğinden eklendi._')
+    out.append('_Atölye kabul sihirbazının raporu; sürüm, cihaz ve zaman kendiliğinden eklendi._')
     return {'session': row['id'], 'markdown': '\n'.join(out), 'progress': p}
 
 
@@ -704,7 +704,7 @@ def _draft(db, row, a):
     if errs:
         body += ['', '**Bu adım sırasında hata kaydına düşenler**', *(f'- {e}' for e in errs),
                  '(Ayrıntılı taslak: Yönetim → Hata kaydı → Hata taslağı)']
-    body += ['', '_Atölye S16 kabul sihirbazından taslak. Göndermeden önce gözden geçir._']
+    body += ['', '_Atölye kabul sihirbazından taslak. Göndermeden önce gözden geçir._']
     return {'step': s['id'], 'title': title, 'body': '\n'.join(body), 'state': a['draft'] or 'new'}
 
 

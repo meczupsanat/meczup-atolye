@@ -124,7 +124,7 @@ const chatWorkspace = (() => {
   let lastSeen;
   function meczupPeek(id, who, text) {
     byId('meczup-peek').firstElementChild.textContent = who;
-    byId('meczup-peek-text').textContent = text;
+    byId('meczup-peek-text').textContent = ekranMetni(text);
     if (lastSeen !== undefined && lastSeen !== id && !meczupIsOpen()) byId('desk-bottom').classList.add('is-new');
     lastSeen = id;
   }

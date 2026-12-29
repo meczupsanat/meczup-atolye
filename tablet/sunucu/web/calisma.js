@@ -336,12 +336,10 @@ async function uploadWorkAsset(work, file, signal) {
   }
   let requests=workUploadRequests.get(file);if(!requests){requests=new Map();workUploadRequests.set(file,requests);}
   if(!requests.has(work))requests.set(work,newRequestId());
-  const response = await fetch(queryPath('/api/eser-dosya', {work, name:file.name,request_id:requests.get(work)}), {
+  const response = await sunucuyaSor(queryPath('/api/eser-dosya', {work, name:file.name,request_id:requests.get(work)}), {
     method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file, signal
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result;
+  return cevapOku(response);
 }
 
 async function showWork(id) {
@@ -2351,7 +2349,7 @@ async function downloadWorkAsset(id, name) {
     window.AtolyeFiles.postMessage(JSON.stringify({asset:id, name}));
     return;
   }
-  const response = await fetch(queryPath('/api/eser-indir', {id}), {headers:{Authorization:'Bearer ' + token}});
+  const response = await sunucuyaSor(queryPath('/api/eser-indir', {id}), {headers:{Authorization:'Bearer ' + token}});
   if (!response.ok) throw new Error('Eser dosyası indirilemedi.');
   downloadBlob(await response.blob(), name);
 }
@@ -3439,7 +3437,7 @@ function evaluationControls(work, cases, models, refresh, jobs = [], includeCont
 }
 
 function kurguAudioControls(work, jobs, refresh) {
-  const section = companyDetails('KURGU-01 · Sesinden sahne planı');
+  const section = companyDetails('Sesinden sahne planı');
   section.append(element('p', 'Yerel 16-bit PCM WAV okuması; kredi ve dış servis kullanılmaz. Söz/vokal tanıma yoktur. Sahne önerisi bağımsız değerlendirme bekler.'));
   const approved = jobs.filter(job => ['Onaylandı', 'Devredildi'].includes(job.state) && job.versions[0]?.asset);
   if (!approved.length) {
@@ -3459,7 +3457,7 @@ function kurguAudioControls(work, jobs, refresh) {
     const signature = JSON.stringify(payload);
     if (pending?.signature !== signature) pending = {signature, request_id:newRequestId()};
     const result = await api('/api/ajan-kurgu01', {...payload, request_id:pending.request_id});
-    notify(result.report.readable ? 'KURGU-01 kaydedildi; bağımsız değerlendirme bekliyor.' :
+    notify(result.report.readable ? 'Sahne planı kaydedildi; bağımsız değerlendirme bekliyor.' :
       'Ses okunamadı; neden değerlendirme kaydına eklendi.', !result.report.readable);
     await refresh();
   });
@@ -3825,12 +3823,11 @@ function productionCard(quote, project, jobs) {
     const save = studioForm('Üretim sonucunu kaydet', async () => {
       const picked = file.files[0];
       if (!picked || picked.size > 256 * 1024 * 1024) throw new Error('En fazla 256 MB boyutunda bir sonuç dosyası seç.');
-      const response = await fetch(queryPath('/api/eser-dosya', {work:project.id, name:picked.name, quote:quote.id, actual:actual.value,
+      const response = await sunucuyaSor(queryPath('/api/eser-dosya', {work:project.id, name:picked.name, quote:quote.id, actual:actual.value,
         ...target.read()}), {
         method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:picked
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      await cevapOku(response);
       await showProduction(project);
     });
     save.form.append(studioField('Sonuç dosyası (birden fazla çıktı için ZIP)', file),

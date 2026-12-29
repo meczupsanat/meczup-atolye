@@ -5,14 +5,12 @@ async function flowUploadClip(request, file) {
   if (!file || !file.size || file.size > 128 * 1024 * 1024) {
     throw new Error('Flow klibi 1 bayt ile 128 MB arasında olmalı.');
   }
-  const response = await fetch(queryPath('/api/eser-dosya', {work:request.work, name:file.name, flow_request:request.id,
+  const response = await sunucuyaSor(queryPath('/api/eser-dosya', {work:request.work, name:file.name, flow_request:request.id,
     request_id:newRequestId()}), {
     method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream',
       ...(isPhone ? {'X-Meczup-Device':'phone'} : {})}, body:file
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Klip yüklenemedi.');
-  return result;
+  return cevapOku(response, true, 'Klip yüklenemedi.');
 }
 
 async function flowCopy(text) {

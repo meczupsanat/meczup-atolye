@@ -307,7 +307,7 @@ def draft(db, identity):
         '', '**İleti**', '```', row['message'], '```',
         '', '**Son adımlar**', *(f'{i}. {s}' for i, s in enumerate(steps, 1)), *([] if steps else ['—']),
         '', '**Yığın**', '```', row['stack'] or row['location'] or '—', '```',
-        '', '_Atölye S20 hata kaydından otomatik taslak; özel içerik ayıklandı. Göndermeden önce gözden geçir._',
+        '', '_Atölye hata kaydından otomatik taslak; özel içerik ayıklandı. Göndermeden önce gözden geçir._',
     ])
     db.execute("UPDATE app_errors SET state='drafted', decided=? WHERE id=?", (studio.stamp(), identity))
     return {'id': identity, 'title': title, 'body': body}

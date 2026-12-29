@@ -5,7 +5,7 @@
 
 function kurguArchiveReview(work, savedItems, history) {
   const section=companyDetails('Kayıtlı videoyu izle ve düzeltme yaz');
-  section.append(element('p','Yalnız daha önce aynı esere kaydedilmiş gerçek KURGU-04 WebM taslakları. '+
+  section.append(element('p','Yalnız daha önce aynı esere kaydedilmiş gerçek WebM video taslakları. '+
     'Video ana cihazda açılır; önce video ve üç WAV kaynağının SHA-256 bütünlüğü doğrulanır. '+
     'Kayıt izlemek veya yorum yazmak, insan kabulü, teslim onayı ya da yayın değildir.'));
   if(!work.rooms.includes('Kurgu')){
@@ -13,7 +13,7 @@ function kurguArchiveReview(work, savedItems, history) {
     return section;
   }
   if(!savedItems.length){
-    section.append(element('p','Henüz kaynak kaydı tamamlanmış WebM yok. KURGU-03 önizlemesinden gerçek WebM üret ve ayrıca esere bağla.'));
+    section.append(element('p','Henüz kaynak kaydı tamamlanmış WebM yok. Kaba kurgu önizlemesinden gerçek WebM üret ve ayrıca esere bağla.'));
     return section;
   }
   let active=null;
@@ -26,10 +26,10 @@ function kurguArchiveReview(work, savedItems, history) {
     const card=companyDetails((original?.name||'WebM taslağı')+' · '+studioDate(item.created));
     card.open=savedItems.length===1; // One saved video is directly accessible; larger lists remain compact.
     const comments=history.filter(row=>row.asset===item.asset);
-    card.append(element('p','Kaynak KURGU-03 · '+item.source_run+
+    card.append(element('p','Kaynak kaba kurgu · '+item.source_run+
       ' · SHA-256 '+item.digest+' · '+item.bytes+' bayt'),
       element('p',item.manifest?.caption?
-        'KURGU-07 · İnsan tarafından zamanlanmış, gerçek video karelerine yazılan SRT · '+
+        'İnsan tarafından zamanlanmış, gerçek video karelerine yazılan SRT · '+
         item.manifest.caption.cue_count+' satır · SRT SHA-256 '+item.manifest.caption.sha256+
         ' · doğru kelime-ses uyumu hâlâ insan denetimidir.':
         'Bu WebM kaynak kaydında gömülü SRT altyazı yok.'),
@@ -43,7 +43,7 @@ function kurguArchiveReview(work, savedItems, history) {
         {work:work.id,asset:item.asset}));
       if(!integrity.can_review||integrity.video.sha256!==item.digest)
         throw new Error('Arşivlenmiş videonun kaynak izi güncel değil.');
-      const response=await fetch(queryPath('/api/eser-indir',{id:item.asset}),
+      const response=await sunucuyaSor(queryPath('/api/eser-indir',{id:item.asset}),
         {headers:{Authorization:'Bearer '+token},cache:'no-store'});
       if(!response.ok)throw new Error('Kaydedilen video dosyası yerelde açılamadı.');
       const blob=await response.blob();
@@ -53,7 +53,7 @@ function kurguArchiveReview(work, savedItems, history) {
       const video=studioControl('video',{controls:true,preload:'metadata'});
       video.playsInline=true;
       video.style.maxWidth='100%';video.style.width='min(100%,640px)';
-      video.setAttribute('aria-label','KURGU-06 kaydedilmiş WebM inceleme oynatıcısı');
+      video.setAttribute('aria-label','Kaydedilmiş WebM inceleme oynatıcısı');
       video.src=url;
       const frame=element('div','','studio-record');
       const status=element('p','', 'studio-status');status.setAttribute('role','status');

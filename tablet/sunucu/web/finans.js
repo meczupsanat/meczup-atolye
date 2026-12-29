@@ -91,8 +91,11 @@ function financeNumber(value, digits = 2) {
 }
 
 function financeSigned(value, digits = 2) {
-  return value === null || value === undefined ? '—' : (value > 0 ? '+' : '') + financeNumber(value, digits);
+  return value === null || value === undefined ? '—' : (value > 0 ? '+' : value < 0 ? '−' : '') + financeNumber(Math.abs(value), digits);
 }
+
+// "+%3,20", "−%9,63": işaret yüzdenin önünde.
+const financeSignedPercent = value => financeSigned(value).replace(/^([+−]?)(?=\d)/, '$1%');
 
 function financeDeskLine() {
   // Finans odası sohbetinin üstünde tek satır: son rapor ve karne; masa geniş pencerede açılır.
@@ -100,7 +103,7 @@ function financeDeskLine() {
   const text = element('span', 'Piyasa masası', 'sub');
   row.append(text, studioButton('Finans masası', () => showFinanceDesk()));
   api('/api/finans-masasi').then(data => {
-    text.textContent = data.report ? 'Piyasa · ' + data.report.day + ' · ' + data.karne_line
+    text.textContent = data.report ? 'Piyasa · ' + ekranMetni(data.report.day + ' · ' + data.karne_line)
       : 'İlk rapor her sabah 08:00’den sonra kendiliğinden gelir · ' + data.karne_line;
   }).catch(error => { text.textContent = error.message; });
   return row;
@@ -124,8 +127,8 @@ function financePortfolio(p) {
     return box;
   }
   const table = element('table', '', 'finance-table finance-compare');
-  const rows = [['Meczup’un portföyü', '%' + financeSigned(p.return_pct)],
-    ['Al ve tut (hepsine eşit, dokunmadan)', p.hold_pct === null ? '—' : '%' + financeSigned(p.hold_pct)],
+  const rows = [['Meczup’un portföyü', financeSignedPercent(p.return_pct)],
+    ['Al ve tut (hepsine eşit, dokunmadan)', financeSignedPercent(p.hold_pct)],
     ['Hiç işlem yapmamak', '%' + financeNumber(0)]];
   for (const [name, value] of rows) {
     const tr = element('tr');
@@ -214,7 +217,7 @@ async function financeDesk(host) {
     table.append(head);
     for (const s of data.snapshot) {
       const rate = s.class === 'faiz';
-      const change = v => v === null || v === undefined ? '—' : rate ? financeSigned(v) + ' puan' : '%' + financeSigned(v);
+      const change = v => v === null || v === undefined ? '—' : rate ? financeSigned(v) + ' puan' : financeSignedPercent(v);
       const tr = element('tr');
       for (const cell of [s.label, s.last.toLocaleString(ekranYereli(), {maximumFractionDigits: s.last < 10 ? 4 : 2}),
         change(s.d1), change(s.w1), change(s.m1), s.rsi14 === null || s.rsi14 === undefined ? '—' : financeNumber(s.rsi14, 1), s.trend]) tr.append(element('td', String(cell)));

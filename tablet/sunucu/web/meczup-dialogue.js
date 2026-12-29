@@ -68,7 +68,7 @@ function meczupInline(text) {
 }
 function meczupMarkdown(text) {
   const box = element('div', '', 'meczup-dialogue-text meczup-md');
-  const lines = String(text || '').split('\n');
+  const lines = ekranMetni(String(text || '')).split('\n');
   let para = [], list = null;
   const flush = () => {
     if (para.length) { const p = document.createElement('p'); para.forEach((line, n) => { if (n) p.append(document.createElement('br')); p.append(meczupInline(line)); }); box.append(p); para = []; }
@@ -208,10 +208,9 @@ function meczupVoiceButton(message) {
     control.classList.add('is-working');
     control.title = 'Yazıya çevriliyor…';
     try {
-      const response = await fetch('/api/ses-yazi', {method:'POST',
+      const response = await sunucuyaSor('/api/ses-yazi', {method:'POST',
         headers:{Authorization:'Bearer ' + token, 'Content-Type':blob.type || 'audio/webm'}, body:blob});
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Ses yazıya çevrilemedi.');
+      const data = await cevapOku(response, true, 'Ses yazıya çevrilemedi.');
       put(data.text);
     } catch (error) {
       notify(error.message, true);
@@ -751,10 +750,9 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     let held = false;
     for (const file of [...chatFile.files]) {
       if (!file.size || file.size > 128 * 1024 * 1024) throw new Error('Dosya 1 bayt ile 128 MB arasında olmalı.');
-      const response = await fetch(queryPath('/api/eser-dosya', {work, name:file.name, chat_attach:'1', request_id:newRequestId()}), {
+      const response = await sunucuyaSor(queryPath('/api/eser-dosya', {work, name:file.name, chat_attach:'1', request_id:newRequestId()}), {
         method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream'}, body:file});
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      const result = await cevapOku(response);
       held = held || Boolean(result.held);
     }
     chatFile.value = '';

@@ -14,7 +14,7 @@ function kurguParseSrt(raw,durationMs) {
   if(typeof raw!=='string'||new TextEncoder().encode(raw).length>KURGU_CAPTION_MAX_BYTES)
     throw new Error('Manuel SRT en çok 16 KB UTF-8 olabilir.');
   if(!Number.isFinite(durationMs)||durationMs<=0||durationMs>120000)
-    throw new Error('KURGU-03 sesli zaman çizelgesi yok veya 120 saniyeyi aşıyor.');
+    throw new Error('Kaba kurgunun sesli zaman çizelgesi yok veya 120 saniyeyi aşıyor.');
   const normalized=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim();
   if(!normalized)throw new Error('Altyazı SRT boş.');
   const groups=normalized.split(/\n\s*\n/);
@@ -29,7 +29,7 @@ function kurguParseSrt(raw,durationMs) {
     if(!time)throw new Error('SRT satırı HH:MM:SS,mmm --> HH:MM:SS,mmm biçiminde olmalı.');
     const start_ms=kurguCaptionClock(time[1]),end_ms=kurguCaptionClock(time[2]);
     if(start_ms<previous||start_ms>=end_ms||end_ms>durationMs+1)
-      throw new Error('SRT zamanları sıralı, çakışmasız ve son KURGU-03 ses süresinde olmalı.');
+      throw new Error('SRT zamanları sıralı, çakışmasız ve kaba kurgunun son ses süresinde olmalı.');
     const text=lines.slice(2).join('\n');
     const rows=lines.slice(2);
     if(rows.some(line=>![...line].length||[...line].length>42||

@@ -59,7 +59,7 @@ def preview(db,data,root,secret):
     signature=hmac.new(secret.encode(),json.dumps(snapshot,sort_keys=True).encode(),hashlib.sha256).hexdigest()
     return {**snapshot,'approval':signature,'tool':'Gemini generateContent / inline WAV','count':1,
             'estimated_cost':None,'cost_note':(('Bilinen model fiyatı' if tariff.get('known') else 'Kayıtlı ses tarifesi')+' ve countTokens ile çağrı öncesi bütçe ayrılacak; gerçek kullanım/fatura ayrıca.' if tariff else 'Ses fiyatı/hesap kotası doğrulanamadı. Maliyet bilinmiyor; metin tarifesi ses tahsilatı sayılmaz.'),
-            'alternative':'Ücretsiz yerel KURGU-02: kullanıcı dökümünü hizala. Özel ses gönderilmez.',
+            'alternative':'Ücretsiz yerel altyazı: kullanıcı dökümünü hizala. Özel ses gönderilmez.',
             'sharing_scope':'Yalnız seçilen WAV; hafıza veya diğer eser dosyaları gönderilmez.'}
 
 

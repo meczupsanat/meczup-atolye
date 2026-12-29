@@ -265,7 +265,8 @@ def state(db):
 
 
 def _signed(value):
-    return ('+' if value > 0 else '') + f'{value:.1f}'.replace('.', ',')
+    """3.2 → "+%3,2", -9.6 → "−%9,6": işaret yüzdenin önünde."""
+    return ('+' if value > 0 else '−' if value < 0 else '') + '%' + f'{abs(value):.1f}'.replace('.', ',')
 
 
 def line(db):
@@ -274,6 +275,6 @@ def line(db):
     n = s['meczup_trades'] + s['owner_trades']
     if not n:
         return 'Sanal portföy: henüz işlem yok (Meczup’un ilk önerisiyle başlar).'
-    hold = f" · al ve tut %{_signed(s['hold_pct'])}" if s['hold_pct'] is not None else ''
-    return (f"Sanal portföy %{_signed(s['return_pct'])}{hold} · hiç işlem %0 · maliyet "
+    hold = f" · al ve tut {_signed(s['hold_pct'])}" if s['hold_pct'] is not None else ''
+    return (f"Sanal portföy {_signed(s['return_pct'])}{hold} · hiç işlem %0 · maliyet "
             f"{s['cost_cents'] / 100:.2f} $".replace('.', ',') + f' ({n} işlem)')

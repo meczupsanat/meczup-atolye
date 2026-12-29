@@ -172,7 +172,7 @@ def _s18(db, ctx):
     since = _since(ctx)
     n = _count(db, 'outcome_ledger', 'historical=0', since=since)
     if not n:
-        return WAIT, 'Karneye düşen karar henüz yok (S17 ile başlar).'
+        return WAIT, 'Karneye düşen karar henüz yok (ilk gerçek işle başlar).'
     rooms = _one(db, "SELECT COUNT(DISTINCT room) FROM outcome_ledger WHERE historical=0 AND room!='' "
                      'AND substr(created,1,19)>=?', (since[:19],)) or 0
     return OK, f'Oda karnesinde {n} kayıt · {rooms} oda.'

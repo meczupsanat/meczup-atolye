@@ -89,7 +89,7 @@ function episodeStudio(work, hub, state, refresh, episodeStatus) {
           element('p','Üst rezervasyon '+(preview.maximum_micros/1000000)+' USD · '+preview.model));
         if(preview.source.independence==='producer_not_recorded')shown.append(element('p','Üretici kaydı bağlı değil; üreticiden bağımsızlık ayrıca doğrulanmalı.'));
         for(const sample of preview.samples){
-          const response=await fetch(queryPath('/api/eser-indir',{id:sample.asset}),{headers:{Authorization:'Bearer '+token}});
+          const response=await sunucuyaSor(queryPath('/api/eser-indir',{id:sample.asset}),{headers:{Authorization:'Bearer '+token}});
           if(!response.ok)throw new Error('Denetim örneği açılamadı.');
           const received=await response.blob();const blob=new Blob([received],{type:sample.mime});if(ticket!==epoch||!shown.isConnected)return {};
           const url=URL.createObjectURL(blob);mediaURLs.push(url);
@@ -762,7 +762,7 @@ function cinecodePane(work,localFiles,container){
     card.append(
      studioButton('Burada oynat (2.5D)',async()=>{
       stageHost.replaceChildren();
-      const resp=await fetch(queryPath('/api/eser-indir',{id:board.preview_html_asset}),{headers:{Authorization:'Bearer '+token}});
+      const resp=await sunucuyaSor(queryPath('/api/eser-indir',{id:board.preview_html_asset}),{headers:{Authorization:'Bearer '+token}});
       if(!resp.ok)throw new Error('2.5D önizleme yüklenemedi.');
       const frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.srcdoc=await resp.text();
       frame.style.cssText='width:100%;height:340px;border:1px solid #2b354d;border-radius:8px;background:#05070d';

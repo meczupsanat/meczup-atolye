@@ -54,7 +54,7 @@ def register(db, publication, package, item):
     entry = item['entry']
     job = company_ops.make_job(db, {'work': entry['work'], 'room': 'analysis', 'agent': 'Performans Analisti',
         'route': 'meczup', 'explicit_room': True, 'title': 'Bölümün yayın sonrası ölçümü',
-        'brief': scope['notice'], 'origin': 'GEL-023 · bölüm yayın kararı',
+        'brief': scope['notice'], 'origin': 'Bölüm yayın kararı',
         'review_criteria': 'Gerçek video/kanal/paket kimliği, Pasifik tarih aralığı, eksik günler ve kanıt dosyalarını kontrol et. Gözlem nedensellik veya insan kabulü değildir.'})
     contract = {'scope': scope, 'entry': entry, 'file': item['file'], 'package': package}
     db.execute("INSERT INTO episode_feedback(publication,work,package,contract,job,state) VALUES(?,?,?,?,?,'waiting_public')",

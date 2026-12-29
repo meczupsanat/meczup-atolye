@@ -123,7 +123,7 @@ function notify(message, error = false) {
   const bar = !isPhone && place?.querySelector(':scope > .window-titlebar');
   if (bar) bar.after(node);
   else (place || document.querySelector('main')).prepend(node);
-  node.textContent = message;
+  node.textContent = ekranMetni(message);
   node.classList.toggle('error', error);
   node.hidden = false;
   visibleNotice = setTimeout(() => { node.hidden = true; }, 7000);
@@ -131,6 +131,43 @@ function notify(message, error = false) {
 
 function newRequestId() {
   return [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+
+// Sunucuya giden her istek buradan geçer: tarayıcının İngilizce hatası ("Failed to fetch", "Unexpected token") sahibe gitmez.
+async function sunucuyaSor(path, options) {
+  try { return await fetch(path, options); }
+  catch (error) {
+    if (error.name === 'AbortError') throw error;  // vazgeçen sahip ya da pencere
+    throw new Error('Atölye’ye ulaşılamadı. Atölye açık mı, bağlantı var mı diye bak; sonra yeniden dene.');
+  }
+}
+
+// Cevabı okur. Oturum düştüyse giriş ekranını açar. ``firlat``: hatalı cevapta nedenini söyleyip durur.
+async function cevapOku(response, firlat = true, yoksa = 'İstek tamamlanamadı.') {
+  if (response.status === 401) oturumDustu();
+  let data;
+  try { data = await response.json(); } catch {}
+  if (!data || typeof data !== 'object') throw new Error('Atölye’den beklenmeyen bir cevap geldi (' + response.status + '). Biraz sonra yeniden dene.');
+  if (!response.ok && firlat) {
+    const error = new Error(data.error || yoksa);
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+  return data;
+}
+
+function oturumDustu() {
+  if (typeof clearPhoneTeamView === 'function') clearPhoneTeamView(true);
+  token = '';
+  try { sessionStorage.removeItem('meczup-code'); } catch {}
+  if (rememberPhone) {
+    try { localStorage.removeItem('meczup-phone-code'); } catch {}
+  }
+  byId('login').hidden = false;
+  byId('workspace').hidden = true;
+  document.body.classList.remove('desk-ready');
+  connected = false;
 }
 
 async function api(path, body) {
@@ -146,20 +183,8 @@ async function api(path, body) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(path, options);
-  const data = await response.json();
-  if (response.status === 401) {
-    if (typeof clearPhoneTeamView === 'function') clearPhoneTeamView(true);
-    token = '';
-    try { sessionStorage.removeItem('meczup-code'); } catch {}
-    if (rememberPhone) {
-      try { localStorage.removeItem('meczup-phone-code'); } catch {}
-    }
-    byId('login').hidden = false;
-    byId('workspace').hidden = true;
-    document.body.classList.remove('desk-ready');
-    connected = false;
-  }
+  const response = await sunucuyaSor(path, options);
+  const data = await cevapOku(response, false);
   if (!response.ok && body && body.memory_ack !== true && String(data.error || '').startsWith('Hafıza uyarısı')) {
     // S5: a job conflicts with an approved decision; the owner may continue knowingly.
     // M8: sayfa içi onay satırı (window.confirm Android kabuğunda görünmüyordu).
@@ -222,15 +247,25 @@ const EKRAN_ETIKET = new RegExp('[ \\t]?\\[(?:kural|kurallar|karar|kararlar|ders
   + 'hafıza|hafiza|ajanlar|uzmanlaşma|karakter|policy|kapsam|[a-zçğıöşü]+(?:_[a-zçğıöşü0-9]+)+)'
   + '(?:\\s*[,;]\\s*(?:\\d+|[a-zçğıöşü_]+))*\\]', 'g');
 
+// Kurgu araçlarının iç adı (KURGU-01 …) kayıtlarda ve dosya adlarında durur; ekranda ne olduğu yazar.
+const EKRAN_KURGU = ['', 'ses planı', 'altyazı', 'kaba kurgu', 'video taslağı', 'kayıt kanıtı', 'video incelemesi', 'altyazılı video'];
+function ekranKurgu(text) {
+  return text.replace(/\bKURGU-0\d-(?=\p{L})/gu, '')
+    .replace(/(?<=^|[.!?:·]\s+)KURGU-0([1-7])\b/gm, (all, no) => EKRAN_KURGU[no][0].toUpperCase() + EKRAN_KURGU[no].slice(1))
+    .replace(/\bKURGU-0([1-7])\b/g, (all, no) => EKRAN_KURGU[no]);
+}
+
 function ekranMetni(value) {
   if (typeof value !== 'string' || !value) return value;
   let text = value
     .replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?\b/g,
       (all, day, time, zone) => ekranSaat(day + 'T' + time + (zone || (all.includes('T') ? 'Z' : '+03:00'))))
     .replace(/(?<![\w/.-])(\d{4}-\d{2}-\d{2})(?![\w/.-])/g, (all, day) => ekranGun(day))
+    .replace(/%\s?([+−-])\s?(?=\d)/g, (all, sign) => (sign === '+' ? '+' : '−') + '%')  // "%-9,63" → "−%9,63"
     .replace(/\bgemini-(?:[\w.-]*\d[\w.-]*|helium\b)/gi, id => ekranModel(id))
     .replace(/^(?:[SKDM]\d{1,2}(?:-[a-z0-9]+)?)\s+·\s+/, '')
     .replace(/\s*\((?:[SKDM]\d{1,2}(?:\s*·\s*[SKDM]\d{1,2})*)\)/g, '');
+  if (text.includes('KURGU-')) text = ekranKurgu(text);
   // Ham kimlik ve özet değeri (SHA-256) ekranda değil: " · " parçası olarak gelen kimlik düşer.
   text = text.replace(/\s*(?:(?:Paket|Kaynak|SRT|Altyazı SRT kaynağı)\s+)?SHA-256\s+[0-9a-f]{8,64}/g, '');
   // M27: model cevabına kaçan istem bölüm etiketi ("… paylaşın [kural]") ekranda değil; [1] ve [Nakarat] kalır.
@@ -248,30 +283,28 @@ async function apiAkis(path, body, onDelta) {
   if (typeof arayuzTuruKipi !== 'undefined' && arayuzTuruKipi) throw new Error(ARAYUZ_TURU_ENGEL);
   const headers = {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'};
   if (isPhone) headers['X-Meczup-Device'] = 'phone';
-  const response = await fetch(path, {method: 'POST', headers, body: JSON.stringify({...body, stream: true})});
-  if (!/ndjson/.test(response.headers.get('Content-Type') || '') || !response.body) {
-    const data = await response.json();
-    if (!response.ok) { const error = new Error(data.error || 'İstek tamamlanamadı.'); error.data = data; throw error; }
-    return data;
-  }
+  const response = await sunucuyaSor(path, {method: 'POST', headers, body: JSON.stringify({...body, stream: true})});
+  if (!/ndjson/.test(response.headers.get('Content-Type') || '') || !response.body) return cevapOku(response);
+  const yarida = () => new Error('Cevap yarıda kesildi; “Yarım kalan” satırından yeniden dene.');
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let buffer = '', result = null;
   const line = text => {
     if (!text.trim()) return;
-    const item = JSON.parse(text);
+    let item;
+    try { item = JSON.parse(text); } catch { throw yarida(); }
     if (item.delta) onDelta(item.delta);
     else if (item.done) result = item.done;
     else if (item.error) { const error = new Error(item.error); error.data = item; throw error; }
   };
   for (;;) {
-    const {value, done} = await reader.read();
+    const {value, done} = await reader.read().catch(() => { throw yarida(); });
     if (done) break;
     buffer += decoder.decode(value, {stream: true});
     let at;
     while ((at = buffer.indexOf('\n')) >= 0) { line(buffer.slice(0, at)); buffer = buffer.slice(at + 1); }
   }
   line(buffer);
-  if (!result) throw new Error('Cevap yarıda kesildi; “Yarım kalan” satırından yeniden dene.');
+  if (!result) throw yarida();
   return result;
 }
 
@@ -558,7 +591,8 @@ function render() {
     card.dataset.version = key;
     return card;
   });
-  if (!next.length) next.push(element('p', filter === 'pending' ? 'Bekleyen onay yok.' : rooms[selectedRoom].working ? 'Henüz görev yok.' : 'Bu odanın görev akışı henüz bağlı değil.', 'empty'));
+  const teamJobs = isPhone ? [] : renderTeamJobs();
+  if (!next.length && !teamJobs.length) next.push(element('p', filter === 'pending' ? 'Bekleyen onay yok.' : rooms[selectedRoom].working ? 'Henüz görev yok.' : 'Bu odanın görev akışı henüz bağlı değil.', 'empty'));
   for (const child of [...list.children]) {
     if (!next.includes(child)) child.remove();
   }
@@ -572,9 +606,14 @@ function render() {
   if (!isPhone && activeRuns > 0) activeParts.push(activeRuns + ' etkin akış');
   byId('active').textContent = activeParts.join(' · ');
   const roomPending = roomTasks.filter(task => task.state === 'Onay bekliyor').length;
-  byId('pending').textContent = roomPending + ' onay bekliyor';
+  const waiting = isPhone ? roomPending : roomApprovals(roomPending);
+  byId('pending').textContent = waiting + ' onay bekliyor';
+  if (!isPhone) {
+    const here = new Set((window.latestAgentJobs || []).filter(job => inRoom(job) && job.state === 'Onay bekliyor').map(job => job.run || job.id));
+    const elsewhere = waiting - roomPending - here.size;  // zincirin aşamaları tek onaydır
+    if (elsewhere > 0) byId('team-jobs').append(element('p', 'Onayını bekleyen ' + (elsewhere === waiting ? '' : 'öteki ') + elsewhere + ' şey Bugün’de.', 'sub'));
+  }
   if (isPhone) window.phonePendingTasks = pending;  // S9: telefonda ajan kuyruğu yalnız iş varken görünür
-  byId('open-tasks').textContent = pending ? 'İşler · ' + pending + ' onay' : 'İşler';
   if (chosenAgent) renderAgentWork(chosenAgent);
 
   const hot = key => active.some(task => key === 'Meczup' || taskBelongsToRoom(task, key));
@@ -583,6 +622,19 @@ function render() {
     node.classList.toggle('is-active', hot(key));
     node.classList.toggle('has-approval', key === 'Meczup' && pending > 0);
   }
+}
+
+// Tur 3 (G13): İşler penceresi üst çubukla aynı kaynağı okur. Sohbetten ya da Meczup zincirinden yürüyen iş de listede; onay sayısı
+// sunucunun tek sayısıdır (oda açıkken o odanın haritadaki sayısı).
+const inRoom = job => selectedRoom === 'Meczup' || job.room === selectedRoom;
+function renderTeamJobs() {
+  const jobs = (window.latestAgentJobs || []).filter(job => job.active && inRoom(job) && (filter !== 'pending' || job.state === 'Onay bekliyor'));
+  byId('team-jobs').replaceChildren(...jobs.map(job => agentJob(job)));
+  return jobs;
+}
+function roomApprovals(fallback) {
+  const live = window.latestLiveStatus || {};
+  return Number((selectedRoom === 'Meczup' ? window.latestTopApprovals?.total : live.rooms?.[selectedRoom]?.approvals) ?? fallback);
 }
 
 async function refresh() {
@@ -667,7 +719,8 @@ async function refresh() {
       if (firstConnection && typeof showMeczupChat === 'function') showMeczupChat('', false, false).catch(error => notify(error.message, true));
     }
     window.latestAgentJobs = data.agentJobs || [];  // L7 (K9): ajan kartı
-    const next = JSON.stringify([data.tasks, window.latestAgentJobs]);
+    window.latestLiveStatus = data.liveStatus || {};
+    const next = JSON.stringify([data.tasks, window.latestAgentJobs, data.approvalsTotal]);
     if (next !== signature || liveChanged) { tasks = data.tasks; signature = next; render(); }
   } catch (error) {
     byId('connection').textContent = 'Bağlantı yok';
@@ -885,6 +938,8 @@ let agentAnchor = null;
 const compactGraph = {get matches() { const width = byId('room-graph').clientWidth; return width > 0 && width < 640; }};
 const outerRooms = ['Tasarı', 'Müzisyen', 'Kurgu', 'social', 'marketing', 'analysis', 'finance', 'ledger', 'mail', 'Redaktör'];
 roomQueue = [...outerRooms];
+// Tur 3 (18): kendi ajanı olmayan paylaşım yerine hangi ajan bakar; haritada onun adının altında yazar.
+const agentPlaces = {X:'Threads', Instagram:'Facebook'};
 const agentIcons = {
   'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤',
   'Müzisyen':'♫', 'Aranjör':'♯', 'Ses Prodüktörü':'≋', 'Müzik Yayıncısı':'♬',
@@ -993,10 +1048,12 @@ function paintGraph(key, agents) {
     const icon = agentIcons[name] || '◇';
     const node = button('', () => selectAgent(name, node));
     node.className = 'graph-node agent-object';
-    node.setAttribute('aria-label', name);
+    node.setAttribute('aria-label', name + (agentPlaces[name] ? ' ve ' + agentPlaces[name] : ''));
     node.setAttribute('aria-pressed', 'false');
     if (activeAgents.has(name)) node.dataset.graphRoom = key;
-    node.append(element('span', icon, 'graph-icon'), element('span', name, 'graph-label'));
+    const label = element('span', name, 'graph-label');
+    if (agentPlaces[name]) label.append(element('small', agentPlaces[name]));
+    node.append(element('span', icon, 'graph-icon'), label);
     placeGraphNode(node, end);
     const marks = name === 'Müzisyen' ? '' : name === 'Yazar' ? 'söz · cümle · hikâye' : icon + ' · ' + icon;
     graphBranch(key, roomCenter, end, marks, index + outerRooms.length, true, name);

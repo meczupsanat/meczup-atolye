@@ -25,7 +25,7 @@ def parse_srt(raw,duration_ms):
     if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:
         raise ValueError('Zamanlı altyazı dosyası en çok 16 KB olmalı.')
     if type(duration_ms) not in (int,float) or not 0<duration_ms<=120000:
-        raise ValueError('KURGU-03 sesli zaman çizelgesi doğrulanamadı.')
+        raise ValueError('Kaba kurgunun sesli zaman çizelgesi doğrulanamadı.')
     try:
         value=raw.decode('utf-8-sig')
     except UnicodeDecodeError:
