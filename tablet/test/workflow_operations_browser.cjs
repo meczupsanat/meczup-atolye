@@ -30,6 +30,7 @@ const {chromium} = require('playwright');
       const ekranYereli = () => 'tr-TR';  // uygulamada dil.js tanımlar (L21)
       function notify(message) { byId('notice').textContent = message; }
       let requests = [], refreshed = 0, token = 'local-test';
+      const sunucuyaSor = (url, options) => fetch(url, options), cevapOku = response => response.json();  // uygulamada atolye.js tanımlar
       async function api(url, body) {
         requests.push({url, body});
         if (url === '/api/muzik-onizle') return {request_id:'music-request', approval:'music-approval',

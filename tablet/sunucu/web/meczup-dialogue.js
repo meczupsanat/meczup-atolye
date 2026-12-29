@@ -284,11 +284,12 @@ function meczupVoiceButton(message) {
 
 // Yazma alanının ipucu kutuya sığan en uzun sözdür; yarıda kesilmez (panel açılınca kutu daralır).
 const ipucuSigdir = (() => {
-  const pen = document.createElement('canvas').getContext('2d');
+  let pen;
   return (area, sozler) => {
     const fit = () => {
       if (!area.clientWidth) return;
       const style = getComputedStyle(area);
+      pen ||= document.createElement('canvas').getContext('2d');
       pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
       const room = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const next = sozler.find(soz => pen.measureText(soz).width <= room) || sozler.at(-1);

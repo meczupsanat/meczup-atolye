@@ -634,6 +634,23 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** ADR-032, ADR-041, ADR-048; 0.87-test.3; `test_t2_*`, `test_ci_parcalari.py`, `paylasim_karti_browser.cjs`.
 **İlgili sonraki iş:** Tur 3 (ekran).
 
+## ADR-053 — 2026-12-29 — Ekran: hiçbir şey üst üste binmez, ekranda iç kod görünmez; Meczup kendini tekrarlamaz
+**Durum:** Kodda (Tur 3). Tablette denenmedi.
+**Kararı veren:** Sahip (29 Aralık 2026: tablet denemesinin düzeltme listesi 11–18b; "son paylaşımlarında kullandığı giriş, kapanış ve göze çarpan sözleri görsün, yenisinde tekrarlamasın", "sabit yasak listesi yazma").
+**Bağlam / sorun:** Pencereler üst çubuğu, uyarı Gönder'i, simge başlığı örtüyordu. İşler penceresi eski görev listesini, üst çubuk bütün işleri sayıyordu. Meczup'un istemindeki örnek sözler ("Bak şimdi") her metinde yinelenebiliyordu; kendi son metinlerini görmüyordu.
+**Karar:**
+1. **Tekrar** (`karakter.son_yazdiklari`, `meczup_sesi.tekrar`). Son sekiz kartın metinleri yazarken ve denetlerken önündedir. Giriş (iki söz), kapanış (üç söz) ve dört sözlük kalıp 0 tokenla yakalanır; tek sözün göze çarpıp çarpmadığına Meczup okurken bakar, ortak sözler yanına yazılır. Haberin kendi sözü tekrar sayılmaz. Kitabın dizesini taşıyan metin isteme girmez.
+2. **Yer.** Üst çubuğun boyu `--ust` değişkenindedir; pencereler onun altında açılır ve kalır. Uyarı en üstteki pencerenin başlığının altına, akışın içine girer (`noticePlace`). Panel başlığı kayarken yerinde kalır.
+3. **Geri düğmesi** yalnız o an bakılan pencere içindir.
+4. **Ekran metni** tek süzgeçten geçer (`ekranMetni`): uyarı, alttaki kutu ve sohbet cevabı da. Kayıttaki iç kod değişmez, ekranda ne olduğu yazar.
+5. **İstek** tek yerden gider (`sunucuyaSor`, `cevapOku`); oturum düşmesi her istekte aynı işlenir.
+6. **İşler penceresi** ajan kartının okuduğu listeyi ve sunucunun tek onay sayısını kullanır.
+7. **Harita.** Kendi ajanı olmayan yer, ona bakan ajanın adının altında yazar (`agentPlaces`): Threads → X, Facebook → Instagram. Ajan sayısı 30 kalır.
+**Alternatifler ve nedenleri:** Uyarıyı ekranın başka köşesine almak yetmezdi, pencereler taşınabiliyor. Threads ve Facebook için ajan açmak 30 ajan kararını bozardı.
+**Risk ve bedeli:** İstem son metinler kadar uzar. Sekiz kart ve söz sayıları Claude'un seçimi. 720 pikselden dar ekranda Bugün ve Ayarlar ekranı kaplar.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-037, ADR-052; 0.87-test.3; `test_t3_tekrar.py`, `t3_*_browser.cjs`, `ekran_metni.cjs`.
+**İlgili sonraki iş:** Tur 4 (Android ve sağlamlık).
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

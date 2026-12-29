@@ -80,7 +80,7 @@ class L18(unittest.TestCase):
         self.assertEqual(s['none_pct'], 0.0)
         with atolye.database() as db:
             line = sanal_portfoy.line(db)
-        self.assertRegex(line, r'Sanal portföy %\+9,9 · al ve tut %\+16,4 · hiç işlem %0 · maliyet \d+,\d\d \$ \(1 işlem\)')
+        self.assertRegex(line, r'Sanal portföy \+%9,9 · al ve tut \+%16,4 · hiç işlem %0 · maliyet \d+,\d\d \$ \(1 işlem\)')
 
     def test_lira_instruments_are_converted(self):
         self.advise(oneri('GRAMALTIN', 'artır'))

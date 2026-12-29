@@ -11,7 +11,9 @@
    "Meczup haberi önce kendisi okuyor ve kendi sözünü söylüyor; haber sitesi gibi duran metni sana getirmeden yeniden yazdırıyor, yine olmazsa susuyor.",
    "Reddettiğin karta neden yazarsan öğreniyor; yazmazsan konuyu elemiyor, üç kez üst üste olursa bir kez soruyor.",
    "Üç paylaşım senden karar beklerken yenisini açmıyor; “Merhaba” artık eser adı ya da günlük not konusu olmuyor.",
-   "Uzun yazılar yarıda kesilip bitmiş gibi gelmiyor."
+   "Meczup son yazdıklarına bakıyor, aynı girişi ve sözü tekrarlamıyor; uzun yazılar da yarıda kesilip bitmiş gibi gelmiyor.",
+   "Pencereler, uyarılar ve simgeler üst üste binmiyor; alttaki kutuda yazı taşmıyor, geri düğmesi yalnız baktığın pencereye dönüyor.",
+   "İşler penceresi sohbetten verdiğin işleri de gösteriyor, onay sayısı üst çubukla aynı; Sosyal Medya haritasında Threads ve Facebook da var."
   ],
   "0.87-test.2": [
    "Meczup sözünün hangi işe ve hangi esere olduğunu anlıyor; emin değilse yeni iş açmak yerine soruyor.",

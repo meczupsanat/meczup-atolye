@@ -116,6 +116,8 @@ const chatWorkspace = (() => {
       }
     } else {
       box.style.zIndex = '';
+      const notice = box.querySelector(':scope > #notice');
+      if (notice) document.querySelector('main').prepend(notice);
       if (byId('chat-dock-slot').hidden) document.querySelector('[data-desk-tab="brief"]').click();
     }
     byId('meczup-peek').setAttribute('aria-expanded', String(open));
