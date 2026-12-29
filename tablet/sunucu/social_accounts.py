@@ -630,6 +630,12 @@ def _fetch_profile(provider, access_token, page_id='', profile_reader=None):
 
 def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=None):
     """Complete 1-click platform OAuth callback and persist encrypted tokens."""
+    return oauth_save(db, data_dir, oauth_exchange(data, exchanger=exchanger, profile_reader=profile_reader))
+
+
+def oauth_exchange(data, *, exchanger=None, profile_reader=None):
+    """Dönüşün ağ kısmı: kodu belirtece çevirir, hesabı okur. Veritabanına dokunmaz; kilit ağ beklerken tutulmaz (32).
+    Döner: ``save_account`` alanları."""
     state = studio.field(data, 'state', 80)
     code = studio.field(data, 'code', 2000)
     with LOCK:
@@ -694,8 +700,7 @@ def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=
             pass
 
     prof = _fetch_profile(provider, access_token, page_id=pending['page_id'], profile_reader=profile_reader)
-    saved = save_account(
-        db, data_dir,
+    return dict(
         provider=provider,
         account_id=prof['account_id'],
         label=prof['label'],
@@ -711,13 +716,13 @@ def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=
         remember=pending['remember'],
         scopes=str((token_data or {}).get('scope') or (cfg['scopes'] if provider == 'threads' else '')),
     )
+
+
+def oauth_save(db, data_dir, got):
     return {
         'connected': True,
-        'account': saved,
-        'access_token': access_token,
-        'refresh_token': refresh_token,
-        'client_id': pending['client_id'],
-        'client_secret': pending['client_secret'],
+        'account': save_account(db, data_dir, **got),
+        **{key: got[key] for key in ('access_token', 'refresh_token', 'client_id', 'client_secret')},
     }
 
 
@@ -732,9 +737,10 @@ def oauth_callback_html(database, data_dir, params, *, on_connected=None):
         msg = 'Eksik OAuth state veya code parametresi.'
     else:
         try:
+            got = oauth_exchange({'state': state, 'code': code})
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
-                done = oauth_finish_platform(db, data_dir, {'state': state, 'code': code})
+                done = oauth_save(db, data_dir, got)
             if on_connected:
                 on_connected(done)
             ok = True

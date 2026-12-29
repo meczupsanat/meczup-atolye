@@ -4537,8 +4537,9 @@ class Handler(BaseHTTPRequestHandler):
             if action=='oauth_start':
                 return social_accounts.oauth_start_platform(data)
             if action=='oauth_finish':
+                got=social_accounts.oauth_exchange(data)  # 32: ağ beklerken veritabanı tutulmaz
                 with database() as db:
-                    res=social_accounts.oauth_finish_platform(db,DB.parent,data)
+                    res=social_accounts.oauth_save(db,DB.parent,got)
                 rec=res.get('account') if isinstance(res,dict) else None
                 if rec and rec.get('is_primary'):
                     sec=secret_store.get_secret(DB.parent,social_accounts.SECRET_NAMESPACE,
