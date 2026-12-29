@@ -38,9 +38,11 @@ final class TermuxUpdate {
         String source = verified ? " MECZUP_RUN_ID=" + run + " MECZUP_EXPECTED_ZIP_SHA256=" + digest : "";
         String inner = "f=~/meczup/termux_guncelle.sh; if [ ! -f \"$f\" ]; then echo \"Güncelleme betiği yok: $f\";"
                 + " elif ! grep -q ^PAKET_DOGRULAMA=1 \"$f\"; then echo \"Güncelleme betiği eski; imza parolasını vermedim.\";"
-                + " else MECZUP_FROM_ATOLYE=1 MECZUP_EXPECTED_VERSION=" + version + source + " bash \"$f\" && exit 0; fi;"
+                + " else export MECZUP_FROM_ATOLYE=1 MECZUP_EXPECTED_VERSION=" + version + source + ";"
+                + " if grep -q ^PAROLA_KANALI=1 \"$f\"; then MECZUP_PAROLA_KANALI=3 bash \"$f\" && exit 0;"
+                + " else IFS= read -r p <&3; exec 3<&-; [ -z \"$p\" ] || export MECZUP_KEYSTORE_PASSWORD=\"$p\"; bash \"$f\" && exit 0; fi; fi;"
                 + " echo; read -r -p \"Kapatmak için Enter.\" _";
-        String script = "[ -n \"$1\" ] && export MECZUP_KEYSTORE_PASSWORD=\"$1\"; exec bash -c '" + inner + "'";
+        String script = "exec bash -c '" + inner + "' 3<<<\"$1\"";
         return new Intent("com.termux.RUN_COMMAND")
                 .setClassName(TERMUX, "com.termux.app.RunCommandService")
                 .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")

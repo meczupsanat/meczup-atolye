@@ -29,6 +29,9 @@ set -euo pipefail
 signing_password="${MECZUP_KEYSTORE_PASSWORD:-}"
 unset MECZUP_KEYSTORE_PASSWORD
 PAKET_DOGRULAMA=1
+PAROLA_KANALI=1
+if [[ "${MECZUP_PAROLA_KANALI:-}" == 3 ]]; then IFS= read -r signing_password <&3 || true; exec 3<&-; fi
+unset MECZUP_PAROLA_KANALI
 REPO="meczupsanat/meczup-atolye"
 ARTIFACT="meczup-unsigned-build"
 WORKFLOW=".github/workflows/verify-atolye.yml"
@@ -184,9 +187,13 @@ for candidate in "${signers[@]}"; do
     [[ -f "$candidate" ]] && { signer="$candidate"; break; }
 done
 [[ -n "$signer" ]] || fail 'imzala_test_apk.sh bulunamadı (bu betiğin yanında ya da CI çıktısında olmalı).'
+imzala() {
+    export MECZUP_EXPECTED_VERSION_CODE="$code"
+    if grep -q '^PAROLA_KANALI=1' "$signer"; then MECZUP_PAROLA_KANALI=3 bash "$signer" "$src/$apk" "$signed" 3<<<"$signing_password"
+    else MECZUP_KEYSTORE_PASSWORD="$signing_password" bash "$signer" "$src/$apk" "$signed"; fi
+}
 if [[ -n "$signing_password" ]]; then
-    MECZUP_KEYSTORE_PASSWORD="$signing_password" MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed" \
-        || fail "İmza tamamlanmadı (neden yukarıda). İmza parolası değiştiyse iki saat sonra Bugün'e yeniden gelen güncelleme kartına yeni parolayı yaz."
+    imzala || fail "İmza tamamlanmadı (neden yukarıda). İmza parolası değiştiyse iki saat sonra Bugün'e yeniden gelen güncelleme kartına yeni parolayı yaz."
 else
     MECZUP_EXPECTED_VERSION_CODE="$code" bash "$signer" "$src/$apk" "$signed"
 fi

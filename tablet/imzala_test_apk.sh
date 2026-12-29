@@ -12,11 +12,14 @@ if [[ $# != 2 ]]; then
 fi
 : "${MECZUP_KEYSTORE_PATH:?Özgün imza deposunun (.p12) dosya yolu gerekli}"
 : "${MECZUP_EXPECTED_CERT_SHA256:?Kurulu APK sertifikasının SHA-256 özeti gerekli}"
+PAROLA_KANALI=1
+if [[ "${MECZUP_PAROLA_KANALI:-}" == 3 ]]; then IFS= read -r MECZUP_KEYSTORE_PASSWORD <&3 || true; exec 3<&-; fi
+unset MECZUP_PAROLA_KANALI
 if [[ -z "${MECZUP_KEYSTORE_PASSWORD:-}" ]]; then
     [[ -t 0 ]] || { echo 'İmza deposu parolası gerekli (MECZUP_KEYSTORE_PASSWORD).' >&2; exit 2; }
     read -r -s -p 'İmza deposu parolası: ' MECZUP_KEYSTORE_PASSWORD; echo >&2
-    export MECZUP_KEYSTORE_PASSWORD
 fi
+export -n MECZUP_KEYSTORE_PASSWORD
 [[ -f "$1" && -f "$MECZUP_KEYSTORE_PATH" ]] || { echo 'APK veya imza deposu bulunamadı.' >&2; exit 2; }
 [[ ! -e "$2" ]] || { echo 'Çıktı dosyası zaten var; yeni bir ad seç.' >&2; exit 2; }
 expected="$(printf '%s' "$MECZUP_EXPECTED_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
@@ -52,8 +55,7 @@ if [[ -n "$zipalign_bin" ]]; then
 else
     cp "$1" "$stage/aligned.apk"  # CI çıktısı zaten hizalı (zipalign -c ile doğrulandı)
 fi
-export MECZUP_KEY_PASSWORD="${MECZUP_KEY_PASSWORD:-$MECZUP_KEYSTORE_PASSWORD}"
-"${apksigner_cmd[@]}" sign --ks "$MECZUP_KEYSTORE_PATH" "${ks_type[@]}" "${alias[@]}" \
+MECZUP_KEYSTORE_PASSWORD="$MECZUP_KEYSTORE_PASSWORD" MECZUP_KEY_PASSWORD="${MECZUP_KEY_PASSWORD:-$MECZUP_KEYSTORE_PASSWORD}" "${apksigner_cmd[@]}" sign --ks "$MECZUP_KEYSTORE_PATH" "${ks_type[@]}" "${alias[@]}" \
     --ks-pass env:MECZUP_KEYSTORE_PASSWORD --key-pass env:MECZUP_KEY_PASSWORD \
     --out "$stage/signed.apk" "$stage/aligned.apk"
 "${apksigner_cmd[@]}" verify --verbose --print-certs "$stage/signed.apk" > "$stage/verify.txt"
