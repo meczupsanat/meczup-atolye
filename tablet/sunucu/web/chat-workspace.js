@@ -59,6 +59,8 @@ const chatWorkspace = (() => {
       minimize.setAttribute('aria-label', title + ' sohbetini küçült');
       const close = button('×', () => {
         entries.delete(key);
+        const notice = frame.querySelector('#notice');
+        if (notice) document.querySelector('main').prepend(notice);  // uyarı pencereyle birlikte kaybolmaz
         frame.remove();
       });
       close.setAttribute('aria-label', title + ' sohbetini kapat');
@@ -78,7 +80,7 @@ const chatWorkspace = (() => {
         layer.append(frame);
         const offset = (entries.size % 5) * 24;
         frame.style.setProperty('--chat-start-left', Math.max(8, window.innerWidth - Math.min(560, window.innerWidth - 16) - 24 - offset) + 'px');
-        frame.style.setProperty('--chat-start-top', (80 + offset) + 'px');
+        frame.style.setProperty('--chat-start-top', (16 + offset) + 'px');  // üst çubuğun altından
         entry.geometry = adjustableWindow(frame, {
           titlebar, namespace:'conversation-' + key, minimum:{width:300, height:280}
         });

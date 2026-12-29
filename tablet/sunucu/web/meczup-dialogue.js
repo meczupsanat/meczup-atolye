@@ -283,18 +283,35 @@ function meczupVoiceButton(message) {
   return control;
 }
 
+// Yazma alanının ipucu kutuya sığan en uzun sözdür; yarıda kesilmez (panel açılınca kutu daralır).
+const ipucuSigdir = (() => {
+  const pen = document.createElement('canvas').getContext('2d');
+  return (area, sozler) => {
+    const fit = () => {
+      if (!area.clientWidth) return;
+      const style = getComputedStyle(area);
+      pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      const room = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const next = sozler.find(soz => pen.measureText(soz).width <= room) || sozler.at(-1);
+      if (area.placeholder !== next) area.placeholder = next;
+    };
+    new ResizeObserver(fit).observe(area);
+    document.fonts?.ready.then(fit);
+  };
+})();
+
 // "Kaldığımız yer" çipi (soru değil): Meczup belirsiz talimatı hangi esere bağlayacağını gösterir.
 // Dokununca: son eser · başka eser · yeni eser / araştırma · serbest sohbet · Meczup seçsin.
 function meczupContextChip(ctx, form, entry, refreshChat) {
   if (!ctx) return null;
   const chip = studioButton('◉ ' + ctx.chip, () => {
-    const open = form.querySelector('.chat-context-menu');
+    const open = form.querySelector('.chat-context-choice');
     if (open) { open.remove(); chip.setAttribute('aria-expanded', 'false'); return; }
     const set = async (mode, work = '') => {
       await api('/api/hiyerarsi-islem', {action:'chat_context', mode, work, focus:window.activeFocusWork || ''});
       await refreshChat();
     };
-    const menu = element('div', '', 'chat-context-menu work-choice');
+    const menu = element('div', '', 'chat-context-choice work-choice');
     menu.setAttribute('role', 'group');
     menu.setAttribute('aria-label', 'Kaldığımız yeri değiştir');
     menu.append(element('span', ctx.line, 'chat-context-line'));
@@ -596,6 +613,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     value:seed || meczupChatDraft,placeholder:'Meczup’la konuş veya bir iş ver…'});
   message.setAttribute('aria-label','Meczup’a sohbet mesajı');
   message.dataset.chatInput = 'true';
+  ipucuSigdir(message,['Meczup’la konuş veya bir iş ver…','Meczup’la konuş…','Yaz…']);
   const consentDetails=element('details');
   consentDetails.append(element('summary','Model ve paylaşılacak bağlam ayarları'));
   const shareLabel=element('label');

@@ -107,12 +107,22 @@ if (isPhone) {
   }
 }
 
+// Uyarı sahibin çalıştığı (en üstteki) pencerenin başlığının altında durur; pencere yoksa haritanın köşesinde.
+function noticePlace() {
+  const dialog = byId('desk-dialog');
+  if (isPhone) return dialog.open ? dialog : null;
+  const level = node => Number(node.style.zIndex) || 0;
+  return [dialog.open && dialog, ...document.querySelectorAll('.desk-chat.is-open, .chat-window-layer > .chat-frame:not(.is-minimized)')]
+    .filter(Boolean).sort((a, b) => level(b) - level(a))[0];
+}
+
 function notify(message, error = false) {
   clearTimeout(visibleNotice);
   const node = byId('notice');
-  const dialog = byId('desk-dialog');
-  if (dialog.open) dialog.prepend(node);
-  else document.querySelector('main').prepend(node);
+  const place = noticePlace();
+  const bar = !isPhone && place?.querySelector(':scope > .window-titlebar');
+  if (bar) bar.after(node);
+  else (place || document.querySelector('main')).prepend(node);
   node.textContent = message;
   node.classList.toggle('error', error);
   node.hidden = false;
@@ -701,11 +711,18 @@ deskDialog.addEventListener('pointerdown', () => {
   if (typeof chatWorkspace !== 'undefined') chatWorkspace.raise(deskDialog);
 });
 
+// Pencereler üst çubuğun altında açılır ve oraya taşınamaz; çubuğun boyu ekran genişliğine göre değişir.
+const topBar = document.querySelector('header.top');
+const topBarBottom = () => isPhone ? 0 : Math.ceil(topBar.getBoundingClientRect().bottom);
+if (!isPhone) {
+  new ResizeObserver(() => document.documentElement.style.setProperty('--ust', topBarBottom() + 'px')).observe(topBar);
+}
+
 function fitWindow(box, area, minimum, margin, edge = '', dx = 0, dy = 0) {
   const leftLimit = Math.min(margin, area.width / 2);
-  const topLimit = Math.min(margin, area.height / 2);
+  const topLimit = Math.min(margin + (area.top || 0), area.height / 2);
   const rightLimit = area.width - leftLimit;
-  const bottomLimit = area.height - topLimit;
+  const bottomLimit = area.height - Math.min(margin, area.height / 2);
   const minWidth = Math.min(minimum.width, rightLimit - leftLimit);
   const minHeight = Math.min(minimum.height, bottomLimit - topLimit);
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -747,7 +764,7 @@ function adjustableWindow(panel, {titlebar, boundary, namespace, minimum, onRese
   let gesture;
   const storageKey = () => 'meczup-window:' + namespace + ':' + profile;
   const area = () => boundary ? {width:boundary.clientWidth, height:boundary.clientHeight} :
-    {width:document.documentElement.clientWidth, height:document.documentElement.clientHeight};
+    {width:document.documentElement.clientWidth, height:document.documentElement.clientHeight, top:topBarBottom()};
   const current = () => {
     const rect = panel.getBoundingClientRect();
     return {left:boundary ? panel.offsetLeft : rect.left, top:boundary ? panel.offsetTop : rect.top,

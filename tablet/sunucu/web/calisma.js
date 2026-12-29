@@ -135,10 +135,13 @@ function studioSection(title, style = 'wide') {
   }
   const host = byId('desk-content');
   const existing = host.querySelector('.studio-panel');
+  // Geri düğmesi yalnız sahibin baktığı pencere içindir: kapattığı ya da başka ekranın arkasında kalan pencereye dönülmez.
+  const viewing = existing && deskDialog.open && !existing.hidden;
+  if (!viewing) studioPanelStack.length = 0;
   if (existing) {
     const prevTitle = existing.dataset.panelTitle || '';
     existing.remove();
-    if (prevTitle && prevTitle !== title) {
+    if (viewing && prevTitle && prevTitle !== title) {
       studioPanelStack.push({node: existing, title: prevTitle});
       if (studioPanelStack.length > 8) studioPanelStack.shift();
     }

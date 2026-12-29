@@ -54,14 +54,14 @@ finally:fx.doCleanups()
   assert.match(await chip.getAttribute('aria-label'),/Kaldığımız yer: Eşik \(az önce konuştuğumuz eser\)/);
   assert.ok((await chip.boundingBox()).height>=48);
   await chip.click();
-  const menu=chat.locator('.chat-context-menu');await menu.waitFor();
+  const menu=chat.locator('.chat-context-choice');await menu.waitFor();
   await menu.getByRole('button',{name:'Serbest sohbet',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.chat-context-chip')?.textContent.trim()==='◉ Serbest sohbet');
   // Serbest sohbette eser adı geçmeyen emir hiçbir esere bağlanmaz; tek satır soru gelir.
   await input.fill('afiş hazırla');await input.press('Control+Enter');
   await page.waitForFunction(()=>document.querySelectorAll('.meczup-dialogue .chat-launch.is-offered .work-choice').length===1);
   await chat.locator('.chat-context-chip').click();
-  await chat.locator('.chat-context-menu').getByRole('button',{name:'Meczup seçsin',exact:true}).click();
+  await chat.locator('.chat-context-choice').getByRole('button',{name:'Meczup seçsin',exact:true}).click();
   await page.waitForFunction(()=>!/Serbest/.test(document.querySelector('.chat-context-chip')?.textContent||''));
   // L20: "Süren işler" son iş yürütülen eserle açılır; işi başlatmaz, yalnız gösterir (hedef Meczup’a yazılır).
   await page.evaluate(()=>showPersonalStudio());

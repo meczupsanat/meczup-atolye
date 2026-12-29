@@ -130,7 +130,9 @@ textarea { resize: vertical; }
 .actions .revision { width: 100%; }
 .empty { color: var(--muted); margin: .65rem 0; }
 #notice { padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: #273843; }
-body:not(.phone) main > #notice { position: fixed; z-index: 8; right: 1rem; bottom: 5rem; max-width: min(28rem, calc(100vw - 2rem)); }
+body:not(.phone) main > #notice { position: fixed; z-index: 8; right: 1rem; bottom: 5.5rem; max-width: min(28rem, calc(100vw - 2rem)); }
+/* Uyarı, üstte duran pencerenin başlığının altına girer: yazma alanını ve Gönder'i örtmez (atolye.js `notify`). */
+body:not(.phone) :is(#desk-dialog, .chat-frame, .desk-chat) > #notice { flex: none; margin: .4rem .8rem; }
 .error { color: #ffb9aa; }
 
 .phone .top { text-align: center; }
@@ -383,7 +385,6 @@ body:not(.phone) .studio-sidebar { display: none; }
   height: 100%;
   padding: 0;
 }
-#desk-dialog.studio-chat > #notice { position: absolute; inset: auto .8rem .8rem; z-index: 4; }
 .chat-header {
   position: relative;
   display: grid;
@@ -799,11 +800,12 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 /* GEL-023 daily workspace. Gold marks active choices and primary actions. */
 .chat-window-layer { display: contents; }
 .chat-frame {
+  --chat-top: calc(var(--ust, 62px) + var(--chat-start-top, 16px));
   position: fixed;
   left: var(--chat-start-left, 10vw);
-  top: var(--chat-start-top, 12vh);
+  top: var(--chat-top);
   width: min(560px, calc(100vw - 16px));
-  height: min(580px, calc(100dvh - 24px));
+  height: min(580px, calc(100dvh - var(--chat-top) - 12px));
   min-width: 0;
   pointer-events: auto;
   display: flex;
@@ -976,7 +978,7 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 }
 #desk-settings > button:hover { background: #ffffff08; }
 @media (max-width: 600px) {
-  .chat-frame { left: 8px; top: 8px; }
+  .chat-frame { left: 8px; --chat-top: calc(var(--ust, 62px) + 8px); }
   .chat-panel { padding: .3rem .45rem; }
   .chat-panel .chat-composer > textarea { height: 48px; }
   .chat-panel .chat-header { flex-wrap: wrap; }
@@ -2049,7 +2051,10 @@ mark.chat-part { background: rgba(231, 196, 139, .32); color: inherit; border-bo
 .chat-context-chip { min-height: 48px; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: .82rem; padding: .3rem .7rem; width: auto; flex-shrink: 0; }
 .chat-context-chip.is-free { border-style: dashed; }
-.chat-context-menu { margin: .3rem 0; }
+/* "Kaldığımız yer" listesi: pencerede yazma alanının üstünde kendi satırı; küçük satırda onun yukarısında açılır. */
+.chat-context-choice { margin: .3rem 0; padding: .45rem .55rem; border: 1px solid #677780; border-radius: 12px; background: #243540; }
+.desk-chat:not(.is-open) .chat-composer { position: relative; }
+.desk-chat:not(.is-open) .chat-context-choice { position: absolute; z-index: 6; right: 0; bottom: 100%; max-width: min(34rem, 100%); box-shadow: 0 4px 18px #0008; }
 .chat-context-line { flex-basis: 100%; font-size: .84rem; color: #f3dcb6; }
 
 /* S26: "Flow'da üret" görev kartı — istem, kopyala, klibi getir; yerleşen klip için Geri al. */
@@ -2325,7 +2330,7 @@ body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 10
 .desk-ready { grid-template-columns: minmax(0, 1fr); }
 .desk-ready #workspace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .desk-frame {
-  display: grid; min-height: 0; height: 100%; grid-template-rows: minmax(0, 1fr) 76px;
+  display: grid; min-height: 0; height: 100%; grid-template-rows: minmax(0, 1fr) minmax(76px, auto);
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .desk-frame > .desk-rail { grid-row: 1 / -1; }
@@ -2342,18 +2347,19 @@ body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 10
 .desk-chat:not(.is-open) :is(.window-titlebar, #bottom-notes, .chat-panel > :not(.chat-composer)),
 .desk-chat:not(.is-open) > .window-edge, .desk-chat.is-open > #meczup-peek { display: none; }
 #meczup-peek {
-  flex: 0 1 34%; min-width: 0; height: 60px; display: flex; flex-direction: column; justify-content: center; gap: .1rem;
+  flex: 0 1 34%; min-width: 0; min-height: 60px; display: flex; flex-direction: column; justify-content: center; gap: .1rem; line-height: 1.3;
   padding: .3rem .9rem; border-radius: 16px; text-align: left; box-shadow: none; position: relative;
 }
 #meczup-peek > strong { color: var(--gold); font-size: .78rem; }
-#meczup-peek > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; color: #cbd5dc; }
+#meczup-peek > :is(strong, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#meczup-peek > span { font-size: .9rem; color: #cbd5dc; }
 .desk-chat.is-new > #meczup-peek { border-color: var(--gold); }
 .desk-chat.is-new > #meczup-peek::after { content: ''; position: absolute; top: .55rem; right: .7rem; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
 .desk-chat:not(.is-open) > #chat-dock-slot { flex: 1; min-width: 0; }
 
 .desk-chat.is-open {
-  position: fixed; right: 66px; bottom: 12px; width: min(460px, calc(100vw - 132px)); height: min(690px, calc(100dvh - 86px));
-  display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden;
+  position: fixed; right: 66px; bottom: 12px; width: min(460px, calc(100vw - 132px)); height: min(690px, calc(100dvh - var(--ust, 62px) - 20px));
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden;
   border: 1px solid #53616c; border-radius: 16px; background: #14212b; box-shadow: 0 14px 48px #0009;
 }
 .desk-frame:has(#right-rail.is-open) .desk-chat.is-open:not(.window-positioned) { right: calc(18rem + 12px); }
@@ -2368,7 +2374,9 @@ body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 10
 .desk-chat > .window-titlebar button[aria-pressed=true] { color: var(--gold); }
 .desk-chat > .window-titlebar .window-reset { order: 1; font-size: 1.05rem; }
 .desk-chat > .window-titlebar #meczup-close { order: 2; font-size: 1.3rem; color: var(--text); }
-.desk-chat.is-open > :is(#chat-dock-slot, #bottom-notes) { grid-row: 2; min-height: 0; min-width: 0; }
+.desk-chat.is-open > :is(#chat-dock-slot, #bottom-notes) { grid-row: 3; min-height: 0; min-width: 0; }
+.desk-chat.is-open > #notice { grid-row: 2; }
+.desk-chat:not(.is-open) > #notice { display: none; }
 .desk-chat > :is(#chat-dock-slot, #bottom-notes)[hidden] { display: none; }
 #bottom-notes { overflow: auto; padding: .6rem 1rem; }
 #chat-dock-slot > .chat-frame {
@@ -2399,7 +2407,7 @@ body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 10
 #chat-dock-slot .chat-entry-row > textarea {
   order: -1; flex: 1 1 100%; height: 56px; min-height: 48px; border: 0; background: none; box-shadow: none; outline: 0; padding: .4rem .55rem;
 }
-#desk-bottom:not(.is-open) .chat-entry-row { flex-wrap: nowrap; height: 60px; padding: .3rem .4rem; }
+#desk-bottom:not(.is-open) .chat-entry-row { flex-wrap: nowrap; min-height: 60px; padding: .3rem .4rem; }
 #desk-bottom:not(.is-open) .chat-entry-row > textarea { order: 0; flex: 1 1 0; min-width: 0; height: 48px; padding: .75rem .4rem; resize: none; overflow: hidden; white-space: nowrap; }
 #chat-dock-slot .chat-entry-row > button:not(.chat-send), #chat-dock-slot .chat-settings > summary {
   background: none; border-color: transparent; box-shadow: none; color: #cbd5dc;
@@ -2422,7 +2430,8 @@ body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-too
 .top-status-bar button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
 @media (max-width: 1099px) {
-  #meczup-peek { flex-basis: 26%; }
+  #meczup-peek { flex-basis: 22%; }
+  .desk-chat:not(.is-open) .chat-context-chip { max-width: 7rem; }
   body:not(.phone) .top { flex-wrap: wrap; row-gap: .2rem; }
   body:not(.phone) .top-status-bar { flex: 1 1 auto; justify-content: flex-end; }
 }
@@ -2453,7 +2462,7 @@ html[lang=en] input[type=file]::before { content: 'Choose file'; }
 input[type=file]::after { content: attr(data-secilen); font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* L20: ekran sabit; pencere içinde kaydırınca arkadaki sayfa kaymaz, üst çubuk kaybolmaz. */
 html:has(body.desk-ready:not(.phone)), body.desk-ready:not(.phone) { height: 100dvh; overflow: clip; }
-body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; inset-block: 12px; max-height: calc(100dvh - 24px); margin-block: auto; }
+body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; inset-block: calc(var(--ust, 62px) + 8px) 12px; max-height: calc(100dvh - var(--ust, 62px) - 20px); margin-block: auto; }
 #desk-dialog { overscroll-behavior: contain; }
 #desk-content, .desk-rail > section { overscroll-behavior: contain; }
 .studio-panel > .studio-record + .studio-record { margin-top: .6rem; }
@@ -2483,3 +2492,27 @@ body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; i
 .paylasim-yer { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; }
 .paylasim-yer input { width: 1.25rem; height: 1.25rem; flex: none; margin: 0; }
 .paylasim-metni.cikti textarea { opacity: .45; }
+
+/* ===== Tur 3 (13, 18b): simge, başlık ve yazma satırı =====
+   Bugün / Ayarlar simgesi panelin içinde durur; panel kayarken yazı altından geçmesin diye başlık satırı üstte sabittir. */
+.desk-rail .today-header { display: contents; }
+.desk-rail .today-header > div:first-child, .rail-content > h2 {
+  position: sticky; z-index: 1; min-height: 4.3rem; background: #101720; border-bottom: 1px solid transparent;
+}
+.desk-rail .today-header > div:first-child { top: -.75rem; margin: -.75rem -.9rem .4rem; padding: .9rem .9rem .35rem; }
+.rail-content > h2 { top: -.85rem; margin: -.85rem -.8rem .4rem; padding: 1.2rem 4rem .4rem .8rem; }
+.desk-rail .today-actions { margin-bottom: .55rem; }
+/* Panel açılınca alttaki satır daralır: son söz küçülür, yazma alanı yerini korur. */
+.desk-frame:has(> .desk-rail.is-open) #meczup-peek { flex-basis: 18%; }
+@media (max-width: 1120px) and (min-width: 721px) {  /* panel haritanın üstüne açılır; yazma satırı yanında kalır */
+  .desk-frame:has(> #left-rail.is-open) .desk-chat:not(.is-open) { padding-left: calc(18rem - 54px + .75rem); }
+  .desk-frame:has(> #right-rail.is-open) .desk-chat:not(.is-open) { padding-right: calc(18rem - 54px + .75rem); }
+  .desk-frame:has(> .desk-rail.is-open) :is(#meczup-peek, .desk-chat:not(.is-open) .chat-context-chip) { display: none; }
+}
+@media (max-width: 720px) {  /* dar ekran: son söz ile yazma alanı alt alta; panel ekranı kaplar */
+  body:not(.phone) .desk-frame { grid-template-rows: minmax(0, 1fr) minmax(124px, auto); }
+  .desk-chat:not(.is-open) { flex-direction: column; align-items: stretch; gap: .4rem; }
+  #meczup-peek { flex: none; width: 100%; min-height: 48px; }
+  .desk-chat:not(.is-open) > #chat-dock-slot { flex: none; }
+  body:not(.phone) .desk-rail { --open-width: calc(100vw - 54px); }
+}
