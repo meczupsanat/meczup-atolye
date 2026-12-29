@@ -17,7 +17,7 @@ import model_usage
 import workspace_tools as studio
 
 SOURCE = model_usage.PRICING_SOURCE
-MODEL = re.compile(r'\b(gemini-[0-9][0-9a-z.\-]*[0-9a-z])\b')
+MODEL = re.compile(r'\b(gemini-(?:[0-9][0-9a-z.\-]*[0-9a-z]|helium))\b')
 MONEY = re.compile(r'\$\s?([0-9]+(?:[.,][0-9]+)?)')
 WEEK, DAY = timedelta(days=7), timedelta(days=1)
 

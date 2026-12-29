@@ -649,17 +649,20 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     const version=++reviewVersion;
     // K4 Layer 1: Direct natural chat for Gemini without HMAC preview ceremony unless user explicitly enables preview
     if(payload.mode==='gemini' && !previewBeforeSend.checked && state.k4_direct_enabled !== false){
-      status.textContent='Meczup yanıtlıyor…';
+      status.textContent='Meczup düşünüyor…';
       // M13: cevap akışı — Meczup yazarken ilk kelimeler sohbette görünür; bitince kaydı yerine oturur.
-      let live=null,liveText=null,soFar='';
+      // G2: ilk söz gelene kadar yerinde "Düşünüyor…" durur.
+      let soFar='';
+      const live=element('article','','meczup-dialogue-turn is-meczup is-pending'),
+        liveText=element('p','Düşünüyor…','meczup-dialogue-text');liveText.style.whiteSpace='pre-wrap';
+      live.append(element('strong','Meczup','meczup-dialogue-label'),liveText);transcript.append(live);
+      transcript.scrollTop=transcript.scrollHeight;
       const onDelta=part=>{
-        if(!live){live=element('article','','meczup-dialogue-turn is-meczup is-pending');
-          liveText=element('p','','meczup-dialogue-text');liveText.style.whiteSpace='pre-wrap';
-          live.append(element('strong','Meczup','meczup-dialogue-label'),liveText);transcript.append(live);}
+        if(!soFar)status.textContent='Meczup yanıtlıyor…';
         soFar+=part;liveText.textContent=ekranMetni(soFar);transcript.scrollTop=transcript.scrollHeight;
       };
       try{await apiAkis('/api/meczup-sohbet',{...payload,k4_direct:true},onDelta);status.textContent='';refresh(typed)}
-      catch(error){live?.remove();throw error}
+      catch(error){live.remove();throw error}
       finally{status.textContent=''}
       return;
     }

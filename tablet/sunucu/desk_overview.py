@@ -107,11 +107,17 @@ def model_status(db, *, gemini=False, gemini_paid=False, gateways=()):
         label, level = 'Gemini bağlı', 'ok'
         if gemini_paid and not gemini:
             label = 'Gemini bağlı · ücretli'
+        import model_hali
+        down = model_hali.kesinti()  # anahtar kayıtlı diye yeşil kalmaz: son dakikalarda cevap verdi mi?
+        if down:
+            label, level = model_hali.ETIKET[down['neden']], 'warn'
     elif connected:
         label, level = names.get(connected[0]['provider'], connected[0]['provider']) + ' bağlı', 'ok'
     else:
         label, level = 'Model bağlı değil · yerel çalışma', 'off'
     detail = 'Modeller Ayarlar → Bağlantılar’dan bağlanır.'
+    if level == 'warn':
+        detail = model_hali.cumle()
     try:
         import autonomy_policy
         budget = autonomy_policy.budget_status(db)

@@ -199,6 +199,8 @@ function ekranGun(value) {
 }
 function ekranModel(id) {
   // "gemini-3.1-pro-preview" → "Gemini 3.1 Pro"; "gemini-4-hydrogen" → "Gemini 4 Hydrogen" (ürün adı; kimlik değil).
+  const named = /^gemini-([a-z]{3,20})(?:-|$)/i.exec(id);  // sürüm sayısı taşımayan ad: "gemini-helium"
+  if (named) return 'Gemini ' + named[1][0].toUpperCase() + named[1].slice(1).toLowerCase();
   const match = /^gemini-([\d.]+)-?(.*)$/i.exec(id);
   if (!match) return 'Gemini';
   const words = match[2].toLowerCase().split('-').filter(t => t && !/^(preview|exp|latest|\d{2,4})$/.test(t));
@@ -216,7 +218,7 @@ function ekranMetni(value) {
     .replace(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?\b/g,
       (all, day, time, zone) => ekranSaat(day + 'T' + time + (zone || (all.includes('T') ? 'Z' : '+03:00'))))
     .replace(/(?<![\w/.-])(\d{4}-\d{2}-\d{2})(?![\w/.-])/g, (all, day) => ekranGun(day))
-    .replace(/\bgemini-[\w.-]*\d[\w.-]*/gi, id => ekranModel(id))
+    .replace(/\bgemini-(?:[\w.-]*\d[\w.-]*|helium\b)/gi, id => ekranModel(id))
     .replace(/^(?:[SKDM]\d{1,2}(?:-[a-z0-9]+)?)\s+·\s+/, '')
     .replace(/\s*\((?:[SKDM]\d{1,2}(?:\s*·\s*[SKDM]\d{1,2})*)\)/g, '');
   // Ham kimlik ve özet değeri (SHA-256) ekranda değil: " · " parçası olarak gelen kimlik düşer.

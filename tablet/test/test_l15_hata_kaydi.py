@@ -206,7 +206,7 @@ class TurkishReasonTests(unittest.TestCase):
     def test_backup_error_shows_turkish_but_logs_the_real_text(self):
         import nightly_backup
         source = Path(nightly_backup.__file__).read_text(encoding='utf-8')
-        self.assertIn('error_log.plain(', source)
+        self.assertIn('error_log.sahibe(', source)  # Tur 1: yazılım hatası da Türkçe
         self.assertIn('on_error(raw if raw == message', source)
 
 

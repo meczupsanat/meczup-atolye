@@ -50,6 +50,8 @@ def kapali(exc):
         return 'model'
     if text.startswith("Gemini'ye ulaşılamadı"):
         return 'ag'
+    if getattr(exc, 'ucretsiz', False):  # ücretsiz modeller süresinde cevap vermedi: yeniden sormanın ücreti yok
+        return 'model'
     return ''
 
 
@@ -218,7 +220,7 @@ def hal(message, neden, now=None):
     """Meczup'un o anki hâli: "model bağlı mı?", "kota ne zaman açılacak?", "neden cevap vermiyorsun?"."""
     low = _kat(message)
     if not soru_mu(message) or not re.search(r'\bkota\w*\b|\bmodel(?:e|in|i)? (?:bagli|acik|kapali|calis\w*|ne durumda|var)\b|\bneden (?:cevap ver\w*|sustun|susuyorsun|konusmuyorsun)\b', low) \
-            or neden not in NEDEN or len(low.split()) > 7:
+            and not modeli_soruyor(message) or neden not in NEDEN or len(low.split()) > 7:
         return ''
     why, when = NEDEN[neden]
     text = f'{why}. {when} kendim sürdürürüm; o zamana kadar kayıtlarımdan cevap veririm.'
@@ -790,6 +792,36 @@ def _uyusma(db, kind, message, text, rank, others):
 _ANLATILMAZ = re.compile(r'\b(?:kendin\w*|fikra\w*|bilmece\w*|gunun\w*|ruya\w*)\b')
 
 
+# Atölye'nin kendi hâli ve az önceki konuşma: ansiklopediye değil, kendi kaydına bakılır. Tek başına "model", "onay", "yedek"
+# yetmez ("dil modeli nedir?" genel sorudur); yanında o anki bir hâl ya da "az önce" olmalı.
+_SEYLER = (r'(?:model|gemini|helium|hydrogen|flash|kota|baglanti|internet|uygulama|ekran|sohbet|bildirim|yedek|gece yedeg|cevab|cevap|yanit|mesaj|anahtar|'
+           r'tablet|panel|onay|kart|paylasim|gonderi|taslak|tarama)\w*')
+_HALLER = (r'(?:cevap|yanit|calis\w+|bagli\w*|acik|kapali|dolu|doldu|bitti|koptu|kopuk|coktu|gelmi\w+|geldi|geliyor|gitti|gitmi\w+|alindi|alinmi\w+|kesil\w+|kaldi|'
+           r'yavas\w*|gec|takil\w+|dur(?:du|mus|uyor)|duzel\w+|bozul\w+|bekliyor|bekleyen|kullaniliyor|kullaniyor\w*|hangisi|var|yok|yaz(?:ild|ilmi)\w+|ver(?:iyor|miyor|medi|di))')
+_KENDIMIZ = re.compile(r'\b' + _SEYLER + r'\b(?:\s+\w+){0,4}?\s+' + _HALLER + r'\b|^(?:hala |neden |niye |su an(?:da)? |simdi )*(?:cevap|yanit) (?:\w+ )?(?:gel|ver|yok)\w*|'
+                       r'\bhangi model\w*(?: \w+)?\s*\??$|\b(?:az once|az evvel|biraz once|demin\w*|son (?:mesaj|cevab|cevap|yanit)\w*)\b')
+_BASKASI = re.compile(r'\b(?:nedir|ne demek\w*|kimdir|ne ise yarar|nasil (?:\w+ )?\w+[iu][lnr][iu]?r?|(?:dunya|turkiye|ulke|sehir|insan|hayvan|araba|ucak|telefon)\w*)\b')
+_MODEL_HALI = re.compile(r'\b(?:model\w*|gemini\w*|helium|hydrogen|kota\w*)\b')
+
+
+def kendimiz(message):
+    """Söz Atölye'nin o anki hâlini, onayları ya da az önceki konuşmayı mı soruyor?"""
+    low = work_context.folded(re.sub(r"['’]", '', str(message))).strip()
+    return len(low.split()) <= 9 and bool(_KENDIMIZ.search(low)) and not _BASKASI.search(low)
+
+
+def modeli_soruyor(message):
+    low = work_context.folded(message)
+    return kendimiz(message) and bool(_MODEL_HALI.search(low)) and bool(re.search(
+        r'\b(?:cevap|yanit|calis\w+|bagli|dolu|doldu|bitti|coktu|gelmi\w+|duzel\w+|acil\w+|yavas\w*)\b', low))
+
+
+def model_durumu(message, bagli=True):
+    """"Hâlâ cevap vermiyor mu model?", "kota doldu mu?" → son çağrıların kaydından cevap (0 token)."""
+    import model_hali
+    return model_hali.cumle(bagli) if modeli_soruyor(message) else ''
+
+
 def _genel(db, message, acik=False):
     """Açık kaynağa sorulabilecek genel bilgi sorusu mu? Kişiye, kayda, esere, zamana bağlı söz dışarı çıkmaz. ``acik``: model
     açık; anlatılacak ("nasıl", "anlat") ve zamanla değişen genel konu da aranır."""
@@ -797,6 +829,8 @@ def _genel(db, message, acik=False):
     import kitap_metni
     import tekrar
     low = work_context.folded(message)
+    if kendimiz(message):
+        return False
     if not soru_mu(message) or not (_tur(low) or acik and re.search(r'\bnasil\b', low)) or _YAKINIM.search(anlasilir(message)):
         return False
     ister = '?' not in str(message) and _ISTER.search(low.rstrip(' .!'))
@@ -961,6 +995,9 @@ def _bul(database, message, onceki, dosyalar, arama=None):
     import oda_verisi
     import tekrar
     with database() as db:
+        text = '' if not arama else model_durumu(message)
+        if text:
+            return text, True
         text = kiyas.donem(db, message)
         if text:
             return text, not _YORUM.search(work_context.folded(message))

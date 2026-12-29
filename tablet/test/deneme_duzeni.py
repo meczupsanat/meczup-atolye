@@ -163,10 +163,12 @@ class FakeGemini:
     `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
     `platform`: (platform, istem → o platformun metni, {'soz': …, 'metin': …} ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
     `yer`: (istem → {'yer_nedeni': …, 'konu_turu': …}): Meczup yerini kendi seçerken yazdığı neden ve konunun türü.
+    `tepki`: (model → (kaç saniye sonra, HTTP kodu)): modelin kendisi geç kalsın ya da hata versin diye.
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar."""
 
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
+        self.tepki, self.modeller = None, MODELS
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = None
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
@@ -185,7 +187,7 @@ class FakeGemini:
                     data = _sayfa(urllib.parse.unquote(self.path[9:]))
                     return self._send(200 if data else 404, data or b'')
                 self._send(200, json.dumps({'models': [
-                    {'name': 'models/' + m, 'supportedGenerationMethods': ['generateContent']} for m in MODELS]}).encode())
+                    {'name': 'models/' + m, 'supportedGenerationMethods': ['generateContent']} for m in outer.modeller]}).encode())
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])) or b'{}')
@@ -199,10 +201,14 @@ class FakeGemini:
                     return self._send(429, b'{}')  # faturalama denetimi: ücretsiz anahtarın projesinde Pro yoktur
                 with outer.lock:
                     outer.calls.append({'model': model, 'prompt': prompt,
+                                        'dusunme': (body.get('generationConfig') or {}).get('thinkingConfig'),
                                         'ucretsiz': self.headers.get('x-goog-api-key') == FREE_KEY})
                 if outer.delay:
                     time.sleep(outer.delay(prompt) or 0)
                 code = (outer.status(prompt) if outer.status else 200) or 200
+                if outer.tepki:
+                    wait, code = outer.tepki(model)
+                    time.sleep(wait)
                 if code != 200:
                     return self._send(code, b'{}')
                 text = answer(prompt)

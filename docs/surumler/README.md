@@ -2,15 +2,19 @@
 
 ## Aktif 0.87 adayı
 
-[0.87-test.2 · 22 Aralık incelemesinin eksikleri kapandı](0.87-test.2.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 92). İmza ve tablete kurulum sahipte.
+[0.87-test.3 · Tablet denemesinde çıkanlar, tur tur](0.87-test.3.md) (dal `fix/tablet-denemesi-20261229`, sürüm kodu 93). Bütün turlar bitince kurulur.
+
+## Tablette kurulu 0.87-test.2
+
+[0.87-test.2 · 22 Aralık incelemesinin eksikleri kapandı](0.87-test.2.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 92). 29 Aralık 2026'da tablette kurulu.
 
 ## Kurulmadan geçilen 0.87-test.1
 
 [0.87-test.1 · Kurulum öncesi düzeltmeler: L1–L21 ve L23](0.87-test.1.md) (dal `fix/kurulum-oncesi-20261216`, PR #56, sürüm kodu 91). Kurulmadı ve kurulmayacak (ADR-030).
 
-## Kurulu 0.86 sürümü
+## Önceki 0.86 sürümü
 
-[0.86-test.2](0.86-test.2.md) (`main`, sürüm kodu 90; tablette kurulu).
+[0.86-test.2](0.86-test.2.md) (`main`, sürüm kodu 90).
 
 ## Önceki 0.86 adayı
 

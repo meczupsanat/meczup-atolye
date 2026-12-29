@@ -603,6 +603,20 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** GEL-026 (C5), ADR-049; PR #56; `kelime_altyazi.py`, `web/altyazi.js`, `cinecode_studio.py`; `test_c10_kelime_altyazi.py`, `s19_kelime_altyazi_browser.cjs`.
 **İlgili sonraki iş:** Kapanış (D3, D4, D6, D7; 0.87-test.2).
 
+## ADR-051 — 2026-12-29 — Gemini'nin hâli bilinir; ücretsiz sohbet beklemez
+**Durum:** Kodda (Tur 1). Gerçek Gemini'yle ve tablette denenmedi.
+**Kararı veren:** Sahip (29 Aralık 2026: 0.87-test.2 denemesinde sohbet 90 saniye bekleyip hata verdi, üst çubuk yeşil kaldı).
+**Bağlam / sorun:** Hiçbir istekte düşünme seviyesi yoktu; ücretsiz modelin varsayılanı yüksektir. Yedeğe yalnız kota dolunca geçiliyordu. "Bağlı" yalnız anahtarın kayıtlı olması demekti. 18 Aralık'ta çıkan Helium'un rolü belirsiz sayılıyordu.
+**Karar:**
+1. **Rol, ad değil.** Ücretsiz modelin sırası `model_catalog.FREE_ORDER`'dadır (Helium, Hydrogen); çağıran kod model adı yazmaz. Liste yüklenmemişse eldeki sabit yedek Hydrogen'dir.
+2. **Düşünme seviyesi** yalnız serbest sohbette (Meczup ve oda) ve yalnız o seviyeyi destekleyen modele `LOW` gider (`model_catalog.DUSUNME`). Model ayarı reddederse ayarsız bir kez daha sorulur. Sahibin elle seçtiği Pro ya da Danışman düşürülmez.
+3. **İlk söz.** 20 saniyede gelmezse yedeğe (önce Flash) geçilir; ikinci model de 25 saniye susarsa Meczup kendi bildiğiyle cevaplar ve soruyu sonra modele sorar. Az önce geç kalan model beş dakika sona kalır. Geç kalan ücretsiz model için ücretliye geçilmez. Google 5xx verirse de yedek denenir.
+4. **Hâl kaydı** `model_hali.py`: bellekte, içeriksiz, son on dakika. Üst çubuk, Meczup'un istemi ve "model hâlâ cevap vermiyor mu?" sorusu aynı kaydı okur.
+5. **Kendi hâlimiz dışarıda aranmaz** (`modelsiz.kendimiz`): model, kota, yedek, onay gibi bir şeyin o anki hâli ya da az önceki sohbet soruluyorsa. "Dil modeli nedir?" yine aranır.
+**Risk ve bedeli:** Süreler Claude'un seçimi; gerçek kullanımda ayarlanabilir. Geç kalan istek Google'da sayılmış olabilir (ücretsiz kotadan bir çağrı).
+**Etkilenen GEL, PR, sürüm ve test:** ADR-034, ADR-047; 0.87-test.3; `test_t1_sohbet_takilmasin.py`, `test_t1_disari_sormaz.py`, `test_t1_drive_belirteci.py`, `test_t1_threads_belirteci.py`, `test_t1_evds.py`, `t1_dusunuyor_browser.cjs`.
+**İlgili sonraki iş:** Tur 2 (Meczup'un sesi ve gündem).
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

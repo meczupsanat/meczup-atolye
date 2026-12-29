@@ -233,7 +233,7 @@ def prompt(mat):
 
 _KEYLIKE = re.compile(r'\b[a-z]+_[a-z0-9_]+\b')
 _PLANNER_TIERS = {
-    'flash': 'standard', 'standard': 'standard', 'hydrogen': 'standard',
+    'flash': 'standard', 'standard': 'standard', 'hydrogen': 'standard', 'helium': 'standard',
     'pro': 'standard', 'strong': 'standard',  # odalarda Pro kesinlikle yasak
     'lite': 'cheap', 'flash-lite': 'cheap', 'flash_lite': 'cheap', 'cheap': 'cheap', 'ucuz': 'cheap',
     # L4 (K1): yerel şablon teslim yok; eski planlardaki 'yerel' en ucuz modele iner.

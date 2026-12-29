@@ -24,7 +24,7 @@ _LOCK = threading.Lock()  # aynı metin iki istekte birden modele gitmesin
 
 # Çeviride değişmeyecek özel adlar (istemin parçası; modele örnek olarak verilir).
 KEEP = ('Meczup', 'Meczup Atölye', 'Atölye', 'Eşik', 'İz ve Gölge', 'Ses ve Yankı', 'YouTube', 'Instagram',
-        'TikTok', 'X', 'Threads', 'Suno', 'Flow', 'Gemini', 'Hydrogen', 'Drive', 'Gmail', 'AdSense', 'EVDS',
+        'TikTok', 'X', 'Threads', 'Suno', 'Flow', 'Gemini', 'Helium', 'Hydrogen', 'Drive', 'Gmail', 'AdSense', 'EVDS',
         'GitHub', 'Tailscale', 'SEO', 'MP4', 'WebM', 'PDF', 'API', 'SRT')
 
 

@@ -6,7 +6,7 @@ Toplam **603** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten
 
 Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608** → C5 kabul üç adım, üst çubukta **605** → ADR-041 (haber başına tek paylaşım kartı) **603**.
 
-Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form → 0.87-test.2 **46** pencere, **94** form.
+Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form → 0.87-test.2 **46** pencere, **94** form → 0.87-test.3 **46** pencere, **94** form.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|
@@ -176,19 +176,19 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 
 | Yer | Tür | Etiket | Karar | Gerekçe |
 |---|---|---|---|---|
-| web/atolye.js:381 | düğme | «yesLabel» | karar | G3 |
-| web/atolye.js:383 | düğme | «noLabel» | vazgeç | G4 |
-| web/atolye.js:445 | düğme | Yeni çalışmayı başlat | karar | G38 |
-| web/atolye.js:509 | düğme | Ekip teslimi · «…» | istek | G34 |
-| web/atolye.js:526 | düğme | Öneriyi onayla | karar | G38 |
-| web/atolye.js:527 | düğme | Düzeltme iste | karar | G38 |
-| web/atolye.js:529 | düğme | Kaldığı yerden dene | karar | G38 |
-| web/atolye.js:822 | pencere | deskDialog | sonraki · M17 | G5 |
-| web/atolye.js:826 | pencere | agentBubble | sonraki · M17 | G5 |
-| web/atolye.js:975 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1019 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1097 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1264 | düğme | Fırsat takibini aç | gezinme | G10 |
+| web/atolye.js:383 | düğme | «yesLabel» | karar | G3 |
+| web/atolye.js:385 | düğme | «noLabel» | vazgeç | G4 |
+| web/atolye.js:447 | düğme | Yeni çalışmayı başlat | karar | G38 |
+| web/atolye.js:511 | düğme | Ekip teslimi · «…» | istek | G34 |
+| web/atolye.js:528 | düğme | Öneriyi onayla | karar | G38 |
+| web/atolye.js:529 | düğme | Düzeltme iste | karar | G38 |
+| web/atolye.js:531 | düğme | Kaldığı yerden dene | karar | G38 |
+| web/atolye.js:824 | pencere | deskDialog | sonraki · M17 | G5 |
+| web/atolye.js:828 | pencere | agentBubble | sonraki · M17 | G5 |
+| web/atolye.js:977 | düğme | «boş» | istek | G34 |
+| web/atolye.js:1021 | düğme | «boş» | istek | G34 |
+| web/atolye.js:1099 | düğme | «boş» | istek | G34 |
+| web/atolye.js:1266 | düğme | Fırsat takibini aç | gezinme | G10 |
 | web/automation-studio.js:58 | form | Kuralları kaydet | istek | G34 |
 | web/automation-studio.js:114 | düğme | Ana hesap yap | bağlantı | G36 |
 | web/automation-studio.js:119 | düğme | Bağlantıyı kopar | bağlantı | G36 |
@@ -595,9 +595,9 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/meczup-dialogue.js:532 | düğme | Yeniden dene | karar | G38 |
 | web/meczup-dialogue.js:535 | düğme | Bırak | vazgeç | G39 |
 | web/meczup-dialogue.js:629 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
-| web/meczup-dialogue.js:681 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
-| web/meczup-dialogue.js:688 | düğme | Sohbete dön | gezinme | G10 |
-| web/meczup-dialogue.js:743 | düğme | Dosya ekle | istek | G34 |
+| web/meczup-dialogue.js:684 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
+| web/meczup-dialogue.js:691 | düğme | Sohbete dön | gezinme | G10 |
+| web/meczup-dialogue.js:746 | düğme | Dosya ekle | istek | G34 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G34 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G34 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G10 |

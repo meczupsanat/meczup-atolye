@@ -125,11 +125,12 @@ def _ev_model_usage(db, ctx):
         return 'Model kullanım kaydı yok.'
     rows = db.execute('SELECT model,state,micros,purpose,created FROM model_usage ORDER BY created DESC LIMIT 6').fetchall()
     week = db.execute("SELECT COUNT(*) FROM model_usage WHERE created>=datetime('now','-7 day')").fetchone()[0]
-    hydro = db.execute("SELECT COUNT(*) FROM model_usage WHERE model LIKE 'gemini-4-hydrogen%' "
-                       "AND created>=datetime('now','-7 day')").fetchone()[0]
-    full = db.execute("SELECT COUNT(*) FROM model_usage WHERE purpose LIKE '%Hydrogen kotası doldu%' "
+    import model_catalog
+    hydro = sum(n for model, n in db.execute("SELECT model,COUNT(*) FROM model_usage WHERE created>=datetime('now','-7 day') GROUP BY model")
+                if model_catalog.role_of(model) == 'free_agent')
+    full = db.execute("SELECT COUNT(*) FROM model_usage WHERE purpose LIKE '%kotası doldu)%' "
                       "AND created>=datetime('now','-7 day')").fetchone()[0]
-    head = f'Son 7 gün: {week} çağrı · Hydrogen {hydro} · “Hydrogen kotası doldu” {full}'
+    head = f'Son 7 gün: {week} çağrı · ücretsiz Gemini 4 {hydro} · “kotası doldu” {full}'
     lines = [f"{r['created'][:16].replace('T', ' ')} · {r['model']} · {r['state']} · "
              f"{(r['micros'] or 0) / 1_000_000:.4f} $ · {error_log.scrub(r['purpose'], 60)}" for r in rows]
     return head + ('\n' + '\n'.join(lines) if lines else '')

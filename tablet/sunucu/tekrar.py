@@ -209,13 +209,16 @@ KAYITTAN = 'Kayıttan'  # `model` sütunu: cevap modelden değil
 _ISLER = re.compile(r'\b(?:bekleyen|suren|surmekte olan|devam eden|yarim(?: kalan)?|acik|duran|calisan|elindeki|onay\w* bekleyen)\s+(?:\w+\s+)?(?:is|gorev)(?:ler\w*|im\w*|in\w*|i)?\b|'
                     r'\b(?:is|gorev)(?:ler\w*|lerim\w*)\s+(?:ne (?:durumda|alemde|oldu)|nasil gidiyor|bitti mi)|\bbenden (?:ne|bir sey) bekliyor\w*|'
                     r'\bne(?:ler)? (?:uzerinde|uzerine) calisiyorsun|\bonayim[ia] (?:bekleyen|ne)')
+# "Kaç onay bekliyor?", "onaylanacak bir şey kaldı mı?": üst çubuktaki onaylar ("noter onayı nedir?" değil).
+_ONAYLAR = re.compile(r'\b(?:onay\w*|kart\w*)\b.*\b(?:bekl\w+|kaldi|var(?: m[iu])?|birik\w+)\b|\bbekleyen (?:kac |bir )?(?:onay|kart)\w*|\bkac (?:tane )?(?:onay|kart)\w*(?: var| bekl\w+| kaldi)?\s*\??$')
 _SORAR = re.compile(r'\?\s*$|\b(?:var m[iu]|ne(?:ler)?|hangi\w*|kac\w*|goster\w*|soyle|say|listele)\b')
 
 
 def durum(db, message):
     """"Bekleyen işlerim neler?" → kayıttan cevap; başka söz None."""
     low = work_context.folded(message or '')
-    if len(low.split()) > 9 or not _ISLER.search(low) or not _SORAR.search(low):
+    onay = bool(_ONAYLAR.search(low))
+    if len(low.split()) > 9 or not (onay or _ISLER.search(low)) or not _SORAR.search(low):
         return None
     import chain_voice
     import meczup_intent
@@ -232,6 +235,6 @@ def durum(db, message):
     if waits:
         parts.append(f'Senden cevap bekleyen {len(waits)}:\n' + '\n'.join(
             '- ' + w['title'].replace('Son paket: ', 'Sonucu geldi: ') for w in waits[:12]) + (f'\n- ve {len(waits) - 12} tane daha' if len(waits) > 12 else ''))
-    if running:
+    if running and not onay:
         parts.append(f'Süren {len(running)}:\n' + '\n'.join(running[:12]))
-    return '\n\n'.join(parts) or 'Bekleyen ya da süren iş yok.'
+    return '\n\n'.join(parts) or ('Onay bekleyen bir şey yok.' if onay else 'Bekleyen ya da süren iş yok.')

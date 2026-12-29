@@ -19,6 +19,8 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
+import model_catalog
+import model_hali
 import workspace_tools as studio
 
 TR = timezone(timedelta(hours=3))
@@ -231,7 +233,7 @@ def _connected(db, provider):
 
 def _services(db, folder, gemini):
     out = {}
-    out['Gemini (yapay zekâ modeli)'] = ('bağlı' if gemini else
+    out['Gemini (yapay zekâ modeli)'] = ('bağlı' + (' · ' + model_hali.cumle() if model_hali.geciken() else '') if gemini else
         'bağlı değil · Ayarlar → Bağlantılar\'da Gemini anahtarı girilirse sohbet ve odalar model kullanır')
     platforms = {'youtube': 'YouTube', 'instagram': 'Instagram', 'tiktok': 'TikTok', 'x': 'X', 'threads': 'Threads'}
     for provider, label in platforms.items():
@@ -422,7 +424,7 @@ def humanize_times(text):
 # M9 (İ2): istemin bölüm adları (``meczup_görevleri``, ``güncel_kararlar`` …) cevaba kaçınca insan diline döner
 # (cihazda görüldü, 5 Aralık 16:41). Dosya adı, adres ve kod bloğu dokunulmaz.
 _KEY = re.compile(r'`?(?<![\w./@:%-])([a-zçğıöşü]+(?:_[a-zçğıöşü0-9]+)+)(?![\w./@-])`?')
-_MODEL = re.compile(r'\bgemini-[\w.-]*\d[\w.-]*', re.I)
+_MODEL = re.compile(r'\bgemini-(?:[\w.-]*\d[\w.-]*|(?:' + '|'.join(model_catalog.ELEMENT_ROLES) + r')\b[\w-]*)', re.I)
 
 
 # M27: model cevabına istemin bölüm etiketi kaynak gibi kaçıyor ("çalışma tercihlerinizi paylaşın [kural]", cihaz

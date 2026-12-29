@@ -114,6 +114,7 @@ import delivery_review
 import editorial_records
 import music_generation
 import model_catalog
+import model_hali
 import model_learning
 import stopped_runs
 import anlama
@@ -577,6 +578,7 @@ def initialize():
     global API_KEY, GEMINI_REMEMBERED, GEMINI_CATALOG, X_FILE, X_TOKEN, X_ACCOUNT, X_GRANT, X_REMEMBERED, PHONE_REMOTE_URL
     global API_KEY_PAID, GEMINI_PAID_REMEMBERED
     DB.parent.mkdir(parents=True, exist_ok=True)
+    model_hali.sifirla()
     upgrade = upgrade_guard.before_upgrade(DB)  # D4: şema değişmeden önce kopya + önceki sürüm
     with database() as db:
         db.execute('PRAGMA journal_mode=WAL')
@@ -1233,7 +1235,7 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
             hyd = free_agent_model()
             if hyd:
                 return {'provider': 'gemini', 'model': hyd, 'tier': 'standard', 'tokens_for_routing': 0,
-                        'reason': 'Oda denetimi ücretsiz katmanda Gemini 4 Hydrogen ile (0 $; kota bitince Flash).'}
+                        'reason': f'Oda denetimi ücretsiz katmanda Gemini {meczup_planner.model_label(hyd)} ile (0 $; kota bitince Flash).'}
             return {'provider': 'gemini', 'model': resolve_live_gemini_tier('standard'), 'tier': 'standard',
                     'reason': 'Oda denetimi Flash ile.', 'tokens_for_routing': 0}
         if model_usage.is_priced(chosen):
@@ -1275,7 +1277,7 @@ def choose_zero_token_stage_model(room='', agent='', text='', *, explicit_model=
         hyd = free_agent_model()
         if hyd:
             model = hyd
-            reason = reason.replace(' (0 token · otomatik kademe).', '') + ' · ücretsiz katmanda Gemini 4 Hydrogen (0 $; kota bitince Flash) (0 token · otomatik kademe).'
+            reason = reason.replace(' (0 token · otomatik kademe).', '') + f' · ücretsiz katmanda Gemini {meczup_planner.model_label(hyd)} (0 $; kota bitince Flash) (0 token · otomatik kademe).'
     return {
         'provider': 'gemini',
         'model': model,
@@ -1308,14 +1310,12 @@ def meczup_env():
 
 
 def meczup_chat_model():
-    """S27 (kullanıcı kararı 4 Aralık 2026): Meczup'la serbest sohbet ücretsiz katmanda, Gemini 4 Hydrogen
-    (0 $). Kota dolar ya da ücretsiz anahtar yoksa ``ask_gemini`` ucuz ücretli kanala geçer. Meczup'un iş
+    """S27 (kullanıcı kararı 4 Aralık 2026): Meczup'la serbest sohbet ücretsiz katmanda, listedeki en yeni ücretsiz
+    Gemini 4 ile (Helium, yoksa Hydrogen; 0 $). Kota dolar ya da ücretsiz anahtar yoksa ``ask_gemini`` ucuz ücretli kanala geçer. Meczup'un iş
     anları (talimatı işe çevirme, oda seçimi, son paket okuması, derleme) Pro ile kalır."""
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
-    if catalog is None or model_usage.HYDROGEN in catalog:
-        return model_usage.HYDROGEN
-    return resolve_live_gemini_tier('standard')
+    return model_catalog.pick('free_agent', catalog) or resolve_live_gemini_tier('standard')
 
 
 def meczup_work_models(chosen=''):
@@ -1327,10 +1327,11 @@ def meczup_work_models(chosen=''):
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
     chain = model_catalog.chain('pro', catalog) or model_catalog.chain('pro', None)
-    if model_usage.HYDROGEN in chain:
-        # L5 (Ö16): Hydrogen'in çağrı yolu kota dolunca Flash'a ve ücretli modele kendisi geçer; zincirde ardından
-        # aynı Flash'ı yeniden denemek aynı modeli iki kez çağırmak olur.
-        chain = chain[:chain.index(model_usage.HYDROGEN) + 1]
+    free = next((i for i, m in enumerate(chain) if model_catalog.role_of(m) == 'free_agent'), None)
+    if free is not None:
+        # L5 (Ö16): ücretsiz modelin çağrı yolu kota dolunca yedeğine, Flash'a ve ücretli modele kendisi geçer; zincirde
+        # ardından aynılarını yeniden denemek aynı modeli iki kez çağırmak olur.
+        chain = chain[:free + 1]
     return list(dict.fromkeys([m for m in [chosen, *chain] if m]))
 
 
@@ -1416,7 +1417,41 @@ class GeminiHTTPError(RuntimeError):
 
 
 class GeminiTimeout(RuntimeError):
-    """Gemini süresi içinde cevap vermedi (sağlayıcı isteği işlemiş olabilir)."""
+    """Gemini süresi içinde cevap vermedi (sağlayıcı isteği işlemiş olabilir). ``basladi``: cevabın bir bölümü ekrana çıktı.
+    ``ucretsiz``: ücretsiz anahtarla sorulmuştu, yeniden sormanın ücreti yok (Meczup kendi bildiğiyle cevaplar)."""
+    basladi = ucretsiz = False
+
+
+# G2: serbest sohbette bekleme. Cevabın ilk sözü bu sürede gelmezse ücretsiz yedeğe geçilir; o da gelmezse Meczup kendi
+# bildiğiyle cevaplar. Toplam bekleme eskiden 90 saniyeydi.
+ILK_SOZ = (20, 25)
+GEMINI_SOHBET = threading.local()
+DUSUNMESIZ = set()  # düşünme seviyesini reddeden modeller (bu çalışma boyunca yeniden gönderilmez)
+
+
+@contextmanager
+def gemini_sohbet():
+    """Serbest sohbet çağrısı: düşük düşünme seviyesi (modele uygunsa) ve ilk söz gelmezse yedeğe erken geçiş."""
+    previous = getattr(GEMINI_SOHBET, 'on', False)
+    GEMINI_SOHBET.on = True
+    try:
+        yield
+    finally:
+        GEMINI_SOHBET.on, GEMINI_SOHBET.ilk = previous, None
+
+
+def _dusunme_ayari(model):
+    """Sahibin elle seçtiği düşünen model (Pro, Danışman) düşürülmez; yalnız sohbetin ücretsiz modelleri."""
+    if not getattr(GEMINI_SOHBET, 'on', False) or model in DUSUNMESIZ \
+            or model_catalog.role_of(model) not in ('free_agent', 'flash', 'lite'):
+        return {}
+    level = model_catalog.dusunme(model, 'LOW')
+    return {'thinkingConfig': {'thinkingLevel': level}} if level else {}
+
+
+def _ilk_soz():
+    """Bu denemede ilk söz kaç saniye beklenir; None: olağan süre."""
+    return getattr(GEMINI_SOHBET, 'ilk', None) if getattr(GEMINI_SOHBET, 'on', False) else None
 
 
 def gemini_timeout(model, action):
@@ -1431,7 +1466,7 @@ def gemini_request(model, action, payload, key):
     req = urllib.request.Request(
         f'{GEMINI_MODELS_URL}/{model}:{action}',
         data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
-    limit = gemini_timeout(model, action)
+    limit = min(gemini_timeout(model, action), int(1.5 * (_ilk_soz() or 100)))  # akışsız istekte ilk söz cevabın tamamıdır
     try:
         with urllib.request.urlopen(req, timeout=limit) as response:
             return json.load(response)
@@ -1460,17 +1495,38 @@ def gemini_request(model, action, payload, key):
         raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap gelirken bağlantı koptu (ağ).') from None
 
 
+def _okuma_suresi(response, seconds):
+    """Açık yanıtın bundan sonraki okuma süresi (``urlopen`` süreyi yalnız başta alır)."""
+    try:
+        response.fp.raw._sock.settimeout(max(.1, seconds))
+    except AttributeError:  # deneme yanıtı ya da başka bir taşıyıcı: baştaki süre geçerli kalır
+        pass
+
+
+def _gec(seconds, basladi=False):
+    exc = GeminiTimeout(f'Gemini {seconds} saniye içinde cevap vermedi (zaman aşımı).')
+    exc.basladi = basladi
+    return exc
+
+
 def gemini_stream_request(model, payload, key, on_text):
     """M13: cevap akışı (``streamGenerateContent?alt=sse``). Gelen her metin parçası ``on_text``'e gider (düşünce
     parçaları hariç); sonunda ``generateContent`` ile aynı biçimde birleşik cevap döner (muhasebe aynı kalır)."""
     req = urllib.request.Request(
         f'{GEMINI_MODELS_URL}/{model}:streamGenerateContent?alt=sse',
         data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
-    limit = gemini_timeout(model, 'generateContent')
+    full = gemini_timeout(model, 'generateContent')
+    limit = _ilk_soz() or full
+    until = time.monotonic() + limit
     texts, usage, finish, thought_parts = [], {}, '', 0
     try:
         with urllib.request.urlopen(req, timeout=limit) as response:
             for raw in response:
+                if not texts and limit != full:  # düşünme parçaları ilk söz sayılmaz
+                    left = until - time.monotonic()
+                    if left <= 0:
+                        raise TimeoutError
+                    _okuma_suresi(response, left)
                 line = raw.decode('utf-8', 'replace').strip()
                 if not line.startswith('data:'):
                     continue
@@ -1485,6 +1541,8 @@ def gemini_stream_request(model, payload, key, on_text):
                             continue
                         text = part.get('text') or ''
                         if text:
+                            if not texts and limit != full:
+                                _okuma_suresi(response, full)
                             texts.append(text)
                             try:
                                 on_text(text)
@@ -1497,10 +1555,10 @@ def gemini_stream_request(model, payload, key, on_text):
                     exc.code, 'Anahtar, proje ve model erişimini denetle.')
         raise GeminiHTTPError(exc.code, f'Gemini HTTP {exc.code}. {hint}') from None
     except (TimeoutError, socket.timeout):
-        raise GeminiTimeout(f'Gemini {limit} saniye içinde cevap vermedi (zaman aşımı).') from None
+        raise _gec(full if texts else limit, bool(texts)) from None
     except urllib.error.URLError as exc:
         if isinstance(getattr(exc, 'reason', None), (TimeoutError, socket.timeout)):
-            raise GeminiTimeout(f'Gemini {limit} saniye içinde cevap vermedi (zaman aşımı).') from None
+            raise _gec(full if texts else limit, bool(texts)) from None
         raise RuntimeError('Gemini\'ye ulaşılamadı (ağ bağlantısı yok ya da kesildi).') from None
     except (ConnectionError, http.client.HTTPException, ssl.SSLError, OSError):
         raise RuntimeError('Gemini bağlantısı tamamlanamadı: cevap gelirken bağlantı koptu (ağ).') from None
@@ -1582,16 +1640,14 @@ def need_decide(need_id, decision, answer=''):
 
 
 def free_agent_model():
-    """Ücretsiz katmanda ajan/oda modeli: Gemini 4 Hydrogen (0 $, hız sınırlı) ya da None.
+    """Ücretsiz katmanda ajan/oda modeli: listedeki en yeni ücretsiz Gemini 4 (Helium, yoksa Hydrogen; 0 $) ya da None.
 
-    Yalnız ücretsiz proje anahtarı (birinci yuva) varken; canlı katalog yüklüyse Hydrogen orada olmalı."""
+    Yalnız ücretsiz proje anahtarı (birinci yuva) varken; canlı katalog yüklüyse model orada olmalı."""
     if not API_KEY:
         return None
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
-    if catalog is not None and model_usage.HYDROGEN not in catalog:
-        return None
-    return model_usage.HYDROGEN
+    return model_catalog.pick('free_agent', catalog) or None
 
 
 def jury_review_model():
@@ -1612,8 +1668,7 @@ class PaidConsentRequired(ValueError):
 def free_tier_call(model, work=''):
     """M3-soru (2): bu tek çağrı ücretsiz katmanda mı gider (0 $)? Ücretsiz anahtar + Gemini 4 Hydrogen ve eser
     kitap metni taşımıyor (taşıyorsa metin yalnız ücretli kanaldan gider). Ücretli çağrıda onay kalır."""
-    hyd = free_agent_model()
-    if not hyd or model != hyd:
+    if not free_agent_model() or model_catalog.role_of(model) != 'free_agent':
         return False
     try:
         return gemini_key_for(model, work) == API_KEY
@@ -1677,11 +1732,11 @@ def paid_fallback_model(model):
         catalog = GEMINI_CATALOG
     candidates = [resolve_live_gemini_tier('lite')] if lite else [
         resolve_live_gemini_tier('standard'),
-        model_usage.HYDROGEN if (catalog is None or model_usage.HYDROGEN in catalog) else '']
+        model_catalog.pick('free_agent', catalog)]
     candidates = [m for m in dict.fromkeys(candidates) if m and model_usage.is_priced(m)]
     if not candidates:
         return ''
-    return min(candidates, key=lambda m: (model_usage.estimate(m, 6000, 1600), m != model_usage.HYDROGEN))
+    return min(candidates, key=lambda m: (model_usage.estimate(m, 6000, 1600), model_catalog.role_of(m) != 'free_agent'))
 
 
 def free_key_billing_probe(key):
@@ -2470,30 +2525,52 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
             model = nxt
 
 
+def ucretsiz_sira(model):
+    """Ücretsiz modelin kendisi, listedeki öteki ücretsiz Gemini 4, sonra Flash. Sohbette az önce geç kalan sona gider."""
+    with GEMINI_CATALOG_LOCK:
+        catalog = GEMINI_CATALOG
+    steps = [m for m in dict.fromkeys([model, *model_catalog.chain('free_agent', catalog), hydrogen_fallback_model()]) if m]
+    return sorted(steps, key=model_hali.gec_kaldi) if getattr(GEMINI_SOHBET, 'on', False) else steps
+
+
 def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,
                        media_parts=None, maximum_approved=None):
-    """L5 (K14): ücretsiz katman modeli (Hydrogen, Flash-Lite) önce ücretsiz anahtarla gider; Hydrogen'in kotası
-    dolunca (429) ya da model yoksa (404) ücretsiz Flash denenir. O da dolunca yalnız oda ya da Meczup kapsamında
-    en ucuz uygun ücretli modele geçilir: oda aylık bütçenin %80'ine kadar, Meczup tavana kadar. Aynı model aynı
-    anahtarla iki kez denenmez; denemeden önce ayrı token sayımı yapılmaz."""
-    hydrogen = model == model_usage.HYDROGEN
-    if not (hydrogen or model_catalog.role_of(model) == 'lite'):
+    """L5 (K14): ücretsiz katman modeli (Helium, Hydrogen, Flash-Lite) önce ücretsiz anahtarla gider; kotası dolunca (429),
+    model yoksa (404) ya da Google hata verirse (5xx) ücretsiz yedeği, sonra Flash denenir. Kota hepsinde doluysa yalnız oda ya
+    da Meczup kapsamında en ucuz uygun ücretli modele geçilir: oda aylık bütçenin %80'ine kadar, Meczup tavana kadar. Aynı model
+    aynı anahtarla iki kez denenmez; denemeden önce ayrı token sayımı yapılmaz. G2: serbest sohbette ilk söz gelmezse de yedeğe
+    geçilir (en çok iki model beklenir); geç kalan ücretsiz model için ücretliye geçilmez."""
+    free = model_catalog.role_of(model) == 'free_agent'
+    if not (free or model_catalog.role_of(model) == 'lite'):
         return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
                                 media_parts=media_parts, maximum_approved=maximum_approved)
     kwargs = {'required_cap': required_cap, 'media_parts': media_parts, 'maximum_approved': maximum_approved}
     scope = getattr(PAY_SCOPE, 'name', None)
     last = None
     if API_KEY and gemini_key_for(model, work, prompt) == API_KEY:
-        steps = [model] + ([hydrogen_fallback_model()] if hydrogen else [])
-        for index, step in enumerate(dict.fromkeys(m for m in steps if m)):
-            label = purpose if index == 0 else (purpose + ' · Flash (Hydrogen kotası doldu)')[:120]
+        steps, slow, label = ucretsiz_sira(model) if free else [model], 0, purpose
+        sohbet = free and getattr(GEMINI_SOHBET, 'on', False) and not media_parts
+        while steps:
+            step = steps.pop(0)
+            GEMINI_SOHBET.ilk = ILK_SOZ[slow] if sohbet else None
             try:
                 return _ask_gemini_once(step, prompt, work, subject, label, key=API_KEY, **kwargs)
             except GeminiHTTPError as exc:
-                if exc.code not in (404, 429):
+                if exc.code not in (404, 429) and exc.code < 500:
                     raise
-                last = exc
-        if scope is None or not API_KEY_PAID:
+                last, why = exc, {404: 'yok', 429: 'kotası doldu'}.get(exc.code, 'hata verdi')
+            except GeminiTimeout as exc:
+                if not sohbet or exc.basladi:
+                    raise
+                last, why, slow, exc.ucretsiz = exc, 'geç kaldı', slow + 1, True
+                if slow == len(ILK_SOZ):
+                    break
+                steps.sort(key=lambda m: model_catalog.role_of(m) == 'free_agent')  # aynı aile de yoğun olabilir: önce Flash
+            finally:
+                GEMINI_SOHBET.ilk = None
+            if steps:
+                label = (purpose + f' · {meczup_planner.model_label(steps[0])} ({meczup_planner.model_label(step)} {why})')[:120]
+        if scope is None or not API_KEY_PAID or slow or getattr(last, 'code', None) not in (404, 429):
             raise last
     paid = paid_fallback_model(model)
     if not API_KEY_PAID or not paid:
@@ -2577,20 +2654,42 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
 def _generate(model, contents, key, work, subject, purpose, maximum, required_cap, free_tier, limit):
     with model_usage.reserve(database, work, subject, purpose, model, maximum, required_cap=required_cap) as identity:
         try:
+            level = _dusunme_ayari(model)
             body = {'contents': contents,
-                    'generationConfig': {'maxOutputTokens': limit}}
+                    'generationConfig': {'maxOutputTokens': limit, **level}}
             sink = getattr(GEMINI_STREAM, 'sink', None)
-            data = (gemini_stream_request(model, body, key, sink) if sink
-                    else gemini_request(model, 'generateContent', body, key))
+            ask = lambda: (gemini_stream_request(model, body, key, sink) if sink
+                           else gemini_request(model, 'generateContent', body, key))
+            try:
+                data = ask()
+            except GeminiHTTPError as exc:
+                if exc.code != 400 or not level:
+                    raise
+                DUSUNMESIZ.add(model)  # model bu ayarı tanımıyor: istek işlenmedi, ayarsız bir kez daha
+                del body['generationConfig']['thinkingConfig']
+                data = ask()
+        except GeminiTimeout as exc:
+            model_hali.yaz(model, 'sure')
+            if free_tier:
+                model_usage.not_processed(database, identity, str(exc) + ' Ücretsiz katman, ücret yok.')
+            raise
         except GeminiHTTPError as exc:
+            why = model_hali.neden(exc)
+            if why:
+                model_hali.yaz(model, why)
             if exc.code in (404, 429):
                 # Reddedilen istek işlenmedi, ücret doğmaz; "belirsiz" bırakılırsa bütçeli eseri boşuna kilitler.
                 model_usage.not_processed(database, identity, (
                     'Gemini kota/hız sınırı (HTTP 429): istek işlenmedi.' if exc.code == 429 else
                     'Model yok (HTTP 404): istek işlenmedi.'))
             raise
+        except RuntimeError as exc:
+            if model_hali.neden(exc):
+                model_hali.yaz(model, model_hali.neden(exc))
+            raise
         if not isinstance(data, dict):
             raise RuntimeError('Gemini yanıtı okunamadı.')
+        model_hali.yaz(model)
         usage = data.get('usageMetadata') or {}
         output = usage.get('candidatesTokenCount', 0)
         thought = usage.get('thoughtsTokenCount', 0)
@@ -4105,7 +4204,8 @@ class Handler(BaseHTTPRequestHandler):
             identity = studio.field(data, 'request_id', 32)
             if not hmac.compare_digest(approval, studio.preview_signature(TOKEN, context, model + ':' + identity)):
                 raise ValueError('Gönderilecek bağlam değişti. Yeniden önizle ve onayla.')
-            answers = studio.parse_replies(ask_gemini(model, context[-1], context[0], purpose='Sohbet', sohbet=True), context[4])
+            with gemini_sohbet():
+                answers = studio.parse_replies(ask_gemini(model, context[-1], context[0], purpose='Sohbet', sohbet=True), context[4])
         elif mode == 'local':
             # M27: cevap model gerektiriyorsa ve ücretsiz katman varsa (0 $, onay gerekmez) ücretsiz modele çıkılır;
             # yoksa ya da ulaşılamazsa kayıtlı bağlam (eski yerel okuma) tek satır nedenle.
@@ -4113,8 +4213,9 @@ class Handler(BaseHTTPRequestHandler):
             answers = None
             if free and free_tier_call(free, context[0]):
                 try:
-                    answers = studio.parse_replies(ask_gemini(free, context[-1], context[0], purpose='Sohbet (ücretsiz)', sohbet=True),
-                                                   context[4])
+                    with gemini_sohbet(), gemini_output_limit(MECZUP_CHAT_OUTPUT):  # düşünme payı cevabı yarıda kesmesin
+                        answers = studio.parse_replies(ask_gemini(free, context[-1], context[0], purpose='Sohbet (ücretsiz)', sohbet=True),
+                                                       context[4])
                 except (RuntimeError, OSError, ValueError) as exc:
                     answers = studio.local_replies(context[4], context[5])
                     answers[0] = {**answers[0], 'text': 'Ücretsiz modele ulaşılamadı (' + str(exc)[:120].rstrip('.') +
@@ -5582,7 +5683,7 @@ class Handler(BaseHTTPRequestHandler):
                     claim = {**claim, 'model': tekrar.KAYITTAN}
                 elif mode=='gemini':
                     try:
-                        with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):  # L5: kota bitince Meczup'un payı
+                        with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'), gemini_sohbet():  # L5: kota bitince Meczup'un payı
                             answer=ask_gemini(model,claim['context']['prompt']+(bulunan['ek'] if bulunan else ''),subject=claim['request_id'],purpose='Meczup serbest sohbet')
                         model_answered = True
                     except (GeminiHTTPError, RuntimeError) as exc:  # B9: kota dolu, ağ yok…: hata yerine kendi bildiğiyle cevap
@@ -7431,7 +7532,7 @@ def soru_tick():
         if bulunan and bulunan['metin']:
             return bulunan['metin']
         try:
-            with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):
+            with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'), gemini_sohbet():
                 text = ask_gemini(model, ctx['prompt'] + (bulunan['ek'] if bulunan else ''), subject='bekleyen-soru', purpose='Meczup serbest sohbet · dönüş')
         except (GeminiHTTPError, RuntimeError) as exc:
             if modelsiz.kapali(exc):

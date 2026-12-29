@@ -1,6 +1,14 @@
 {
  "aciklama": "Yol haritası 23: sahibe görünen sürüm notları. Masa yeni sürümün ilk açılışında 'Bu sürümde ne değişti' penceresini bir kez gösterir. Satırlar sahibin dilinde yazılır: ne değişti, ona ne kazandırdı. Geliştirici ayrıntısı docs/surumler/<sürüm>.md içinde kalır.",
  "surumler": {
+  "0.87-test.3": [
+   "Gece yedeği artık Drive’a gidiyor; Google bağlantısı koparsa yedek tablette duruyor ve Meczup sana soruyor.",
+   "Meczup cevap beklerken “Düşünüyor…” yazıyor; model yirmi saniye susarsa yedeğe geçiyor, o da susarsa kendi bildiğiyle cevaplıyor.",
+   "Üst çubuk Gemini gerçekten cevap veriyorsa yeşil; vermiyorsa nedenini yazıyor.",
+   "Meczup Google’ın yeni ücretsiz modeli Helium’la konuşuyor; Hydrogen yedekte duruyor.",
+   "“Kaç onay bekliyor?” gibi Atölye’yle ilgili soruları Meczup dışarıda aramadan kendisi cevaplıyor.",
+   "EVDS anahtarın artık kabul ediliyor; Threads bağlantısı kendini yeniliyor."
+  ],
   "0.87-test.2": [
    "Meczup sözünün hangi işe ve hangi esere olduğunu anlıyor; emin değilse yeni iş açmak yerine soruyor.",
    "Soruna önce kendi hafızasından ve açık kaynaklardan cevap arıyor; kota dolunca da bildiğini söylüyor, bilmediğine bakıp dönüyor.",

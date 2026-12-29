@@ -227,7 +227,7 @@ STEPS = [
      'see': 'Meczup işi kendiliğinden devraldı ve gereken odayı kattı; sonuç sana döndü.'},
     {'id': 'k6-otomatik', 'group': 'K6', 'device': 'tablet', 'source': 'K6, 6q-H',
      'do': 'Ayarlar → Kurallar ve kurulum → Model kullanımı listesine bak.', 'evidence': 'model_usage',
-     'see': 'Ajan/denetim satırları gemini-4-hydrogen · 0 $; “Flash (Hydrogen kotası doldu)” satırı seyrek.'},
+     'see': 'Ajan/denetim satırları gemini-helium ya da gemini-4-hydrogen · 0 $; “kotası doldu” satırı seyrek.'},
     {'id': 's14-orkestra', 'group': 'S14', 'device': 'tablet', 'source': '5a S14 (1, 2)',
      'do': 'Üstteki durum hapına dokunup “Süren işler”i aç; bir işin ilk 5 satırını oku.',
      'see': '“Ne oldu / Sıradaki adım / Karar: A | B · Önerim …” raporu var.'},

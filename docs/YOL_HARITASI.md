@@ -1,6 +1,10 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 25 Aralık 2026 · 0.87-test.2 kurulum adayı (PR #56) — güncel
+## 29 Aralık 2026 · 0.87-test.3 geliştiriliyor — güncel
+
+Güncel sürüm **0.87-test.3** (kod 93, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.3.md). Dal `fix/tablet-denemesi-20261229`, `fix/kurulum-oncesi-20261216` dalının (0.87-test.2, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56)) üstünden açıldı; `main`e alınmadı. Tablette **0.87-test.2** kurulu (kod 92). Tablet denemesinde çıkanlar yedi turda kapanıyor: 1 çalışmayanlar · 2 Meczup'un sesi ve gündem · 3 ekran · 4 Android · 5 küçükler · 6 görünüş ve düzen · 7 kodu bölmek. Tur 1 kodda ([ADR-051](KARAR_GUNLUGU.md)). Kurulum bütün turlar bitince tek seferde, ardından kabul (S29). Sayılar [project-state.json](../project-state.json) `current.tests` içinde.
+
+## 25 Aralık 2026 · 0.87-test.2 (tablette kurulu, PR #56)
 
 Güncel sürüm **0.87-test.2** (kod 92, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.2.md). Dal `fix/kurulum-oncesi-20261216`, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56); `main`e alınmadı. 0.87-test.1'in düzeltme listesini (L1–L21, L23) ve [22 Aralık incelemesinin](incelemeler/2026-12-22-butun-ve-eksikler.md) bütün eksiklerini (A, B, C, D) taşır. `main` ve tablet 0.86-test.2'de (kod 90); o sürümün verisiyle geçiş CI'da sınanır. Sayılar [project-state.json](../project-state.json) `current.tests` içinde. Sıradaki: CI yeşil → sahibin onayıyla Termux'ta imza ve tek sefer kurulum ([KURULUM](KURULUM.md#android-tablet)) → kabul (S29). L22 (kod sağlığı) kurulumdan sonra.
 

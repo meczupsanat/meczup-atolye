@@ -24,6 +24,7 @@ RATES = {
     'gemini-4-carbon': (400, 2000),
     # Ücretli 1,50 $ / 7,50 $; ücretsiz katmanda hız sınırıyla 0 $ (6q-H).
     'gemini-4-hydrogen': (150, 750),
+    'gemini-helium': (150, 750),  # 18 Aralık 2026; Hydrogen'le aynı fiyat, o da ücretsiz katmanda
     # TTS: metin girdisi / ses çıktısı. Cloud TTS sayfası 1 Ocak 2027'den iki katını yazıyor (temkinli).
     'gemini-3.8-flash-tts': (100, 1800),
     'gemini-3.8-flash-lite-tts': (100, 1200),
@@ -78,6 +79,8 @@ def load_overrides(db):
 
 
 def _known(model, now=None):
+    import model_catalog
+    model = model_catalog.ayni(model)
     if model in OVERRIDES:
         return OVERRIDES[model]
     if model not in RATES:
@@ -127,7 +130,8 @@ def is_priced(model):
 
 def price_verified(model):
     """Fiyatı kaynağıyla doğrulanmış mı (RATES'te)? Değilse Bugün'de "fiyatı doğrulanmadı"."""
-    return model in RATES or model in OVERRIDES
+    import model_catalog
+    return model_catalog.ayni(model) in {*RATES, *OVERRIDES}
 
 
 def free_limit_active(db, resource='gemini_free'):
