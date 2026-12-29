@@ -27,6 +27,7 @@ from xml.sax.saxutils import escape as xml_escape
 import autonomy_policy
 import dis_servisler
 import karakter
+import kitap_metni
 import meczup_sesi
 import platform_metni
 import ret_dersi
@@ -571,9 +572,15 @@ def _ses_defteri(db, work, route_info):
     return defterler.istem(db, work, *SES_DEFTERI) + (defterler.istem(db, work, *own) if own != SES_DEFTERI else '')
 
 
-def _son_sozler(db):
-    """Meczup'un son paylaşım metinleri (kart başına bir): bitişi alışkanlığa dönmesin."""
-    return [r[0] for r in db.execute(f"SELECT body,MAX(created) AS an FROM character_posts WHERE state!='rejected' GROUP BY {yer_secimi.ANAHTAR} ORDER BY an DESC LIMIT 4")]
+def _son_sozler(db, haric=''):
+    """Meczup'un son sekiz kartının metinleri, yeniden eskiye: önce kart başına bir metin, sonra o kartların öteki yerlere yazılanları. Bitişi
+    alışkanlığa, sözü kalıba dönmesin. Kitabın dizesini taşıyan metin isteme girmez. ``haric``: şimdi düzeltilen kart."""
+    cards = {}
+    for r in db.execute(f"SELECT {yer_secimi.ANAHTAR} AS kart,body FROM character_posts WHERE state!='rejected' ORDER BY created DESC,rowid LIMIT 60"):
+        if r['kart'] != haric and (r['kart'] in cards or len(cards) < 8):
+            cards.setdefault(r['kart'], []).append(r['body'])
+    texts = [c[0] for c in cards.values()] + [t for c in cards.values() for t in c[1:]]
+    return [t for t in dict.fromkeys(texts) if t.strip() and not kitap_metni.tasiyor(db, t)][:14]
 
 
 def _compose_post_text(topic, platform, fmt, route_info, *, model_call=None):
@@ -841,7 +848,8 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     now_iso = studio.stamp()
 
     haber = data.get('haber') if isinstance(data.get('haber'), meczup_sesi.Haber) else meczup_sesi.YOK
-    route_info = {**route_info, 'ses': karakter.paylasim(topic, haber.metin, _son_sozler(db)) + (meczup_sesi.istem(haber) if haber.metin else ''),
+    son = _son_sozler(db)
+    route_info = {**route_info, 'ses': karakter.paylasim(topic, haber.metin, son) + (meczup_sesi.istem(haber) if haber.metin else ''),
                   'defter': str(data.get('konu_kurali') or '') + _ses_defteri(db, work, route_info)}
     platform_formats = [(p, _default_format(p, requested_fmt)) for p in platforms]
     # A16: önce bütün metinler (kilitsiz), sonra yazma.
@@ -875,7 +883,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
     denetim_notu = ''
     if yazilan and model_call is not None:
         try:
-            gecen, kalan = meczup_sesi.son_hali(model_call, yazilan, haber, ses=route_info['ses'] + route_info['defter'] + '\n', uzun=uzun)
+            gecen, kalan = meczup_sesi.son_hali(model_call, yazilan, haber, ses=route_info['ses'] + route_info['defter'] + '\n', uzun=uzun, son=son, konu=topic)
         except meczup_sesi.Okunamadi as exc:
             if not sahip_istedi:
                 raise ModelSilent() from exc
@@ -1092,7 +1100,7 @@ def decide_post(db, data, *, model_call=None, root=None):
         if not revised and callable(model_call):
             prompt = (
                 "Aşağıdaki paylaşımı sahibinin düzeltme notuna göre Meczup’un ağzıyla yeniden yaz. Yalnız son paylaşım metnini döndür.\n"
-                + karakter.paylasim(row_d['topic']) +
+                + karakter.paylasim(row_d['topic'], son=_son_sozler(db, row_d['card'] or pid)) +
                 f"Platform: {row_d['platform']} · Konu: {row_d['topic']}\n"
                 f"Mevcut metin:\n{row_d['body']}\n\n"
                 f"Düzeltme notu: {note}"
@@ -2997,7 +3005,8 @@ def _run_meczup_creative_pipeline(
         else free_model_call
     )
     haber = haber or meczup_sesi.Haber(headline + (f'\n{excerpt}' if excerpt else ''), 1, '')
-    ses = karakter.paylasim(headline, haber.metin, _son_sozler(db)) + _ses_defteri(db, '', route_info).lstrip('\n') + '\n'
+    son = _son_sozler(db)
+    ses = karakter.paylasim(headline, haber.metin, son) + _ses_defteri(db, '', route_info).lstrip('\n') + '\n'
     if callable(synth_call):
         prompt = (
             "Meczup’un gündem paylaşımını yazıyorsun. Atölye'nin açık işleri (yalnız bilgi, bağ kurmak zorunda değilsin): "
@@ -3054,7 +3063,7 @@ def _run_meczup_creative_pipeline(
                         if decided and not secilen['metinler'] and all(why == yer_secimi.CIKMADI for why in secilen['susan'].values()):
                             reviewed = False  # seçim okunamadı: sustu sayılmaz, 10 dakika sonra yeniden sorulur
                         if keep and secilen['metinler']:
-                            gecen, kalan = meczup_sesi.son_hali(synth_call, secilen['metinler'], haber, ses=ses, uzun=meczup_sesi.uzunlar(parsed))
+                            gecen, kalan = meczup_sesi.son_hali(synth_call, secilen['metinler'], haber, ses=ses, uzun=meczup_sesi.uzunlar(parsed), son=son, konu=headline)
                             secilen = {**secilen, 'metinler': gecen, 'susan': {**secilen['susan'], **kalan}, 'neden': secilen['neden'] if gecen else ''}
         except meczup_sesi.Okunamadi:
             reviewed = False  # denetlenmemiş metin karta çıkmaz; sonra yeniden denenir

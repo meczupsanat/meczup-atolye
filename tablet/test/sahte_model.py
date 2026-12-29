@@ -19,9 +19,10 @@ def tearDownModule():
 
 def denetim_gecer(test):
     """Tur 2 (ADR-052): Meczup'un yayından önceki okuması bu denemenin konusu değil; taklit model ona cevap vermeyi bilmez, metin geçmiş
-    sayılır. 0 token'lık denetim (``meczup_sesi.kusur``) yine çalışır. Okumanın kendisi ``test_t2_ses``'te sınanır."""
+    sayılır. 0 token'lık denetim (``meczup_sesi.kusur``) yine çalışır. Okumanın kendisi ``test_t2_ses``'te, son
+    metinlerini tekrarlamaması ``test_t3_tekrar``'da sınanır (taklit model her habere aynı cümleyi yazar)."""
     from unittest.mock import patch
     import meczup_sesi
-    seen = patch.object(meczup_sesi, '_oku', return_value={})
-    seen.start()
-    test.addCleanup(seen.stop)
+    for seen in (patch.object(meczup_sesi, '_oku', return_value={}), patch.object(meczup_sesi, 'tekrar', return_value='')):
+        seen.start()
+        test.addCleanup(seen.stop)

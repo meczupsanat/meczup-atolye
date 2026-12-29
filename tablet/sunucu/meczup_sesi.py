@@ -6,7 +6,7 @@ Sahip (29 Aralık 2026): gelen kartların neredeyse tamamı "haber kanalı payla
   odanın yorumu değil, okunan metin gider. Ne olduğu bulunamayan etikette Meczup susar. Konuyu gerçekten anan yayın bulunduysa
   (OpenAlex, Crossref) adıyla yanına konur; bulunmadıysa araştırmadan söz edilmez.
 * **Söz.** Nasıl konuştuğu ``karakter.PAYLASIM``'dadır; bakışları ve sahibin düzeltmeleri isteme girer. Model yalnız cümleyi kurar.
-* **Denetim** (``son_hali``). Önce 0 token (``kusur``), kalanını Meczup'un gözüyle bir okuma. Kalan metin nedeniyle bir kez yeniden
+* **Denetim** (``son_hali``). Önce 0 token (``kusur``, ``tekrar``), kalanını Meczup'un gözüyle bir okuma. Kalan metin nedeniyle bir kez yeniden
   yazdırılır; yine kalırsa o yere yazılmaz. Okuma cevap vermezse metin geçmiş sayılmaz (``Okunamadi``).
 """
 from __future__ import annotations
@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, quote_plus, urlsplit
 
+import karakter
 import work_context
 import workspace_tools as studio
 
@@ -286,6 +287,36 @@ def kusur(metin, h=YOK):
     return 'kalıp söz: ' + ', '.join(smells) if smells else ''
 
 
+# ------------------------------------------------------------------ tekrar: kendi son metinlerine bakar (yasak söz listesi yok)
+
+def _soz(text):
+    """Metnin kelimeleri; etiket, adres ve noktalama düşer."""
+    return re.findall(r'\w+', re.sub(r'#\w+|https?://\S+', ' ', _kucuk(text)))
+
+
+def tekrar(metin, son, konu=''):
+    """Son paylaşımlarından biri gibi başlıyor ya da bitiyorsa, içinde aynı dört sözlük kalıp varsa neden; yoksa ''. Bütünüyle haberin
+    (``konu``) kendi sözlerinden oluşan parça tekrar sayılmaz. Tek söz burada kesilmez, okumaya kalır (``_ortak``)."""
+    new, source = _soz(metin), {w[:5] for w in _soz(konu)}
+    dort = lambda words: {tuple(words[i:i + 4]) for i in range(len(words) - 3)}
+    for old in map(_soz, son):
+        if len(old) < 4:
+            continue
+        for where, part, same in (('başlıyor', new[:2], new[:2] == old[:2]), ('bitiyor', new[-3:], new[-3:] == old[-3:])):
+            if same and not all(w[:5] in source for w in part):
+                return f'az önceki bir paylaşımın gibi {where} (“{" ".join(part)}”); bu kez başka türlü söyle'
+        for part in sorted(dort(new) & dort(old), key=lambda p: ' '.join(new).find(' '.join(p))):
+            if not all(w[:5] in source for w in part):
+                return f'“{" ".join(part)}” sözünü az önceki bir paylaşımında da kullandın; bu kez başka türlü söyle'
+    return ''
+
+
+def _ortak(metin, son, konu=''):
+    """Yeni metnin, haberde geçmeyip son paylaşımlarında geçen sözleri: göze çarpan var mı diye okurken önünde durur."""
+    used, source = {w[:5] for t in son for w in _soz(t)}, {w[:5] for w in _soz(konu)}
+    return list(dict.fromkeys(w for w in _soz(metin) if len(w) >= 4 and w[:5] in used and w[:5] not in source))
+
+
 # ------------------------------------------------------------------ denetim: Meczup'un okuması
 
 OLCU = '''Geçmez:
@@ -298,11 +329,17 @@ OLCU = '''Geçmez:
 Kusur değildir: öfke, sertlik, sevinç, utanç, iğneleme, soru sormak, devrik cümle, kendi görüşü (görüş haberde aranmaz), yetkiliye ağır söz.'''
 
 
-def _oku(call, metinler, h):
+TEKRAR = '''
+7. Tekrar: son yazdıklarındaki bir girişi, kapanışı ya da göze çarpan bir sözü yeniden kullanıyor (her metnin onlarla ortak sözleri yanında). Gündelik kelime ve konunun kendi kelimesi tekrar sayılmaz.'''
+
+
+def _oku(call, metinler, h, son=(), konu=''):
     """{platform: neden}: Meczup'un gözüyle geçmeyen metinler. Cevap okunamazsa ``Okunamadi``."""
     try:
         raw = str(call('PAYLAŞIM DENETİMİ\nAşağıdaki metinler Meczup adına yayınlanacak. Yayından önce, haberi hiç duymamış dikkatli bir okur gibi oku. Metinleri düzeltme, '
-                       'yalnız geçip geçmediğini söyle.\n' + OLCU + '\n' + istem(h) + ''.join(f'\n[{p}]\n{t}\n' for p, t in metinler.items())
+                       'yalnız geçip geçmediğini söyle.\n' + OLCU + (TEKRAR if son else '') + '\n' + istem(h) + karakter.son_yazdiklari(son)
+                       + ''.join(f'\n[{p}]\n{t}\n' + (f'(son yazdıklarınla ortak sözler: {", ".join(_ortak(t, son, konu)) or "yok"})\n' if son else '')
+                                 for p, t in metinler.items())
                        + '\nYALNIZCA geçerli JSON döndür, her metin için: '
                        + json.dumps({p: {'gecer': False, 'neden': 'hangi söz, neden (bir cümle)'} for p in metinler}, ensure_ascii=False)
                        + '. Geçiyorsa "gecer": true yaz.') or '')
@@ -314,11 +351,11 @@ def _oku(call, metinler, h):
     return {p: studio.clip(' '.join(str(data[p].get('neden') or 'Meczup gibi durmuyor').split()), 200) for p in metinler if not data[p]['gecer']}
 
 
-def _bak(call, metinler, h, uzun=()):
+def _bak(call, metinler, h, uzun=(), son=(), konu=''):
     bad = {p: why for p, t in metinler.items() for why in [
-        'sığmıyor; bir düşünceyi bütünüyle çıkar, cümleyi kesme' if p in uzun or t.endswith('…') else kusur(t, h)] if why}
+        'sığmıyor; bir düşünceyi bütünüyle çıkar, cümleyi kesme' if p in uzun or t.endswith('…') else kusur(t, h) or tekrar(t, son, konu)] if why}
     rest = {p: t for p, t in metinler.items() if p not in bad}
-    return {**bad, **(_oku(call, rest, h) if rest else {})}
+    return {**bad, **(_oku(call, rest, h, son, konu) if rest else {})}
 
 
 def uzunlar(data):
@@ -333,11 +370,12 @@ def uzunlar(data):
     return out
 
 
-def son_hali(call, metinler, h, *, ses, uzun=()):
+def son_hali(call, metinler, h, *, ses, uzun=(), son=(), konu=''):
     """Denetimden geçmiş metinler ve geçmeyenlerin nedeni: ({platform: metin}, {platform: neden}). Kalan metin nedeniyle bir kez yeniden
-    yazdırılır. ``ses``: nasıl konuştuğu, bakışları ve düzeltmeler (ilk yazımda ne gittiyse)."""
+    yazdırılır. ``ses``: nasıl konuştuğu, bakışları ve düzeltmeler (ilk yazımda ne gittiyse). ``son``: son paylaşımları, bunları tekrarlamaz."""
     import platform_metni
-    bad = _bak(call, metinler, h, uzun) if metinler else {}
+    konu = f'{konu}\n{h.metin}'
+    bad = _bak(call, metinler, h, uzun, son, konu) if metinler else {}
     if not bad:
         return dict(metinler), {}
     good = {p: t for p, t in metinler.items() if p not in bad}
@@ -352,6 +390,6 @@ def son_hali(call, metinler, h, *, ses, uzun=()):
     fresh, _, _ = platform_metni.ayikla(raw, list(bad), good.values())
     # Yalnız uzun olduğu için dönen metin yeniden yazılamadıysa cümle sınırında kısaltılmış hâli kalır.
     fresh.update({p: metinler[p] for p in bad if p in uzun and p not in fresh and not metinler[p].endswith('…')})
-    left = _bak(call, fresh, h) if fresh else {}
+    left = _bak(call, fresh, h, (), son, konu) if fresh else {}
     return ({p: t for p, t in {**good, **fresh}.items() if p not in left},
             {p: 'denetimimden geçmedi: ' + (left.get(p) or why) for p, why in bad.items() if p in left or p not in fresh})

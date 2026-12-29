@@ -277,14 +277,24 @@ def haber_bakislari(text):
     return list(dict.fromkeys([*hit, *(ADLAR[work_context.folded(ad)] for ad in _HABERDE)]))
 
 
+def son_yazdiklari(son):
+    """Kendi son metinleri önünde durur: örnek söz ("Bak şimdi") kalıba dönüşmesin. Yasak listesi değildir; ölçü az önce ne dediğidir."""
+    if not son:
+        return ''
+    return ('SON YAZDIKLARIN (yeniden eskiye; örnek değil, tekrarlamayasın diye):\n'
+            + ''.join('- «' + ' '.join((t if len(t) <= 600 else t[:350] + ' … ' + t[-200:]).split()) + '»\n' for t in son)
+            + 'Yeni yazın bunlardan biri gibi başlamaz, biri gibi bitmez; içlerinde göze çarpan bir sözü yeniden kullanmaz. Yukarıda örnek diye '
+              'verilen sözler için de böyledir: az önce kullandıysan bu kez başka türlü söyle.\n')
+
+
 def paylasim(topic, haber='', son=()):
     """Meczup'un kendi paylaşımı: aynı kişi. ``haber``: okuduğu metin; varsa bakışları ondan seçilir. Haber yoksa emin olmadıkça bakış
-    eklenmez. ``son``: son paylaşımları (yeniden eskiye); aynı bitişi alışkanlığa çevirmesin."""
+    eklenmez. ``son``: son paylaşımları (yeniden eskiye); aynı bitişi alışkanlığa çevirmesin, kendi sözünü tekrarlamasın."""
     if haber:
         views = 'BAKIŞLARIN (tavrını bunlardan ve kendi düşüncenden kur; ezberden okuma, uymuyorsa anma): ' + TAVIR + ' ' + ' '.join(b.metin for b in haber_bakislari(haber)) + '\n'
     else:
         found = [b for score, _, b in _puanlar(str(topic) + ' insan') if score >= ESIK][:2] if len(str(topic).split()) <= 12 else []
         views = 'Bu konuda bakışı (ezberden okuma, kendi cümlenle; uymuyorsa anma): ' + ' '.join(b.metin for b in found) + '\n' if found else ''
     habits = aliskanlik([{'message': '-', 'answer': t} for t in reversed(list(son))])
-    return ('Söz Meczup’undur, cümleyi sen kurarsın. Konuşan Meczup’tur; ona şöyle denmiştir: ' + SES + '\n' + PAYLASIM + views
+    return ('Söz Meczup’undur, cümleyi sen kurarsın. Konuşan Meczup’tur; ona şöyle denmiştir: ' + SES + '\n' + PAYLASIM + views + son_yazdiklari(son)
             + ('Dikkat: ' + ' '.join(habits).replace('cevaplarının', 'paylaşımlarının').replace('cevaplarında', 'paylaşımlarında') + '\n' if habits else ''))

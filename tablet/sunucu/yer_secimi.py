@@ -286,6 +286,7 @@ def _geri(db, kart, ids):
 
 def _duzelt(db, posts, note, edited, *, decide_post, model_call, root, yerler=()):
     """"Threads'teki daha kısa olsun" yalnız Threads'i, adsız not hepsini yeniden yazdırır; tek çağrı, kopya çıkarsa o metin olduğu gibi kalır."""
+    import character_engine
     import karakter
     import platform_metni
     if not note:
@@ -299,7 +300,7 @@ def _duzelt(db, posts, note, edited, *, decide_post, model_call, root, yerler=()
         try:
             fresh, _ = platform_metni.yaz(model_call, ask, posts[0]['title'], f"Konu: {posts[0]['topic']}\n" + '\n\n'.join(
                 f'[{p}] için şimdiki metin:\n{now[p]}' for p in ask), digerleri={p: t for p, t in now.items() if p not in ask}, note=note, istendi=True,
-                ses=karakter.paylasim(posts[0]['topic']))
+                ses=karakter.paylasim(posts[0]['topic'], son=character_engine._son_sozler(db, posts[0]['card'] or posts[0]['id'])))
         except Exception:
             fresh = {}
     done = []

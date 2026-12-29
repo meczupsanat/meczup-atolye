@@ -45,6 +45,7 @@ LAUNCH = ("import sys; sys.path.insert(0, sys.argv[1]); import atolye; "
 AG = ("import acik_veri, finance_desk, studio_automation, urllib.parse, urllib.request; finance_desk.REPORT_HOUR = 0; SAHTE = sys.argv[2]; "
       "studio_automation.fetch_feed = acik_veri.getir = finance_desk.http_get = lambda url, *_, **__: urllib.request.build_opener(urllib.request.ProxyHandler({}))"
       ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
+TEKRARSIZ = "import meczup_sesi; meczup_sesi.tekrar = lambda *_: ''"
 # `sosyal=True`: X, Threads ve Facebook'a giden istekler taklide gider; gönderiler `gemini.yayinlar`da [(platform, metin)] birikir.
 SOSYAL = '''
 import dis_servisler, json, urllib.request
@@ -304,11 +305,13 @@ class Atolye:
     """Boş veriyle açılan gerçek Atölye süreci. `key=False`: model bağlanmaz. `ag=True`: finans ve ansiklopedi taklitten.
     `sosyal=True`: X, Threads, Facebook taklitten (`hesap` ile bağlanır).
     `delay`: açılışın ilk çağrısından itibaren geçerli bekletme (sonradan ``a.gemini.delay``).
+    `tekrar=True`: Meczup kendi son metinlerini tekrarlayan yazıyı geçirmez. Taklit model her habere aynı cümleyi yazdığı için yalnız
+    bunu sınayan denemede açılır (`test_t3_tekrar`).
     `kod`: başka bir sürümün `sunucu` klasörü (`eski_kod`): eski veriyi o sürümün kendisi yazsın diye."""
 
-    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None):
+    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None, tekrar=False):
         self.kod = Path(kod or SERVER)
-        self.extra = ['\n'.join([AG] * ag + [SOSYAL] * sosyal)] if ag or sosyal else []
+        self.extra = ['\n'.join([AG] * ag + [SOSYAL] * sosyal + [TEKRARSIZ] * (sosyal and not tekrar and not kod))] if ag or sosyal else []
         self.delay = delay
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')
