@@ -8,59 +8,66 @@ const rooms = {
   },
   "Redaktör": {
     "name": "Yazı Atölyesi",
-    "description": "Şiir ve kitap taslağından baskı provasına kadar metinle çalışır. Pilot ajanı: Redaktör. Roller: Şair, Yazar, Editör, Redaktör, Mizanpajcı.",
+    "description": "Şiir ve kitap taslağından baskı provasına kadar metinle çalışır. Pilot ajanı: Redaktör.",
+    "agents": ["Şair", "Yazar", "Editör", "Redaktör", "Mizanpajcı"],
     "working": true
   },
   "Müzisyen": {
     "name": "Müzik Atölyesi",
-    "description": "Güftenin besteye, düzenlemeye ve tamamlanmış kayda dönüşmesini sağlar. Pilot ajanı: Müzisyen. Roller: Müzisyen, Aranjör, Ses Prodüktörü, Müzik Yayıncısı.",
+    "description": "Güftenin besteye, düzenlemeye ve tamamlanmış kayda dönüşmesini sağlar. Pilot ajanı: Müzisyen.",
+    "agents": ["Müzisyen", "Aranjör", "Ses Prodüktörü", "Müzik Yayıncısı"],
     "working": true
   },
   "Kurgu": {
     "name": "Görsel ve Kurgu",
-    "description": "Kapak, illüstrasyon, animasyon ve kurgu çalışmalarını toplar. Pilot ajanı: Kurgu. Roller: Ressam, Görsel Yönetmen, Video Kurgucusu.",
+    "description": "Kapak, illüstrasyon, animasyon ve kurgu çalışmalarını toplar. Pilot ajanı: Kurgu.",
+    "agents": ["Ressam", "Görsel Yönetmen", "Video Kurgucusu"],
     "working": true
   },
   "Tasarı": {
     "name": "Tasarı Odası",
-    "description": "Fikirleri, öncelikleri ve bütün odaların haftalık iş planını toplar. Pilot ajanı: Tasarı. Roller: Proje Yürütücüsü, Araştırmacı.",
+    "description": "Fikirleri, öncelikleri ve bütün odaların haftalık iş planını toplar. Pilot ajanı: Tasarı.",
+    "agents": ["Proje Yürütücüsü", "Araştırmacı"],
     "working": true
   },
   "social": {
     "name": "Sosyal Medya",
-    "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür. Roller: Sosyal Medya Koordinatörü, YouTube, Instagram, TikTok, X.",
+    "description": "Sosyal medya duyurularını ve mecra bazında paylaşım hazırlığını yürütür.",
+    "agents": ["Sosyal Medya Koordinatörü", "YouTube", "Instagram", "TikTok", "X"],
     "working": true
   },
   "marketing": {
     "name": "Pazarlama",
-    "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri. Roller: Kampanya Stratejisti, SEO ve GEO Uzmanı, Reklam ve Bütçe Uzmanı, AdSense ve Gelir Uzmanı.",
+    "description": "Projelerin kampanya planı, bütçesi, görünürlüğü ve tanıtım iş birlikleri.",
+    "agents": ["Kampanya Stratejisti", "SEO ve GEO Uzmanı", "Reklam ve Bütçe Uzmanı", "AdSense ve Gelir Uzmanı"],
     "working": true
   },
   "mail": {
     "name": "İş Birlikleri",
-    "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar. Roller: Gelen Kutusu Sorumlusu, İş Birliği Sorumlusu.",
+    "description": "Teklifleri ve e-postaları takibe alır, cevapları ve görüşmeleri hazırlar.",
+    "agents": ["Gelen Kutusu Sorumlusu", "İş Birliği Sorumlusu"],
     "working": true
   },
   "ledger": {
     "name": "Muhasebe",
-    "description": "Meczup Sanat’ın gelirlerini, giderlerini ve bekleyen ödemelerini takip eder. Roller: Bütçe Takipçisi.",
+    "description": "Meczup Sanat’ın gelirlerini, giderlerini ve bekleyen ödemelerini takip eder.",
+    "agents": ["Bütçe Takipçisi"],
     "working": true
   },
   "finance": {
     "name": "Finans",
-    "description": "Borsa takibi ve ileride geliştirilecek al-sat botu için ayrılan oda. Roller: Makro Analist, Strateji Araştırmacısı.",
+    "description": "Borsa takibi ve ileride geliştirilecek al-sat botu için ayrılan oda.",
+    "agents": ["Makro Analist", "Strateji Araştırmacısı"],
     "working": true
   },
   "analysis": {
     "name": "Analiz Masası",
-    "description": "Kendi içeriklerimizin performansını izler ve dışarıdaki gelişmeleri içerik fırsatı açısından inceler. Roller: Performans Analisti, Fırsat Takipçisi.",
+    "description": "Kendi içeriklerimizin performansını izler ve dışarıdaki gelişmeleri içerik fırsatı açısından inceler.",
+    "agents": ["Performans Analisti", "Fırsat Takipçisi"],
     "working": true
   }
 };
-function roomAgents(room) {
-  const list = rooms[room].description.split(' Roller: ')[1];
-  return list ? list.replace(/\.$/, '').split(', ') : [];
-}
+const roomAgents = room => rooms[room].agents || [];
 const legacyTaskRoles = {'Video Kurgucusu':'Kurgu', 'Proje Yürütücüsü':'Tasarı'};
 const activeAgents = new Set(Object.keys(rooms).flatMap(roomAgents));
 const agentTaskRole = agent => legacyTaskRoles[agent] || agent;
@@ -331,10 +338,13 @@ async function olayDongusu() {
     }
   }
 }
+// Pencerenin içindeki öğe gerçekten ekranda mı: pencere kapanınca içeriği sayfada kalır, ama artık yenilenmez (25).
+const pencerede = node => node.isConnected && !node.closest('dialog:not([open])');
 function degisinceCalistir(yenile, {yedek = 30000, enAz = 1500, canli = null, dugum = null} = {}) {
   let son = 0, zamanlayici = null, gizliKaldi = false, durdu = false, goruldu = false;
-  // dugum: bu öğe bir kez sayfaya girip sonra çıkınca durur (henüz eklenmemişken durmaz).
-  if (!canli) canli = dugum ? () => (dugum.isConnected ? (goruldu = true) : !goruldu) : () => true;
+  // dugum: bu öğe bir kez sayfaya girip sonra çıkınca ya da penceresi kapanınca durur (henüz eklenmemişken durmaz).
+  if (!canli) canli = dugum ? () => (pencerede(dugum) ? (goruldu = true) : !goruldu) : () => true;
+  if (dugum) canli();  // şimdi ekrandaysa görülmüş sayılır
   const durdur = () => {
     durdu = true;
     degisimDinleyicileri.delete(calistir);
@@ -342,6 +352,7 @@ function degisinceCalistir(yenile, {yedek = 30000, enAz = 1500, canli = null, du
     clearTimeout(zamanlayici);
     document.removeEventListener('visibilitychange', gorununce);
   };
+  calistir.bak = () => { if (!durdu && !canli()) durdur(); };  // pencere kapanınca (25)
   function calistir() {
     if (durdu) return;
     if (!canli()) { durdur(); return; }
@@ -764,6 +775,7 @@ function openDesk(panel, label) {
   }
 }
 const deskDialog = byId('desk-dialog');
+deskDialog.addEventListener('close', () => degisimDinleyicileri.forEach(dinle => dinle.bak()));
 deskDialog.addEventListener('pointerdown', () => {
   if (typeof chatWorkspace !== 'undefined') chatWorkspace.raise(deskDialog);
 });
@@ -884,12 +896,13 @@ function adjustableWindow(panel, {titlebar, boundary, namespace, minimum, onRese
     panel.classList.remove('window-moving');
   };
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) panel.addEventListener(name, finish);
-  window.addEventListener('resize', () => { if (!gesture && geometry) apply(); });
+  const boyut = () => { if (!gesture && geometry) apply(); };
+  window.addEventListener('resize', boyut);
   if (boundary && typeof ResizeObserver !== 'undefined') {
     const observer = new ResizeObserver(() => { if (!gesture && geometry) apply(); });
     observer.observe(boundary);
   }
-  return {use, get positioned() { return panel.classList.contains('window-positioned'); }};
+  return {use, birak: () => window.removeEventListener('resize', boyut), get positioned() { return panel.classList.contains('window-positioned'); }};
 }
 
 const deskTitlebar = byId('desk-titlebar');

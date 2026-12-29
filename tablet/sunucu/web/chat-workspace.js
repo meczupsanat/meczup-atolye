@@ -62,6 +62,7 @@ const chatWorkspace = (() => {
         const notice = frame.querySelector('#notice');
         if (notice) document.querySelector('main').prepend(notice);  // uyarı pencereyle birlikte kaybolmaz
         frame.remove();
+        entry.geometry?.birak();  // kapanan pencere ekran boyunu dinlemeyi bırakır (25)
       });
       close.setAttribute('aria-label', title + ' sohbetini kapat');
       if (!docked) controls.append(minimize, close);  // L20: Meczup'un penceresi masa.js'te; küçülünce alt satır olur

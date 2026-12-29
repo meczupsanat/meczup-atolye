@@ -1374,7 +1374,7 @@ async function showPublication(draft = {}, selectedId = '') {
   const calendar = element('div'), week = {};
   if (selectedId) {
     panel.append(studioButton('Tüm yayınlara dön', () => showPublication()),
-      studioButton('Yönetime dön', showManagement));
+      studioButton('Yönetime dön', () => showManagement()));
   }
   let manualDraft = null;
   if (!isPhone && !selectedId) {
@@ -2336,7 +2336,7 @@ if (!isPhone) {
   degisinceCalistir(refreshToday);  // M13: 5 sn yoklama yerine olay
   byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showConnections()));
   byId('open-google-reports').addEventListener('click', () => studioAction(byId('open-google-reports'), showGoogleReports));
-  byId('open-management').addEventListener('click', () => studioAction(byId('open-management'), showManagement));
+  byId('open-management').addEventListener('click', () => studioAction(byId('open-management'), () => showManagement()));
   byId('open-setup')?.addEventListener('click', () => studioAction(byId('open-setup'), showSetup));
   byId('open-works').addEventListener('click', () => studioAction(byId('open-works'), showWorks));
   byId('open-publication').addEventListener('click', () => studioAction(byId('open-publication'), () => showPublication()));
@@ -3209,8 +3209,9 @@ async function showWorkLedger(id, period = {}) {
   }
 }
 
-async function showManagement() {
+async function showManagement(yenilenen = null) {
   const data = await api('/api/yonetim');
+  if (yenilenen && (!pencerede(yenilenen) || yenilenen.hidden)) return;  // yenilenirken kapatıldıysa geri açılmaz (25)
   const panel = studioSection('Yönetim');
   for (const request of data.music_requests || []) panel.append(musicRequestCard(request, showManagement));
   const money = new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'TRY'});
@@ -3270,7 +3271,7 @@ async function showManagement() {
       setTimeout(() => manage.simdi(), 5000); return;
     }
     manage.durdur();
-    return showManagement();
+    return showManagement(panel);
   }, {canli: () => panel.isConnected && !panel.hidden && deskDialog.open, yedek: 60000});
   panel.addEventListener('click', event => {
     const box = event.target.closest('summary')?.parentElement;

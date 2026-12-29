@@ -292,8 +292,9 @@ const ipucuSigdir = (() => {
       pen ||= document.createElement('canvas').getContext('2d');
       pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
       const room = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const next = sozler.find(soz => pen.measureText(soz).width <= room) || sozler.at(-1);
-      if (area.placeholder !== next) area.placeholder = next;
+      // 31: ölçülen, ekranda görünecek olandır (İngilizce kipte çevirisi); asıl söz Türkçe yazılır, dil.js gösterir.
+      const next = sozler.find(soz => pen.measureText(MeczupDil.cevir(soz)).width <= room) || sozler.at(-1);
+      if (MeczupDil.asli(area, 'placeholder') !== next) area.placeholder = next;
     };
     new ResizeObserver(fit).observe(area);
     document.fonts?.ready.then(fit);
@@ -677,6 +678,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
       transcript.scrollTop=transcript.scrollHeight;
       const onDelta=part=>{
         if(!soFar)status.textContent='Meczup yanıtlıyor…';
+        liveText.dataset.ceviri='yok';  // yarım cümle çeviriye gitmez; bitince sohbet yeniden çizilir, tamamı çevrilir (25)
         soFar+=part;liveText.textContent=ekranMetni(soFar);transcript.scrollTop=transcript.scrollHeight;
       };
       try{await apiAkis('/api/meczup-sohbet',{...payload,k4_direct:true},onDelta);status.textContent='';refresh(typed)}
