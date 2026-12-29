@@ -74,10 +74,12 @@ def ayikla(data, platforms, onceki=()):
     return texts, unfit, again
 
 
-def istem(platforms, title, text, *, digerleri=None, note='', istendi=False, defter=''):
+def istem(platforms, title, text, *, digerleri=None, note='', istendi=False, defter='', ses=''):
+    """``ses`` (``karakter.paylasim``): yazılan, bir işin duyurusu değil Meczup'un kendi sözü."""
     keep = ''.join(f'\n[{p}]\n{t}\n' for p, t in (digerleri or {}).items())
-    return ('PLATFORM METİNLERİ\nSen Meczup Atölye\'nin Sosyal Medya odasısın. Aşağıdaki iş bitti, sahibi paylaşmak istiyor. '
-            'Her platforma o platformun diliyle ayrı bir metin yaz: doğal, abartısız, tıklama tuzağı olmayan Türkçe.\n'
+    return ('PLATFORM METİNLERİ\n' + ('Meczup’un kendi paylaşımını yazıyorsun; her platforma ayrı bir metin.\n' + ses if ses else
+                                      'Sen Meczup Atölye\'nin Sosyal Medya odasısın. Aşağıdaki iş bitti, sahibi paylaşmak istiyor. '
+                                      'Her platforma o platformun diliyle ayrı bir metin yaz: doğal, abartısız, tıklama tuzağı olmayan Türkçe.\n')
             + satirlar(platforms) + '\n' + KURAL
             + (' Bu platformları sahibi seçti, hepsine yaz.' if istendi else
                ' İşin içeriği bir platforma uymuyorsa metin yerine {"uymuyor": "kısa neden"} yaz.')
@@ -88,12 +90,12 @@ def istem(platforms, title, text, *, digerleri=None, note='', istendi=False, def
             + json.dumps({p: '…' for p in platforms}, ensure_ascii=False))
 
 
-def yaz(call, platforms, title, text, *, digerleri=None, note='', istendi=False, defter=''):
+def yaz(call, platforms, title, text, *, digerleri=None, note='', istendi=False, defter='', ses=''):
     """({platform: metin}, {platform: neden}). Model cevap vermezse çağrının hatası çağırana gider."""
     texts, unfit, left = {}, {}, list(platforms)
     for _ in range(2):
         kept = {**(digerleri or {}), **texts}
-        raw = str(call(istem(left, title, text, digerleri=kept, note=note, istendi=istendi, defter=defter)) or '')
+        raw = str(call(istem(left, title, text, digerleri=kept, note=note, istendi=istendi, defter=defter, ses=ses)) or '')
         if not raw.strip():
             raise RuntimeError('Model cevap vermedi.')
         got, no, left = ayikla(raw, left, kept.values())

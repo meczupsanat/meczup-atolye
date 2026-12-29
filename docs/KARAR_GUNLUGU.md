@@ -617,6 +617,23 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** ADR-034, ADR-047; 0.87-test.3; `test_t1_sohbet_takilmasin.py`, `test_t1_disari_sormaz.py`, `test_t1_drive_belirteci.py`, `test_t1_threads_belirteci.py`, `test_t1_evds.py`, `t1_dusunuyor_browser.cjs`.
 **İlgili sonraki iş:** Tur 2 (Meczup'un sesi ve gündem).
 
+## ADR-052 — 2026-12-29 — Paylaşımdaki söz Meczup'undur: haberi okur, metni denetler, reddi yanlış yormaz
+**Durum:** Kodda (Tur 2). Gerçek Gemini'yle ve tablette denenmedi.
+**Kararı veren:** Sahip (29 Aralık 2026: kartların neredeyse tamamı "haber kanalı paylaşımı gibiydi"; "maksadımız modeli Meczup'a araç yapmak"; "cümlede açıklık olmalı").
+**Bağlam / sorun:** Modele haber değil başlık, etikette yalnız "X'te gündemde" ve odanın yorumu gidiyordu; istem "içerik hazırlayan uzman" diyordu. Yazılanı kimse okumuyordu. Kart düzeltmesi haberi hazırlayan uzmanın defterinde kalıyor, gündeme ulaşmıyordu. Ret hiçbir şey öğretmiyor, günlük notun türünü ise sebepsiz yere sona atıyordu.
+**Karar:**
+1. **Okuma** (`meczup_sesi.oku`). Haber bir kez, derinleştirmeden önce okunur: kendi sayfası, açılmıyorsa aynı konudaki yayın, yanında başka yayınların başlık ve özetleri. Dışarıya yalnız haberin başlığı gider. Etiket süzülmeden önce ne olduğuna bakılır; bulunamazsa söz söylenmez. Araştırma ancak OpenAlex ya da Crossref'te gerçekten bulunduysa anılır.
+2. **Söz** (`karakter.PAYLASIM`). Açıklık kısalıktan önce gelir: "kısa yaz, cümleyi kır" diye talimat yoktur; sığmayan metinde bir düşünce çıkarılır, cümle kesilmez. Duygu törpülenmez; sertlik yapılana ve yetkiliyedir, okura hakaret ve oy çağrısı yoktur. Biçimi konuya göre Meczup seçer; şablon yoktur. Özgün eser metni modele gitmez, yalnız yazış biçimi gider.
+3. **Denetim** (`meczup_sesi.son_hali`). Önce 0 token (`kusur`), sonra tek okuma. Kalan metin nedeniyle bir kez yeniden yazdırılır, yine kalırsa o yere yazılmaz. Denetim cevap vermezse metin geçmiş sayılmaz, on dakika sonra yeniden denenir. Sahibin kendisinin istediği konuda kart yine açılır, kusuru kartta yazar. Hassas konu, dinî hüküm ve kitap kapıları aynen durur.
+4. **Ret** (`ret_dersi`). Not varsa öğrenilir; not yoksa konu ve tür elenmez. Üst üste üç sebepsiz rette sohbette bir kez sorulur, altmış gün yinelenmez. Kayıt bu sürümle başlar. Sohbetten verilen "reddet" komutu neden sayılmaz.
+5. **Bekleyen kart.** Üç kart karar beklerken yeni gündem ve günlük not açılmaz.
+6. **Uzman.** Haberin alanını en çok ve en güçlü söz seçer; her haberde geçebilen söz (dolar, ajans, yorum) tek başına seçmez. Modelin seçtiği oda haberle uyuşmuyorsa Tasarı hazırlar. Kartta yazan ad, haberi gerçekten hazırlayandır.
+7. **Çıktı sınırı** 1600 → 8192 token (`model_usage.OUTPUT_LIMIT`). Düşünme sınıra dahildir. Sınırda kesilen oda işi ve paylaşım bitmiş sayılmaz.
+**Alternatifler ve nedenleri:** Yalnız istemi değiştirmek yetmezdi: model kendi alışkanlığına döner, bunu kimse görmezdi. Her cümleyi kodla ölçmek de olmaz; anlaşılırlığı okuyan biri anlar.
+**Risk ve bedeli:** Paylaşım başına bir, kalırsa en çok üç ücretsiz çağrı daha. Haber sayfası açılmazsa Meczup yalnız özeti bilir. Ücretli çağrıda bütçeden ayrılan pay büyür, harcanan değişmez; çok küçük eski eser sınırı olan işler ücretli modele sığmayabilir. Üç kart, üç ret ve altmış gün Claude'un seçimi.
+**Etkilenen GEL, PR, sürüm ve test:** ADR-032, ADR-041, ADR-048; 0.87-test.3; `test_t2_*`, `test_ci_parcalari.py`, `paylasim_karti_browser.cjs`.
+**İlgili sonraki iş:** Tur 3 (ekran).
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

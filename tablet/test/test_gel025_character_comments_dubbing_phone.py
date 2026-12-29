@@ -16,6 +16,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 import atolye
+import sahte_model
 from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import character_engine
 import community_sync
@@ -32,6 +33,7 @@ from test_gel025_persistent_and_multiaccount import _reset_atolye_globals
 
 class Gel025CharacterCommentsDubbingPhoneTests(unittest.TestCase):
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         _reset_atolye_globals()
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()

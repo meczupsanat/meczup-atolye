@@ -127,6 +127,7 @@ import dijital_urun
 import eposta_teslim
 import platform_metni
 import yayin_plani
+import ret_dersi
 import yer_secimi
 import zamanli_is
 import aykiri_basari
@@ -2703,9 +2704,12 @@ def _generate(model, contents, key, work, subject, purpose, maximum, required_ca
         candidates = data.get('candidates') or []
         parts = candidates[0].get('content', {}).get('parts', []) if candidates else []
         answer = ''.join(part.get('text', '') for part in parts if not part.get('thought')).strip()
+        finish = str((candidates[0] if candidates else {}).get('finishReason') or '')
+        if answer and finish == 'MAX_TOKENS' and not getattr(GEMINI_OUTPUT, 'limit', None):
+            # Oda işi ya da paylaşım: yarım yazı bitmiş gibi teslim edilmez. (Sohbet ve taranmış sayfa kendi sınırını verir, eldeki kalır.)
+            raise RuntimeError('Gemini cevabı yarıda kesti (çıktı sınırı doldu).')
         if answer:
             return answer
-        finish = str((candidates[0] if candidates else {}).get('finishReason') or '')
         if finish == 'MAX_TOKENS':
             raise RuntimeError('Gemini cevabı yazmadan sınıra takıldı (düşünmeye ayrılan pay doldu).')
         if finish in ('SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION'):
@@ -5537,6 +5541,9 @@ class Handler(BaseHTTPRequestHandler):
                     cmd_reply = sohbet_eylem.pending_reply(database, data.get('message', ''), 'meczup',
                                                            work=bound_work, root=asset_root(), kayit=actions)
                 result_act = again = None
+                if data.get('auto_intent') is True and not cmd_reply:  # ADR-052: "konu mu, söyleyiş mi?" sorusunun cevabı
+                    with database() as db:
+                        cmd_reply = ret_dersi.cevap(db, data.get('message', '')) or ''
                 if data.get('auto_intent') is True and not cmd_reply:  # B11: "yenisini hazırlayayım mı?" · "işlerim ne durumda?"
                     with database() as db:
                         again = tekrar.cevap(db, data.get('message', ''))

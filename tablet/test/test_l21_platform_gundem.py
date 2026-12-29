@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import atolye
+import sahte_model
 import baglantilar
 import character_engine
 import platform_gundem
@@ -33,6 +34,7 @@ def http(calls, x_forbidden=False):
 
 class PlatformAgenda(unittest.TestCase):
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         self.data = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'Meczup'
         self.data.mkdir()
         self.enterContext(patch.object(atolye, 'DB', self.data / 'atolye.sqlite3'))

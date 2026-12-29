@@ -364,8 +364,8 @@ class ContextChipTests(unittest.TestCase):
             db.execute('UPDATE hierarchy_chains SET updated=?', (old,))
             db.execute('UPDATE meczup_conversation SET created=?', (old,))
             db.execute('DELETE FROM meczup_chat_context')
-            # Son 3 günde iz yoksa en son açılan esere düşer.
-            self.assertEqual(meczup_routing.daily_topic_work(db)['title'], 'Boş deneme')
+            # Son 3 günde iz yoksa en son açılan esere düşer; içi boş olan sayılmaz (Tur 2, 9. madde).
+            self.assertEqual(meczup_routing.daily_topic_work(db)['id'], self.esik)
 
     def test_chat_listing_carries_chip_state(self):
         listed = self.fx.api('/api/meczup-sohbet?focus=' + self.esik)

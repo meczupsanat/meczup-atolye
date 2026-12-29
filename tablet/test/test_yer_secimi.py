@@ -5,6 +5,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 import atolye
+import sahte_model
 import character_engine
 import deneme_duzeni
 import platform_gundem
@@ -90,7 +91,7 @@ class Sohbetten(unittest.TestCase):
                 self.assertIn('sözüm oradakilere', card['why'])
             phone = a.api('/api/telefon-ozet')
             self.assertEqual(sorted(c['title'] for c in phone['character_posts'] if c['title'] in SOZLER), sorted(SOZLER))
-            prompt = a.istemler(HEPSI)[-1]  # son konuyu seçerken öncekileri gördü
+            prompt = [p for p in a.istemler(HEPSI) if 'Son paylaşımların' in p][-1]  # son konuyu seçerken öncekileri gördü
             self.assertIn('Son paylaşımların', prompt)
             self.assertIn(TEK, prompt.split('Son paylaşımların')[1])
 
@@ -113,11 +114,12 @@ class Sohbetten(unittest.TestCase):
         with Atolye(ag=True, sosyal=True) as a:
             konu = 'Sahaf Festivali'
             deneme_duzeni.GUNDEM.update({'X': [konu, 'Derbi'], 'YouTube': [f'Popüler video {n}' for n in range(12)]})
+            deneme_duzeni.HABERLER[:] = ['Sahaf Festivali açıldı, eski kitapların arasından 1974 biletleri çıktı']  # etiketin ne olduğu buradan öğrenilir
             bagla(a, {konu: {'X': ('eski kitabı', 'Eski kitabın içinden bilet çıktı: 1974, ikinci mevki.')}})
             a.hesap('youtube')
             self.assertTrue(a.bekle(lambda: a.oku('SELECT COUNT(DISTINCT platform) FROM platform_agenda')[0][0] == 2, 100))
             a.gemini.haber = lambda t: ['paylasim'] if t == konu else []
-            tara(a)
+            a.api('/api/karakter-akisi', {'action': 'radar_scan_now'})
             asked = '\n'.join(a.istemler('Bulgular:'))
             for platform in ('X', 'YouTube'):  # biri ötekini dışarıda bırakmaz
                 self.assertIn(f'Platform gündemi: {platform}', asked)
@@ -132,6 +134,7 @@ class KartDuzeni(unittest.TestCase):
     """Sunucusuz düzen: haber verir, kart açar."""
 
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)
@@ -222,7 +225,7 @@ class Kart(KartDuzeni):
 
     def test_kendi_gundeminden_gelen_konu_orada_konusulur(self):
         answers = iter([json.dumps({'metinler': {'Threads': self.iki(1)['Threads']}, 'konu_turu': 'kitap'}, ensure_ascii=False),
-                        json.dumps({'X': 'Sahafta 1974 bileti buldum.'}, ensure_ascii=False)])
+                        json.dumps({'X': 'Sahafta eski bir bilet görmüşler, içim ısındı.'}, ensure_ascii=False)])
 
         def call(prompt):
             self.asked.append(prompt)

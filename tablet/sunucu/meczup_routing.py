@@ -670,10 +670,24 @@ def rename_work(db, work, title):
     return title
 
 
+_SELAM = (r'(?:merhaba(?:lar)?|selam(?:lar)?|sel[aâ]m[uü]n\s?aleyk[uü]m|g[uü]nayd[ıi]n|[iİ]yi\s+(?:ak[sş]amlar|geceler|g[uü]nler|sabahlar)|hey|alo|'
+          r'nas[ıi]ls[ıi]n(?:[ıi]z)?|naber|ne\s+haber)')
+_SELAMLA = re.compile(r'\s*' + _SELAM + r'(?:\s+(?:meczup|hocam|dostum|karde[sş]im|abi))?(?=\s*(?:[,.!?;:…\n]|$)|\s+(?:bana|bize|l[uü]tfen)\b|\s+' + _SELAM + r'\b)[\s,.!?;:…]*',
+                      re.IGNORECASE)
+
+
+def selamsiz(text):
+    """Baştaki selam çıkar: "Merhaba\\nKuş evleri…" → "Kuş evleri…". "Merhaba Anadolu belgeseli" selam değildir."""
+    text = str(text or '')
+    while _SELAMLA.match(text):
+        text = text[_SELAMLA.match(text).end():]
+    return text
+
+
 def new_work_title(goal):
     """Yeni eserin adı talimatın kendisi olmasın: "antropoloji üzerine kısa bir yazı yaz" → "Antropoloji üzerine
     kısa bir yazı" (sondaki emir fiili ve nezaket sözcükleri atılır, baş harf büyür; 0 token)."""
-    line = ' '.join(((goal or '').strip().splitlines() or [''])[0].split())
+    line = ' '.join((selamsiz(goal).strip().splitlines() or [''])[0].split())
     import anlama
     words = anlama.kelimeler(line)
     yapan = anlama.ajana(words) if len(words) > 2 else None
@@ -723,13 +737,6 @@ def initialize(db):
     ''')
 
 
-def _last_turn_time(db):
-    if not _table(db, 'meczup_conversation'):
-        return None
-    row = db.execute("SELECT created FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC LIMIT 1").fetchone()
-    return _parse(row[0]) if row else None
-
-
 def manual_context(db, now=None):
     """Elle seçilmiş ve süresi dolmamış bağlam: {'mode','work'} ya da None (Meczup seçer)."""
     if not _table(db, 'meczup_chat_context'):
@@ -738,9 +745,16 @@ def manual_context(db, now=None):
     if not row or row['mode'] == 'auto':
         return None
     now = now or datetime.now(timezone.utc)
-    seen = [t for t in (_parse(row['set_at']), _last_turn_time(db)) if t]
-    if not seen or now - max(seen) > MANUAL_IDLE:
+    last = _parse(row['set_at'])
+    if not last:
         return None
+    # Altı saat konuşulmadıysa seçim düşmüştür; ertesi gün söylenen söz onu geri getirmez.
+    turns = [_parse(r[0]) for r in db.execute("SELECT created FROM meczup_conversation WHERE mode!='bildirim' AND created>? ORDER BY created", (row['set_at'],))] \
+        if _table(db, 'meczup_conversation') else []
+    for when in [*(t for t in turns if t and t <= now), now]:
+        if when - last > MANUAL_IDLE:
+            return None
+        last = when
     if row['mode'] == 'work' and not db.execute('SELECT 1 FROM works WHERE id=?', (row['work'],)).fetchone():
         return None
     return {'mode': row['mode'], 'work': row['work']}
@@ -805,11 +819,17 @@ def context_state(db, focus='', now=None):
                     + (f" (son eser: {last['title']})" if last else '')}
 
 
+def _dolu(db, work):
+    """Eserin içinde söz edilecek bir şey var mı: dosya, not ya da verilmiş bir iş. Yalnız adı olan eser üzerine not yazılmaz."""
+    return any(_table(db, table) and db.execute(f'SELECT 1 FROM {table} WHERE work=? LIMIT 1', (work,)).fetchone()
+               for table in ('assets', 'memory', 'hierarchy_chains'))
+
+
 def daily_topic_work(db, now=None):
     """Günlük not konusu: elle seçilen eser; yoksa son 3 günde en son konuşulan ya da üzerinde
-    çalışılan eser (hangisi daha yeniyse); yoksa en son açılan eser. Serbest sohbet sayılmaz."""
+    çalışılan eser (hangisi daha yeniyse); yoksa en son açılan eser. Serbest sohbet, içi boş eser ve adı selam olan eser sayılmaz."""
     now = now or datetime.now(timezone.utc)
-    works = works_for(db)
+    works = [w for w in works_for(db) if selamsiz(w['title']).strip() and _dolu(db, w['id'])]
     by_id = {w['id']: w for w in works}
     manual = manual_context(db, now)
     if manual and manual['mode'] == 'work' and manual['work'] in by_id:

@@ -414,7 +414,7 @@ def _uygula(db, act, arac):
         op = 'göster'
     if op == 'reddet' or op == 'çıkar' and set(posts) <= set(act['yerler']):
         ids = [p['id'] for p in card['posts']]
-        yer_secimi.karar(db, {'id': ids[0], 'decision': 'reject', 'note': act['note'][:1000]}, **arac)
+        yer_secimi.karar(db, {'id': ids[0], 'decision': 'reject', 'note': act['note'][:1000], 'komut': True}, **arac)
         _yaz(db, act, 'geri', [_secenek(card, cikan=ids)])
         return f"“{card['etiket']}” paylaşımını reddettim; hiçbir yere gitmeyecek. İstersen “geri al” de."
     if op == 'çıkar' or op == 'yalnız':

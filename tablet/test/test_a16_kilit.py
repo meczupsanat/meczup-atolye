@@ -10,6 +10,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 import atolye
+import sahte_model
 import character_engine
 import community_sync
 import social_accounts
@@ -71,6 +72,7 @@ class KilitTest(unittest.TestCase):
     """Her model ve ağ çağrısı anında başka bir bağlantı hemen yazabilmeli."""
 
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         _reset_atolye_globals()
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()

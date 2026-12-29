@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import test_workflow_operations as fixtures
 import atolye
+import sahte_model
 import atelier_hierarchy
 import character_engine
 import community_sync
@@ -39,6 +40,7 @@ SAMPLE_AGENDA_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)

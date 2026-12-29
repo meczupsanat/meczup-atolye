@@ -6,6 +6,7 @@ import unittest
 from datetime import datetime, timezone
 
 import atolye
+import sahte_model
 import character_engine
 import platform_metni
 import social_accounts
@@ -159,6 +160,7 @@ class Sohbette(unittest.TestCase):
 class Kart(unittest.TestCase):
     """Meczup'un kendi paylaşımları (gündem, özel gün, günlük not)."""
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)

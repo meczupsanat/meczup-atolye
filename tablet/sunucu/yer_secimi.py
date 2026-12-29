@@ -109,8 +109,8 @@ def istem(db, platforms, *, geldigi='', now=None):
         lines.append('Sahibin karttan çıkardığı yerler (benzer konuda orada konuşma): '
                      + '; '.join(f"{r['konu']}" + (f" ({r['tur']})" if r['tur'] else '') + f" → {r['platform']}" for r in out) + '.')
     turler = list(dict.fromkeys(r['tur'] for r in _dersler(db, now) if r['tur']))[:12]
-    lines.append(f'Konuşacağın platforma {BICIM}, susacağın platforma {{"uymuyor": "kısa neden"}} yaz. Ayrıca "yer_nedeni": nerede konuştuğun ve '
-                 'neden (sahibine tek kısa cümle); "konu_turu": konunun türü, bir iki söz (ör. ekonomi, deprem, şiir)'
+    lines.append(f'Konuşacağın platforma {BICIM}, susacağın platforma {{"uymuyor": "kısa neden"}} yaz. Ayrıca "yer_nedeni": nerede konuşmak istediğin ve '
+                 'neden (sahibine tek kısa cümle; henüz yayınlanmadı, “paylaştım” deme); "konu_turu": konunun türü, bir iki söz (ör. ekonomi, deprem, şiir)'
                  + (', uyuyorsa bunlardan: ' + ', '.join(turler) if turler else '') + '.')
     return '\n'.join(lines)
 
@@ -134,7 +134,19 @@ def sec(db, data, platforms, now=None):
         if cikarilan(db, p, tur, now) >= KAPAT:
             silent[p] = f'bu türü ({tur}) oradan {KAPAT} kez çıkardın'
             del texts[p]
-    return {'metinler': texts, 'susan': silent, 'neden': one('yer_nedeni', 200) if texts else '', 'tur': tur}
+    return {'metinler': texts, 'susan': silent, 'neden': _henuz(one('yer_nedeni', 200)) if texts else '', 'tur': tur}
+
+
+_BITMIS = tuple((re.compile(rf'\b{kok}(?:t[ıi]m|d[ıi]m|dum|düm|tum|tüm)\b', re.I), yeni) for kok, yeni in (
+    ('paylaş', 'paylaşmak istiyorum'), ('yaz', 'yazmak istiyorum'), ('konuş', 'konuşmak istiyorum'), ('söyle', 'söylemek istiyorum'),
+    ('anlat', 'anlatmak istiyorum'), ('sor', 'sormak istiyorum'), ('gönder', 'göndermek istiyorum')))
+
+
+def _henuz(text):
+    """Kart onay bekler, hiçbir yere gitmemiştir: "X’te paylaştım" → "X’te paylaşmak istiyorum"."""
+    for done, plan in _BITMIS:
+        text = done.sub(plan, text)
+    return text
 
 
 def sustu(db, marker, konu, susan):
@@ -199,6 +211,8 @@ def karar(db, data, *, decide_post, model_call=None, root=None):
         out = decide_post(db, one, model_call=model_call, root=root)
         if posts and decision == 'approve' and posts[0]['konu_turu']:
             ders(db, row['kart'], posts[0]['platform'], posts[0]['konu_turu'], posts[0]['title'], kaldi=True)
+        if posts:
+            _ogren(db, row['kart'], posts[0], decision, data)
         return out
     if decision == 'geri':
         return _geri(db, row['kart'] if row else '', drop)
@@ -207,10 +221,13 @@ def karar(db, data, *, decide_post, model_call=None, root=None):
     note = studio.field(data, 'note', 1000, False)
     if decision == 'reject':
         done = [decide_post(db, {'id': p['id'], 'decision': 'reject', 'note': note}) for p in posts]
+        _ogren(db, row['kart'], posts[0], decision, data)
         return {**done[0], 'posts': done}
     if decision == 'revise':
-        return _duzelt(db, posts, note, texts if isinstance(texts, dict) else {}, decide_post=decide_post, model_call=model_call, root=root,
+        done = _duzelt(db, posts, note, texts if isinstance(texts, dict) else {}, decide_post=decide_post, model_call=model_call, root=root,
                        yerler=data.get('yerler') or ())
+        _ogren(db, row['kart'], posts[0], decision, data)  # modele sorulurken yazma kilidi tutulmaz (A16)
+        return done
     if decision == 'cikar':  # sohbetten (ADR-043): yer hemen çıkar, kalanlar onay bekler
         return {'posts': _cikar(db, row['kart'], [p for p in posts if p['id'] in {str(d) for d in drop or ()}], note, decide_post)}
     if decision != 'approve':
@@ -225,9 +242,19 @@ def karar(db, data, *, decide_post, model_call=None, root=None):
     done = [decide_post(db, {'id': p['id'], 'decision': 'approve', 'body': texts[p['id']],
                              'scheduled_for': studio.field(data, 'scheduled_for', 40, False)}) for p in keep]
     _cikar(db, row['kart'], [p for p in posts if p['id'] in drop], note, decide_post)
+    _ogren(db, row['kart'], keep[0], decision, data)
     for p in keep:
         ders(db, row['kart'], p['platform'], p['konu_turu'], p['title'], kaldi=True)
     return {**done[0], 'posts': done}
+
+
+def _ogren(db, kart, post, decision, data):
+    """Kartın bütününe verilen karar (``ret_dersi``). ``komut``: ret sohbetten söylendi; not komutun kendisidir, nedeni değildir."""
+    import ret_dersi
+    if decision == 'reject':
+        ret_dersi.ret(db, kart, post['title'], post['konu_turu'], '' if data.get('komut') else studio.field(data, 'note', 1000, False))
+    elif decision in ('approve', 'revise'):
+        ret_dersi.begendi(db, kart)
 
 
 def _cikar(db, kart, posts, note, decide_post):
@@ -241,6 +268,7 @@ def _cikar(db, kart, posts, note, decide_post):
 def _geri(db, kart, ids):
     """Sahip sohbette "geri al" dedi: çıkarılan, reddedilen ya da henüz çıkmamış gönderi yeniden onay bekler; dersi silinir. Güven dizisi
     geri verilmez (daha çok sorar, daha az değil). Döner: {'posts': geri gelenler, 'cikmis': platformda yayımlanmış olanlar}."""
+    import ret_dersi
     back, out = [], []
     for pid in ids or ():
         p = db.execute(f"SELECT * FROM character_posts WHERE id=? AND {ANAHTAR}=? AND state IN ('rejected','approved')", (str(pid), kart)).fetchone()
@@ -251,12 +279,14 @@ def _geri(db, kart, ids):
             continue
         db.execute("UPDATE character_posts SET state='pending_approval',publication_id='',updated=? WHERE id=?", (studio.stamp(), p['id']))
         db.execute('DELETE FROM yer_dersi WHERE kart=? AND platform=?', (kart, p['platform']))
+        ret_dersi.geri(db, kart)
         back.append(p['platform'])
     return {'posts': back, 'cikmis': out}
 
 
 def _duzelt(db, posts, note, edited, *, decide_post, model_call, root, yerler=()):
     """"Threads'teki daha kısa olsun" yalnız Threads'i, adsız not hepsini yeniden yazdırır; tek çağrı, kopya çıkarsa o metin olduğu gibi kalır."""
+    import karakter
     import platform_metni
     if not note:
         raise ValueError('Nasıl bir düzeltme istediğini kısaca yaz.')
@@ -268,7 +298,8 @@ def _duzelt(db, posts, note, edited, *, decide_post, model_call, root, yerler=()
         ask = [p['platform'] for p in asked]
         try:
             fresh, _ = platform_metni.yaz(model_call, ask, posts[0]['title'], f"Konu: {posts[0]['topic']}\n" + '\n\n'.join(
-                f'[{p}] için şimdiki metin:\n{now[p]}' for p in ask), digerleri={p: t for p, t in now.items() if p not in ask}, note=note, istendi=True)
+                f'[{p}] için şimdiki metin:\n{now[p]}' for p in ask), digerleri={p: t for p, t in now.items() if p not in ask}, note=note, istendi=True,
+                ses=karakter.paylasim(posts[0]['topic']))
         except Exception:
             fresh = {}
     done = []

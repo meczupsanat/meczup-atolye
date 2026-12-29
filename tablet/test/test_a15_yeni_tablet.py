@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import atolye
+import sahte_model
 import backup_archive
 import character_engine
 import nightly_backup as nb
@@ -50,6 +51,7 @@ class BosKurulumTest(unittest.TestCase):
     def setUp(self):
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(atolye, 'API_KEY', ''))
+        sahte_model.denetim_gecer(self)
 
     def fresh(self, name='yeni'):
         data = self.base / name / 'Meczup'

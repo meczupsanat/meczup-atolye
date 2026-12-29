@@ -13,6 +13,7 @@ import json
 import unittest
 
 import atolye
+import sahte_model
 import character_engine
 import learning_loop
 import owner_actions
@@ -38,6 +39,7 @@ def _fake_model(prompt):
 
 class M5Base(unittest.TestCase):
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         _reset_atolye_globals()
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()

@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import atolye
+import sahte_model
 import character_engine
 import memory_layers
 import sanat
@@ -109,6 +110,7 @@ class GunlukNot(unittest.TestCase):
     """C2: konu o gün neyle uğraşıldığından gelir, tekrar etmez, "sanat" diye dayatılmaz."""
 
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         fx.setUp()
         self.addCleanup(fx.doCleanups)
@@ -127,7 +129,8 @@ class GunlukNot(unittest.TestCase):
     def test_konu_her_gun_ayni_degil(self):
         start, asked, topics = datetime(2027, 2, 15, 9, tzinfo=timezone.utc), [], []
         with atolye.database() as db:
-            studio.project(db, {'title': 'Zeytin hasadı günlüğü', 'kind': 'Diğer', 'rooms': ['Redaktör']})
+            work = studio.project(db, {'title': 'Zeytin hasadı günlüğü', 'kind': 'Diğer', 'rooms': ['Redaktör']})
+            db.execute("INSERT INTO assets VALUES('zeytin',?,'taslak.md',10,NULL,?)", (work, start.isoformat()))  # içi boş eser konu olmaz (Tur 2)
             db.execute("UPDATE works SET created=? WHERE title='Zeytin hasadı günlüğü'", (start.isoformat(),))
         for n in range(5):
             day = start + timedelta(days=n)
@@ -139,6 +142,8 @@ class GunlukNot(unittest.TestCase):
             made = self.gun(day, asked)
             self.assertEqual(len(made), 1, n)
             topics.append((made[0]['source_kind'], made[0]['topic']))
+            with atolye.database() as db:  # karar bekleyen kart birikirse yenisi açılmaz (ADR-052); sahip her gün kararını verir, sebepsiz ret türü değiştirmez
+                character_engine.decide_post(db, {'id': made[0]['id'], 'decision': 'reject'})
         print('--- beş günün konuları:', *topics, sep='\n    ')
         self.assertEqual(len({t for _, t in topics}), 5)
         self.assertGreaterEqual(len({k for k, _ in topics}), 2)

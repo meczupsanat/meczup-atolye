@@ -7,7 +7,11 @@
    "Üst çubuk Gemini gerçekten cevap veriyorsa yeşil; vermiyorsa nedenini yazıyor.",
    "Meczup Google’ın yeni ücretsiz modeli Helium’la konuşuyor; Hydrogen yedekte duruyor.",
    "“Kaç onay bekliyor?” gibi Atölye’yle ilgili soruları Meczup dışarıda aramadan kendisi cevaplıyor.",
-   "EVDS anahtarın artık kabul ediliyor; Threads bağlantısı kendini yeniliyor."
+   "EVDS anahtarın artık kabul ediliyor; Threads bağlantısı kendini yeniliyor.",
+   "Meczup haberi önce kendisi okuyor ve kendi sözünü söylüyor; haber sitesi gibi duran metni sana getirmeden yeniden yazdırıyor, yine olmazsa susuyor.",
+   "Reddettiğin karta neden yazarsan öğreniyor; yazmazsan konuyu elemiyor, üç kez üst üste olursa bir kez soruyor.",
+   "Üç paylaşım senden karar beklerken yenisini açmıyor; “Merhaba” artık eser adı ya da günlük not konusu olmuyor.",
+   "Uzun yazılar yarıda kesilip bitmiş gibi gelmiyor."
   ],
   "0.87-test.2": [
    "Meczup sözünün hangi işe ve hangi esere olduğunu anlıyor; emin değilse yeni iş açmak yerine soruyor.",

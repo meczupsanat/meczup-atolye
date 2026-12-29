@@ -105,7 +105,7 @@ def product(db, root, run_id, round_no):
 
 
 def _plain(text):
-    text = re.sub(r'^\s*#{1,6}\s*', '', str(text or ''), flags=re.M)
+    text = re.sub(r'^\s*#{1,6}(?:\s+|$)', '', str(text or ''), flags=re.M)
     text = text.replace('**', '').replace('__', '')
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 

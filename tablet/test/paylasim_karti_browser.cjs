@@ -14,7 +14,7 @@ code='PaylasimKartiTarayici0123456789_abcdefXYZ12'
 with atolye.database() as db:
  db.execute('DELETE FROM phone_session');db.execute('INSERT INTO phone_session VALUES(?)',(hashlib.sha256(code.encode()).hexdigest(),))
  for no,title in enumerate(('Kütüphaneler gece de açık kalsın','Göç yolları değişiyor')):
-  character_engine.generate_post(db,{'topic':title,'title':title,'platforms':['X','Threads','Instagram'],'source_kind':'gundem_otomatik',
+  character_engine.generate_post(db,{'topic':title,'title':title,'platforms':['X','Threads','Instagram'],'source_kind':'gundem_otomatik','sensitivity':'normal' if no else 'sensitive',
    'source_evidence':f'agenda_event:ev:{no} · https://example.org/{no}','secilen':{'neden':'X’te soru, Threads’te anı, Instagram’da görüntü.','tur':'kültür','susan':{},'metinler':{
     'X':f'Gece açık olan tek yer neden hep çay ocağı? {no}','Threads':f'Sınav gecesi kalorifer dibinde çalışmıştım. {no}','Instagram':f'Sokakta tek pencere yanıyor. {no}'}}})
 phone=atolye.ThreadingHTTPServer(('127.0.0.1',0),atolye.PhoneHandler)
@@ -44,6 +44,7 @@ finally:fx.doCleanups()
   await pad.evaluate(id=>openTodayCharacterPost(id),rows.find(r=>r.title.startsWith('Kütüphaneler')).id);
   const card=pad.locator('.studio-panel:not([hidden]) [data-card="paylasim-onayi"]');await card.waitFor();
   await card.getByText('X’te soru, Threads’te anı, Instagram’da görüntü.').waitFor();
+  assert.match(await card.innerText(),/ · Hassas\n/);assert.doesNotMatch(await card.innerText(),/sensitive/);  // Tur 2, 7. madde
   assert.equal(await card.locator('textarea').count(),3);
   await card.getByRole('checkbox',{name:'Threads'}).uncheck();
   assert.equal(await card.getByLabel('Threads metni').isDisabled(),true);

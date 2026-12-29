@@ -38,7 +38,7 @@ for _ in range(8):
     if isinstance(st, dict) and st.get('kind') in ('idle', 'awaiting_owner_approval'):
         break
 character_engine.proactive_cycle(atolye.database, now=datetime(2027, 2, 5, 9, 0, tzinfo=timezone.utc), root=atolye.asset_root(),
-    model_call=lambda _p: '{"metinler": {"X": {"soz": "sessizligi", "metin": "O gece saatler durdu."}, "Instagram": {"soz": "bekleyen isigi", "metin": "Bir pencerede isik hala yaniyor."}}, "konu_turu": "anma"}')
+    model_call=lambda p: '{"X": {"gecer": true}, "Instagram": {"gecer": true}}' if p.startswith('PAYLAŞIM DENETİMİ') else '{"metinler": {"X": {"soz": "sessizligi", "metin": "O gece saatler durdu."}, "Instagram": {"soz": "bekleyen isigi", "metin": "Bir pencerede isik hala yaniyor."}}, "konu_turu": "anma"}')
 rss_sample = b"""<rss><channel><item>
   <guid>br-agenda-1</guid>
   <title>Akustik gitar ve bagimsiz beste sahnesinde yeni dalga</title>

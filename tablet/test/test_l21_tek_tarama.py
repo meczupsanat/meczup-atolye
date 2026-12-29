@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sunucu'))
 import atolye
+import sahte_model
 import character_engine
 import studio_automation
 import test_workflow_operations as fixtures
@@ -72,6 +73,7 @@ def filter_model(calls, notes=None):
 
 class L21Base(unittest.TestCase):
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)
@@ -118,7 +120,7 @@ class OneScan(L21Base):
             post = db.execute("SELECT * FROM character_posts WHERE source_kind='gundem_otomatik'").fetchone()
             self.assertEqual(post['body'], 'Şifrenin de bir ömrü var.')
             trace = json.loads(post['pipeline_trace'])
-            self.assertEqual(trace[0]['room'], 'Yazı Atölyesi')
+            self.assertEqual(trace[0]['room'], 'Tasarı Odası')  # model Redaktör'ü seçti; şifreleme haberi şairin işi değildir (Tur 2, 10. madde)
             self.assertIn('Geçiş yıllar sürecek', trace[0]['note'])
             self.assertEqual(trace[1]['note'], 'Meczup bu tartışmada söz alabilir.')
             # Gelişim: Sonraki tur kutusu.

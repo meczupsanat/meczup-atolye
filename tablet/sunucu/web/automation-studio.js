@@ -443,7 +443,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       const stateTr = ({approved: 'Onaylandı', meczup_approved: 'Meczup onaylı', rejected: 'Reddedildi'})[p.state] || p.state;
       item.append(
         element('strong', (SOCIAL_PROVIDER_LABELS[p.platform] || p.platform) + ' · ' + p.title + ' · ' + stateTr),
-        element('p', 'Hazırlayan: ' + p.agent + (p.sensitivity !== 'normal' ? ' · Hassas (' + p.sensitivity + ')' : ''), 'sub'),
+        element('p', 'Hazırlayan: ' + p.agent + (p.sensitivity !== 'normal' ? ' · Hassas' : ''), 'sub'),
         element('p', p.body)
       );
       if (p.state === 'meczup_approved') {
@@ -572,7 +572,7 @@ async function openTodayCharacterPost(cardId) {
   if (!post) throw new Error('Paylaşım taslağı bulunamadı veya zaten işlendi.');
   const panel = studioSection('Otomatik Paylaşım Onayı · ' + post.platforms.join(', '));
   const triadNote = post.used_core_triad ? ' · Araştırmacı ve Yazar birlikte' : '';
-  const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas (' + post.sensitivity + ')' : '';
+  const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas' : '';
   const card = element('article', '', 'studio-record');
   card.dataset.card = 'paylasim-onayi';  // M4
   card.append(
@@ -733,7 +733,7 @@ async function openTodayComment(commentId) {
   const card = element('article', '', 'studio-record');
   card.dataset.card = 'yorum-onayi';  // M4
   card.append(
-    element('strong', (c.author || 'İzleyici') + ' · ' + c.category + (c.sensitivity !== 'normal' ? ' · ' + c.sensitivity : '')),
+    element('strong', (c.author || 'İzleyici') + ' · ' + c.category + (c.sensitivity !== 'normal' ? ' · Hassas' : '')),
     element('p', 'Yorum: ' + c.body)
   );
   if (c.owner_reason) card.append(element('p', c.owner_reason, 'sub trust-reason'));
