@@ -46,6 +46,13 @@ with Duzen() as a:
   assert.match(await page.locator('#model-status').textContent(),/Gemini cevap vermiyor/);
   if(process.env.GORUNTU)await page.screenshot({path:process.env.GORUNTU+'/cevap-yok.png'});
   assert.equal(await page.evaluate(()=>ekranMetni('Sohbet gemini-helium · yedek gemini-4-hydrogen')),'Sohbet Gemini Helium · yedek Gemini 4 Hydrogen');
+  // Oda sohbeti de aynı şeyi söyler (eskiden model beklenirken "Gemini yanıtı bekleniyor…" ya da "Hafıza okunuyor…" yazıyordu).
+  await page.evaluate(()=>showConversation('Redaktör','Redaktör'));
+  await page.getByLabel('Mesaj',{exact:true}).fill('Bu yazının girişi sence nasıl olmalı?');
+  await page.locator('.chat-panel:visible').filter({has:page.getByLabel('Mesaj',{exact:true})}).getByRole('button',{name:'Gönder',exact:true}).click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.chat-status')].some(x=>x.textContent),null,{timeout:1100});
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('.chat-status')].map(x=>x.textContent).find(Boolean)),'Düşünüyor…');
+  await page.waitForFunction(()=>![...document.querySelectorAll('.chat-status')].some(x=>x.textContent));
   assert.deepEqual(errors,[]);
   console.log('Tur 1: "Düşünüyor…" ve model hâli PASS');
  }finally{await browser?.close();fixture.kill();}

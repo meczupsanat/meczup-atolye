@@ -950,7 +950,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   const post = async (payload, approved = {}) => {
     const submittedDraft = chatDrafts.get(draftKey);
     message.readOnly = true;
-    status.textContent = payload.mode === 'gemini' ? 'Gemini yanıtı bekleniyor…' : 'Hafıza okunuyor…';
+    status.textContent = 'Düşünüyor…';
     try {
       await api('/api/sohbet', {...payload, ...approved});
       if (chatDrafts.get(draftKey) === submittedDraft) {

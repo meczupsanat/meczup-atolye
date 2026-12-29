@@ -109,7 +109,7 @@ finally:fixture.doCleanups()
     });
     await music.getByLabel('Mesaj',{exact:true}).fill('Bekleyen mesaj doğru sohbete dönmeli.');
     await music.getByRole('button',{name:'Gönder',exact:true}).click();
-    await music.getByText('Hafıza okunuyor…',{exact:true}).waitFor();
+    await music.getByText('Düşünüyor…',{exact:true}).waitFor();
     await music.getByLabel('Müzisyen sohbetini kapat',{exact:true}).click();
     await page.evaluate(work => showConversation('Müzisyen','Müzisyen',work),info.work);
     await music.getByLabel('Mesaj',{exact:true}).fill('Yanıt beklerken yazılmış yeni taslak.');
