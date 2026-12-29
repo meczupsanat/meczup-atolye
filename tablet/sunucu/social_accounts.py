@@ -75,6 +75,8 @@ OAUTH_PROVIDERS = {
         # S30-4: pages_manage_posts — Facebook Sayfası'na aynı kararla gönderi (aynı Meta bağlantısı).
         'scopes': ('instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,'
                    'pages_read_engagement,pages_manage_posts,'
+                   # 23 (açık not 97): işletme portföyündeki Sayfa bu izin olmadan me/accounts'ta görünmez.
+                   'business_management,'
                    # M21-c: Reels izlenme/paylaşım/kaydetme ölçümü (yalnız okuma).
                    'instagram_manage_insights'),
         'extra_auth': {},
@@ -508,6 +510,12 @@ def refresh_due_accounts(database, data_dir, *, requester=None):
     return refreshed
 
 
+def return_address(provider, port):
+    """İzin ekranının döneceği adres. Meta şifresiz dönüşü yalnız `localhost` adına kabul eder (geliştirme kipi); ötekilerde kayıtlı
+    adres 127.0.0.1'dir. İkisi de bu cihazdır."""
+    return f"http://{'localhost' if provider == 'instagram' else '127.0.0.1'}:{port}/oauth/callback"
+
+
 def oauth_start_platform(data):
     """Start 1-click browser OAuth2 PKCE flow for YouTube, X, Instagram, or TikTok."""
     provider = studio.field(data, 'provider', 24).lower()
@@ -600,9 +608,13 @@ def _fetch_profile(provider, access_token, page_id='', profile_reader=None):
         import social_posts
         pid = page_id
         if not pid:
-            pages = _http_get_json('https://graph.facebook.com/v24.0/me/accounts', token=access_token).get('data', [])
-            if pages:
-                pid = str(pages[0]['id'])
+            pages = _http_get_json('https://graph.facebook.com/v24.0/me/accounts', token=access_token,
+                                   params={'fields': 'id,name,instagram_business_account'}).get('data', [])
+            linked = [p for p in pages if p.get('instagram_business_account')]
+            if not linked:
+                raise ValueError('Instagram hesabına bağlı Facebook Sayfasını göremedim. “Bağla”ya yeniden bas; izin ekranında hem '
+                                 'Sayfayı hem Instagram hesabını (işletme portföyündeyse portföyü de) seç.')
+            pid = str(linked[0]['id'])
         acc = social_posts.read_account(social_posts.INSTAGRAM, access_token, pid)
         return {'account_id': acc['id'], 'label': acc['label'], 'handle': acc['label'], 'page_id': pid}
     if provider == 'tiktok':

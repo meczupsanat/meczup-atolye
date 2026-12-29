@@ -11,11 +11,11 @@ function baglantiSonCagri(last) {
 }
 
 // Google dışındaki platformların "Bağla"sı L3'teki kalıpla: istemci kimliği hiç girilmediyse bir kez sorulur.
-function baglaDugmesi(label, provider, roomSelect) {
+function baglaDugmesi(label, provider, roomSelect, reload) {
   const ask = element('div', '', 'studio-list');
   let fields = null;
   const go = studioButton(label, async () => {
-    const extra = fields ? {client_id: fields.cid.value, client_secret: fields.secret.value} : {};
+    const extra = fields?.token ? {token: fields.token.value} : fields ? {client_id: fields.cid.value, client_secret: fields.secret.value} : {};
     const started = await api('/api/baglantilar', {action: 'connect', provider, room: roomSelect ? roomSelect.value : '', ...extra});
     if (started.need_client) {
       fields = {cid: studioControl('input', {maxLength: 200}), secret: studioControl('input', {type: 'password', maxLength: 300})};
@@ -23,8 +23,18 @@ function baglaDugmesi(label, provider, roomSelect) {
         studioField('İstemci sırrı (varsa)', fields.secret));
       return;
     }
+    if (started.need_token) {  // Threads: izin sayfası buraya dönemiyor
+      fields = {token: studioControl('input', {type: 'password', maxLength: 2000, autocomplete: 'off'})};
+      ask.replaceChildren(element('p', started.line, 'sub'), studioField('Belirteç', fields.token));
+      return;
+    }
     fields = null;
     ask.replaceChildren();
+    if (started.connected) {
+      notify(started.account.label + ' bağlandı.');
+      await reload?.();
+      return;
+    }
     window.open(started.authorize_url, '_blank', 'noopener');
     notify(provider === 'youtube' && !roomSelect ? 'Google izin ekranı açıldı; onaylayınca Drive yedeği, Gmail ve takvim birlikte bağlanır.'
       : (started.platform || 'Hesap') + ' izin ekranı açıldı; onaylayınca bağlantı kendiliğinden kurulur.');
@@ -32,11 +42,11 @@ function baglaDugmesi(label, provider, roomSelect) {
   return [go, ask];
 }
 
-function baglantiOdaHesabi(row, rooms) {
+function baglantiOdaHesabi(row, rooms, reload) {
   const box = element('div', '', 'studio-actions-row');
   const room = studioSelect(rooms.map(r => [r, roomNames[r] || r]));
   room.setAttribute('aria-label', row.name + ' · oda hesabı için oda');
-  box.append(room, ...baglaDugmesi('Odaya başka hesap bağla', row.provider, room));
+  box.append(room, ...baglaDugmesi('Odaya başka hesap bağla', row.provider, room, reload));
   return box;
 }
 
@@ -94,8 +104,8 @@ function baglantiIcerik(row, data, s30, reload) {
         baglantiOdaHesabi(row, rooms)];
     case 'x': case 'instagram': case 'tiktok': case 'threads': {
       const out = [...accounts];
-      if (!row.accounts?.length) out.push(...baglaDugmesi('Bağla', row.provider));
-      else out.push(baglantiOdaHesabi(row, rooms));
+      if (!row.accounts?.length) out.push(...baglaDugmesi('Bağla', row.provider, null, reload));
+      else out.push(baglantiOdaHesabi(row, rooms, reload));
       if (row.key === 'instagram' || row.key === 'threads') out.push(renderS30Mirrors(s30, reload, row.key === 'instagram' ? 'facebook' : 'threads'));
       return out;
     }

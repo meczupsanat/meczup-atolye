@@ -8,6 +8,7 @@
   (Eski "Sağlayıcı durumları" formu bu yüzden kalktı; ``provider_checks`` tablosuna artık yazılmaz.)
 """
 import re
+from urllib.error import HTTPError
 
 import secret_store
 import social_accounts
@@ -19,7 +20,6 @@ CONSOLE = {
     'x': 'X geliştirici portalındaki (developer.x.com) uygulamanın OAuth 2.0 istemci kimliği',
     'instagram': 'Meta geliştirici uygulamanın (developers.facebook.com) uygulama kimliği ve sırrı',
     'tiktok': 'TikTok geliştirici uygulamanın (developers.tiktok.com) istemci anahtarı ve sırrı',
-    'threads': 'Meta uygulamanın Threads kullanım alanındaki uygulama kimliği ve sırrı',
 }
 # Atölye'nin kendisinin gönderdiği yayınların sonuçlanmış durumları (bekleyen/elle olanlar çağrı sayılmaz).
 NOT_CALLED = ('Onay bekliyor', 'Planlandı', 'Elle yayın bekliyor', 'Elle yayımlandı', 'Elle teyit edildi',
@@ -30,6 +30,26 @@ NOT_CALLED = ('Onay bekliyor', 'Planlandı', 'Elle yayın bekliyor', 'Elle yayı
 def need_client_line(provider):
     return (f'{NAMES[provider]}’i ilk kez bağlamak için {CONSOLE[provider]} bir kez gerekiyor; '
             'sonra “Bağla” tek dokunuş.')
+
+# 23 (açık not 97): Threads izin ekranı yalnız https adrese döner, tabletteki Atölye'ye dönemez; belirteç Meta'nın kendi sayfasından alınır.
+THREADS_LINE = ('Threads’in izin sayfası bu tablete geri dönemiyor; onun yerine belirteç gerekiyor. developers.facebook.com’da '
+                'uygulamanı aç → Kullanım alanları → Threads → Ayarlar → Kullanıcı Belirteci Oluşturucu’dan aldığın belirteci '
+                'buraya yapıştır, “Bağla”ya yeniden bas. Hesabını kendim bulurum, belirteci de süresi dolmadan yenilerim.')
+
+
+def _threads(db, folder, token, room):
+    token = str(token or '').strip()
+    if not token:
+        return {'need_token': True, 'line': THREADS_LINE}
+    try:
+        found = social_accounts._fetch_profile('threads', token[:2000])
+    except (OSError, ValueError, KeyError) as exc:
+        if isinstance(exc, OSError) and not isinstance(exc, HTTPError):
+            raise ValueError('Threads’e ulaşılamadı. İnternet bağlantısını kontrol edip yeniden dene.') from None
+        raise ValueError('Threads bu belirteci kabul etmedi. Belirteci yeniden oluşturup olduğu gibi yapıştır.') from None
+    return {'connected': True, 'account': social_accounts.save_account(
+        db, folder, provider='threads', account_id=found['account_id'], label=found['label'], handle=found['handle'],
+        room=room, is_primary=False if room else None, access_token=token[:2000], remember=True)}
 
 
 def _clients(folder):
@@ -54,12 +74,14 @@ def remembered_client(db, folder, provider):
     return {}
 
 
-def connect(db, folder, provider, *, client_id='', client_secret='', room='', redirect_uri=''):
+def connect(db, folder, provider, *, client_id='', client_secret='', room='', redirect_uri='', token=''):
     """Platformun tek "Bağla"sı. İstemci yoksa ``{'need_client': True, 'line': …}``; varsa izin ekranı adresi."""
     provider = str(provider or '').strip().lower()
     if provider not in NAMES:
         raise ValueError('Bağlanacak platformu seç.')
     room = str(room or '').strip()
+    if provider == 'threads':
+        return _threads(db, folder, token, room)
     if provider == 'youtube' and not room:
         import dis_servisler  # L3'ün tek "Bağla"sı; burada yeniden yazılmaz
         return dis_servisler.google_connect(db, folder, client_id, client_secret, redirect_uri)

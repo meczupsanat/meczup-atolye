@@ -2081,7 +2081,7 @@ def dis_servisler_action(data):
         if provider not in ('youtube', 'instagram'):
             raise ValueError('Genişletilecek bağlantıyı seç.')
         with database() as db:
-            return dis_servisler.extend_start(db, DB.parent, provider, callback)
+            return dis_servisler.extend_start(db, DB.parent, provider, social_accounts.return_address(provider, SERVER_PORT))
     if action == 'google_connect':  # L3: tek "Bağla"
         with database() as db:
             return dis_servisler.google_connect(db, DB.parent, data.get('client_id', ''),
@@ -4497,11 +4497,12 @@ class Handler(BaseHTTPRequestHandler):
             return dis_servisler_action(data)
         if path=='/api/baglantilar':
             if studio.field(data,'action',24)!='connect':raise ValueError('Geçerli bir bağlantı işlemi seç.')
+            provider=studio.field(data,'provider',24)
             with database() as db:
-                return baglantilar.connect(db, DB.parent, studio.field(data,'provider',24),
+                return baglantilar.connect(db, DB.parent, provider,
                                            client_id=data.get('client_id',''), client_secret=data.get('client_secret',''),
-                                           room=studio.field(data,'room',40,False),
-                                           redirect_uri=f'http://127.0.0.1:{SERVER_PORT}/oauth/callback')
+                                           room=studio.field(data,'room',40,False), token=data.get('token',''),
+                                           redirect_uri=social_accounts.return_address(provider,SERVER_PORT))
         if path=='/api/sosyal-hesaplar':
             action=studio.field(data,'action',32,False) or 'save'
             if action=='oauth_start':
