@@ -681,6 +681,23 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t4_android.py`, `test_t4_kitap_dizini.py`, `test_t4_meta_bagla.py`, `t4_geri`, `t4_kopru`, `t4_cizim` tarayıcı senaryoları.
 **İlgili sonraki iş:** Tur 5.
 
+## ADR-056 — 2026-12-30 — Boşta yoklama yok: işçi değişiklikle uyanır; onay bekleyen iş yazmaz
+**Durum:** Kodda (Tur 5). Tablette denenmedi.
+**Kararı veren:** Sahip (29 Aralık 2026, düzeltme listesi 24–32).
+**Bağlam / sorun:** Beklenen kusur saniyelik yoklamaydı; ölçünce asıl kusur başka çıktı. Onay bekleyen tek bir iş varken üç yürütücü hiç durmadan dönüyor, her dönüşte sıra saatini yazıyordu: dakikada 4336 veritabanı bağlantısı, 3093 yazma, 36 saniye işlemci. Her yazma açık ekranları da yeniliyordu.
+**Karar:**
+1. **Bekleyen iş yazılmaz** (`personal_runtime._baskasini_bekliyor`): sahibin onayını, cevabını ya da istasyonu bekleyen çalışma atlanır, yürütülecek ilk çalışma alınır. Önceki sıra saatiyle dönme yalnız gerçekten yürütülende kalır.
+2. **Uyanma** (`atolye.bosta_bekle`): işçi veritabanı değişince (M13'ün sayacı) ya da `WAKE` ile uyanır; tur sürerken olan değişiklik kaçmaz. Hiçbir şey değişmezse en geç 10 saniyede bir bakar (saate bağlı yeniden denemeler). Turlar arasında yine en az bir saniye vardır.
+3. **Yayın işçisi** takvimdeki en yakın saate kadar bekler (`workspace_tools.publication_wait`), en çok 10 saniye. Android'in saatli uyandırması (ADR-054) işçileri de uyandırır; C16'nın açılışta sürdürmesi değişmedi.
+4. **Ağ beklerken kilit yok:** platform "Bağla" dönüşü önce ağ işini bitirir (`social_accounts.oauth_exchange`), sonra yazar (`oauth_save`).
+5. **Kapanan pencere** dinleyici ve istek bırakmaz; yenilenirken kapatılan pencere geri açılmaz. Akan cevabın yarım cümlesi çeviriye gitmez.
+6. **Dar ekranda açık oda** haritanın gerçek boyuna göre dizilir: öteki odalar üstte iki sıra, oda ve ajanları kalan yerde.
+**Alternatifler ve nedenleri:** Süreyi uzatmak (saniye yerine on saniye) işi ve onayı geciktirirdi; asıl yükü de (onay beklerken sürekli yazma) çözmezdi.
+**Risk ve bedeli:** Veritabanına yazmadan ve `WAKE` çağırmadan değişen bir hâl en çok 10 saniye geç görülür. Eskiden bu bir saniyeydi.
+**Dokunulmayanlar:** Android'in iki süreçten okunan ayar dosyası, açılıştaki önbellek temizliği ve masaüstünde anahtar dosyasının yeri; nedenleri sürüm kaydında.
+**Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t5_bosta.py`, `test_t5_bagla_kilit.py`, `test_t5_yarim_dokum.py`, `test_t5_oda_ajanlari.py`, `test_t5_betik_yolu.py`, `test_t5_acilan_kapi.py`, `t5_pencere` ve `t5_ekran` tarayıcı senaryoları, `test/araclar.py`.
+**İlgili sonraki iş:** Tur 6 (görünüş ve düzen), sahiple görüntü üzerinden.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
