@@ -1013,6 +1013,21 @@ function graphBranch(key, start, end, sequence, index, focused, agent) {
   byId('graph-links').append(text);
 }
 
+// Dar ekranda açık oda (29): öteki dokuz oda üstte iki sıra, açık oda ve ajanları kalan yerin tamamında. Ölçü haritanın gerçek
+// boyudur; eskiden sabit 620 piksellik yerleşim bölünmüş ekranda alttaki sohbet satırının arkasında kalıyordu.
+function narrowPlaces(height, count) {
+  const scale = Math.min(1.35, Math.max(1, height / 520));
+  const top = 158 * scale, room = height - top;
+  const y = px => px / height * graphHeight;
+  const neighbors = [[.285, 113], [.095, 125], [.1, 47], [.3, 40], [.5, 37], [.7, 40], [.9, 47], [.905, 125], [.715, 113]]
+    .map(([x, py]) => ({x: x * graphWidth, y: y(py * scale)}));
+  const hub = {x: graphWidth / 2, y: y(108 * scale)};
+  if (count === 1) return {hub, neighbors, center: {x: 360, y: y(top + room * .3)}, radius: {x: 0, y: y(Math.min(190, room * .42))}};
+  const radius = Math.min(150, (room - 90) / 1.616);
+  const middle = top + (room - 1.616 * radius - 90) / 2 + .616 * radius + 44;
+  return {hub, neighbors, center: {x: 360, y: y(middle)}, radius: {x: 238, y: y(radius)}};
+}
+
 function paintGraph(key, agents) {
   const focused = key !== 'Meczup';
   const tall = compactGraph.matches && byId('room-graph').clientHeight > 520;  // L20: harita dar ve uzun sütunda
@@ -1021,8 +1036,12 @@ function paintGraph(key, agents) {
   graphHeight = narrow ? 760 : 460;
   graph.classList.toggle('is-focused', focused);
   graph.classList.toggle('is-narrow', narrow);
-  const root = focused ? (narrow ? {x:360, y:196} : {x:184, y:228}) : graphCenter;
-  const roomCenter = narrow ? {x:360, y:530} : {x:493, y:194};
+  const places = narrow ? narrowPlaces(graph.clientHeight, agents.length) : null;
+  const root = places ? places.hub : focused ? {x:184, y:228} : graphCenter;
+  // Tek ajanlı odada ajan odanın dibinde kalıp haritanın yarısını boş bırakmaz (29).
+  const alone = agents.length === 1;
+  const roomCenter = places ? places.center : alone ? {x:420, y:205} : {x:493, y:194};
+  const agentRadius = places ? places.radius : alone ? {x:200, y:0} : {x:135, y:125};
   const hub = byId('graph-hub');
   hub.dataset.graphRoom = 'Meczup';
   hub.disabled = false;  // L20: oda haritasında dokununca Meczup sohbeti açılır
@@ -1036,11 +1055,11 @@ function paintGraph(key, agents) {
   for (const [index, room] of outerRooms.entries()) {
     const slot = neighboringRooms.indexOf(room);
     const angle = focused
-      ? ((narrow ? 145 : 55) + slot * 250 / (neighboringRooms.length - 1)) * Math.PI / 180
+      ? (55 + slot * 250 / (neighboringRooms.length - 1)) * Math.PI / 180
       : slot * 2 * Math.PI / outerRooms.length - Math.PI / 2;
-    const radiusX = focused ? (narrow ? 250 : 132) : tall ? 268 : 248;
-    const radiusY = focused ? (narrow ? 142 : 133) : tall ? 178 : 157;
-    const end = room === key ? roomCenter : {
+    const radiusX = focused ? 132 : tall ? 268 : 248;
+    const radiusY = focused ? 133 : tall ? 178 : 157;
+    const end = room === key ? roomCenter : places ? places.neighbors[slot] : {
       x:root.x + radiusX * Math.cos(angle), y:root.y + radiusY * Math.sin(angle)
     };
     const node = roomButtons.get(room);
@@ -1059,8 +1078,8 @@ function paintGraph(key, agents) {
     const angle = agents.length === 1 ? (narrow ? Math.PI / 2 : 0)
       : ((narrow ? -38 : -132) + index * (narrow ? 256 : 264) / (agents.length - 1)) * Math.PI / 180;
     const end = {
-      x:roomCenter.x + (narrow ? 230 : 135) * Math.cos(angle),
-      y:roomCenter.y + (narrow ? 114 : 125) * Math.sin(angle)
+      x:roomCenter.x + agentRadius.x * Math.cos(angle),
+      y:roomCenter.y + agentRadius.y * Math.sin(angle)
     };
     const icon = agentIcons[name] || '◇';
     const node = button('', () => selectAgent(name, node));
@@ -1372,6 +1391,11 @@ if (!isPhone) {
   const revokePairing = byId('revoke-phone-pairing');
   const remoteUrlInput = byId('phone-remote-url');
   const saveRemoteBtn = byId('save-phone-remote');
+  // Adres yokken QR'ın götüreceği yer yoktur: düğme görünmez, adresin yazılacağı yer açık durur (29).
+  const pairingReady = ready => {
+    createPairing.hidden = !ready;
+    if (!ready) pairingDialog.querySelector('.pairing-more').open = true;
+  };
   byId('pair-phone').addEventListener('click', () => {
     pairingStatus.textContent = '';
     if (remoteUrlInput) {
@@ -1383,8 +1407,9 @@ if (!isPhone) {
     // S12 (h): eşli telefon yoksa QR hemen çıkar (iptal edilecek eski bağlantı yok).
     api('/api/telefon-eslestir', {action:'status'}).then(info => {
       createPairing.textContent = info.paired ? 'Yeni QR oluştur (eski telefonun bağlantısı kesilir)' : 'Yeni QR oluştur';
+      pairingReady(info.ready);
       if (!info.paired && info.ready && !pairingResult.childElementCount) changePhonePairing('pair');
-      else if (info.paired) pairingStatus.textContent = 'Bir telefon eşli. Yeni telefon için QR oluştur.';
+      else if (info.paired && info.ready) pairingStatus.textContent = 'Bir telefon eşli. Yeni telefon için QR oluştur.';
       else if (!info.ready) pairingStatus.textContent = 'Telefon için yerel ağ ya da ev dışı adres bekleniyor; aşağıdan ekleyebilirsin.';
     }).catch(() => {});
   });
@@ -1393,6 +1418,7 @@ if (!isPhone) {
     pairingStatus.textContent = '';
     try {
       const saved = await api('/api/telefon-uzak', {remote_url: (remoteUrlInput?.value || '').trim()});
+      pairingReady(Boolean(saved.remote || saved.lan));
       pairingStatus.textContent = saved.remote
         ? 'Uzak telefon adresi kaydedildi (' + saved.remote + '). Yeni kod oluşturduğunda QR buna göre çıkar.'
         : 'Uzak telefon adresi temizlendi.';
@@ -1439,11 +1465,26 @@ if (!isPhone) {
   revokePairing.addEventListener('click', () => changePhonePairing('revoke'));
   initializeGraph();
   selectRoom('Meczup');
-  let wasCompact = compactGraph.matches;
+  let wasCompact = compactGraph.matches, wasTall = 0;
   new ResizeObserver(() => {
-    if (!byId('room-graph').clientWidth || compactGraph.matches === wasCompact) return;
-    wasCompact = compactGraph.matches;
-    selectRoom(selectedRoom);
+    const graph = byId('room-graph');
+    if (!graph.clientWidth) return;
+    if (compactGraph.matches !== wasCompact) {
+      wasCompact = compactGraph.matches;
+      wasTall = graph.clientHeight;
+      selectRoom(selectedRoom);
+    } else if (wasCompact && selectedRoom !== 'Meczup' && Math.abs(graph.clientHeight - wasTall) > 4) {
+      // Dar yerleşim boya göredir; boy değişince (oda bilgisi geldi, ekran döndü) yeniden dizilir, açık ajan kartı kapanmaz.
+      wasTall = graph.clientHeight;
+      const open = chosenAgent, agents = roomAgents(selectedRoom);
+      paintGraph(selectedRoom, agents);
+      if (open) {
+        agentAnchor = [...document.querySelectorAll('.agent-object')].find(node => node.firstElementChild.nextElementSibling.firstChild.textContent === open) || null;
+        agentAnchor?.setAttribute('aria-pressed', 'true');
+        positionAgentBubble();
+      }
+      render();
+    }
   }).observe(byId('room-graph'));
   for (const [id, key] of [['open-weekly','Tasarı'], ['open-bulletin','analysis']]) {
     byId(id).addEventListener('click', () => {
