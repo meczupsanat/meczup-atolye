@@ -33,7 +33,7 @@ GitHub: **Repository → Settings → Rules → Rulesets → New ruleset → New
 | Require a pull request before merging | **On** |
 | Minimum required approving reviews | Tek geliştirici ve kullanıcının kendi PR'larını birleştirmesi için **0 / zorunlu onay kutusu kapalı**. İleride gerçek bağımsız inceleyici varsa yeniden değerlendir. |
 | Require status checks to pass before merging | **On** |
-| Required checks | **`Python ve veri geçişleri`**, **`Tarayıcı senaryoları`** ve **`İmzasız Android APK / Build current Android source without signing secrets`** (`.github/workflows/verify-atolye.yml` tek CI akışı; SON_HAL 8c D3, 5 Aralık 2026; tarayıcı 25 Aralık'ta ayrı işe alındı) |
+| Required checks | **`Kaynak denetimi ve veri geçişleri`**, **`Python denemeleri (1/3)`**, **`(2/3)`**, **`(3/3)`**, **`Tarayıcı senaryoları`** ve **`İmzasız Android APK / Build current Android source without signing secrets`** (`.github/workflows/verify-atolye.yml` tek CI akışı; SON_HAL 8c D3, 5 Aralık 2026; tarayıcı 25 Aralık'ta ayrı işe alındı, Python 29 Aralık'ta üç parçaya bölündü) |
 | Require branches to be up to date before merging | **On**; `main` değişirse PR testi güncel tabanda yinelenir |
 | Block force pushes | **On** |
 | Restrict deletions | **On** |
