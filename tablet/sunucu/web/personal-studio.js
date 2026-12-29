@@ -361,8 +361,7 @@ async function showPersonalStudio(selectedWork='', seed='', revision=null, selec
     const advanced=element('details');advanced.append(element('summary','Araştırma, görsel süreklilik ve devir'));
     advanced.append(studioButton('İş devri paketini indir',async()=>{
       const result=await api(queryPath('/api/is-devri',{work:work.id}));
-      const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
-      link.download='meczup-is-devri.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+      await downloadBlob(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),'meczup-is-devri.json');
     }),studioButton('Seçili bülten kayıtlarını içe aktar',()=>showPersonalDataForm(work,'bulletin')),
       studioButton('Görsel kimlik ve sahne reçeteleri',()=>showPersonalDataForm(work,'scenes')),
       studioButton('Kaynaklı ölçümlerden deney önerileri',()=>showMeasurementIdeas(work)),

@@ -40,6 +40,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.webkit.JavaScriptReplyProxy;
@@ -212,6 +213,7 @@ public final class TabletActivity extends ComponentActivity {
         importButton.setText("Atölye yedeğini içe aktar");
         importButton.setOnClickListener(view -> backupPicker.launch(new String[]{"application/zip", "application/octet-stream"}));
         panel = new WebView(this);
+        panel.setBackgroundColor(Color.rgb(16, 24, 33));  // sayfa çizilene kadar beyaz görünmesin
         WebSettings settings = panel.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -319,9 +321,26 @@ public final class TabletActivity extends ComponentActivity {
         root.addView(importButton, btnParams);
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBack();
+            }
+        });
         showWaiting("Meczup Atölye · Sunucu hazır olduğunda çalışma ekranı açılır.");
         takeOpenRequest(getIntent());
         takeShare(getIntent());
+    }
+
+    /** 19: geri hareketi önce sayfada en üstte açık olanı kapatır; yoksa uygulama kapanmaz, arkaya gider. */
+    private void goBack() {
+        if (localPage == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        panel.evaluateJavascript("!!(window.atolyeBack && window.atolyeBack())", closed -> {
+            if (!"true".equals(closed)) moveTaskToBack(true);
+        });
     }
 
     @Override
@@ -485,7 +504,7 @@ public final class TabletActivity extends ComponentActivity {
     /** Sayfa hazırsa Meczup sohbetini açar; değilse sayfa yüklenince yeniden denenir. */
     private void deliverChatOpen() {
         if (!openChatAfterShare || localPage == null) return;
-        panel.evaluateJavascript("(function(){if(!window.atolyeOpen)return false;window.atolyeOpen('meczup','');return true;})()",
+        panel.evaluateJavascript("(function(){if(!window.atolyeOpen||!window.atolyeHazir)return false;window.atolyeOpen('meczup','');return true;})()",
                 value -> { if ("true".equals(value)) openChatAfterShare = false; });
     }
 
@@ -548,8 +567,9 @@ public final class TabletActivity extends ComponentActivity {
     private void deliverOpenRequest() {
         if (pendingOpen == null || localPage == null) return;
         String key = pendingOpen;
-        pendingOpen = null;
-        panel.evaluateJavascript("window.atolyeOpen && window.atolyeOpen('onay'," + JSONObject.quote(key) + ")", null);
+        // 20: istek, sayfa "açtım" diyene kadar durur. Sayfa hazır olunca "hazir" der ve yeniden yollanır.
+        panel.evaluateJavascript("(function(){if(!window.atolyeOpen||!window.atolyeHazir)return false;window.atolyeOpen('onay'," + JSONObject.quote(key) + ");return true;})()",
+                value -> { if ("true".equals(value) && key.equals(pendingOpen)) pendingOpen = null; });
     }
 
     @Override
@@ -793,6 +813,11 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void requestDeviceAction(String action) {
+        if ("hazir".equals(action)) {  // sayfa Atölye'ye bağlandı: açılırken bekleyen istekler şimdi yollanır
+            deliverOpenRequest();
+            deliverChatOpen();
+            return;
+        }
         if (localPage == null || exporting || backupPickerOpen || stopRequested || action == null) return;
         if ("backup".equals(action)) {
             try {
@@ -970,23 +995,26 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void requestSave(String data) {
-        if (pendingSave != null || data == null || data.length() > 1000000 || localPage == null) return;
+        if (data == null || localPage == null) return;
         try {
             JSONObject payload = new JSONObject(data);
             String id = payload.optString("asset");
             String text = payload.optString("text");
-            if (!id.isEmpty() && !id.matches("[a-f0-9]{32}")) return;
+            String refusal = SaveGate.refusal(pendingSave != null, text.length(), id);
+            if (!refusal.isEmpty()) {
+                Toast.makeText(this, refusal, Toast.LENGTH_LONG).show();
+                return;
+            }
             String name = payload.optString("name", "atolye-dosyasi").replaceAll("[/\\\\\\p{Cntrl}]", "_").trim();
             if (name.isEmpty() || ".".equals(name) || "..".equals(name)) name = "atolye-dosyasi";
-            boolean csv = id.isEmpty() && "meczup-eser-muhasebesi.csv".equals(name);
-            if (id.isEmpty() && !csv && text.length() > 3500) return;
             pendingSave = new SaveRequest(localPage, adminCode, id, text);
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(csv ? "text/csv" : id.isEmpty() ? "text/plain" : "application/octet-stream")
+                    .setType(SaveGate.type(id, name))
                     .putExtra(Intent.EXTRA_TITLE, name);
             savePicker.launch(intent);
         } catch (JSONException | ActivityNotFoundException ignored) {
             pendingSave = null;
+            Toast.makeText(this, "Kaydetme ekranı açılamadı.", Toast.LENGTH_LONG).show();
         }
     }
 

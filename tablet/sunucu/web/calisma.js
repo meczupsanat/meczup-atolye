@@ -2108,6 +2108,22 @@ function renderToday(data) {
     lanes.push(lane);
   }
   grid.replaceChildren(...lanes);
+  showTodayTarget();
+}
+
+// Bildirimden gelinen satır. Açılışta liste arka arkaya birkaç kez çizilir; satır hangisinde gelirse orada bulunur, sahip bir yere
+// dokunana kadar işaretli kalır. Kaydırma ve odak bir kez.
+let todayTarget = null;
+function showTodayTarget() {
+  const row = todayTarget && [...byId('today-grid').querySelectorAll('li[data-key]')].find(node => node.dataset.key === todayTarget.key);
+  if (!row) return;
+  const lane = row.closest('details');
+  if (lane) lane.open = true;
+  row.classList.add('is-target');
+  if (todayTarget.shown) return;
+  todayTarget.shown = true;
+  row.scrollIntoView({block: 'center'});
+  row.querySelector('button')?.focus({preventScroll: true});
 }
 
 // M15: Bugün satırının bildirim anahtarı (owner_waiting.decisions ile aynı önekler).
@@ -2273,14 +2289,8 @@ window.atolyeOpen = async function atolyeOpen(target, key = '') {
   todayExpanded.add(laneKey);
   const toggle = byId('open-today');
   if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+  todayTarget = key ? {key, shown: false} : null;
   await refreshToday(true);
-  const row = key && [...byId('today-grid').querySelectorAll('li[data-key]')].find(node => node.dataset.key === key);
-  if (!row) return;
-  const lane = row.closest('details');
-  if (lane) lane.open = true;
-  row.classList.add('is-target');
-  row.scrollIntoView({block: 'center'});
-  row.querySelector('button')?.focus({preventScroll: true});
 };
 
 function laneFocus(key) {
@@ -2320,6 +2330,8 @@ async function refreshToday(force = false) {
 if (!isPhone) {
   byId('today-date').textContent = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
+  byId('today-grid').addEventListener('pointerdown', () => { todayTarget = null; });
+  byId('open-today').addEventListener('click', () => { todayTarget = null; });
   byId('desk-dialog').addEventListener('close', () => refreshToday(true));
   degisinceCalistir(refreshToday);  // M13: 5 sn yoklama yerine olay
   byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showConnections()));
@@ -2336,7 +2348,14 @@ if (!isPhone) {
   byId('phone-publication').addEventListener('click', () => studioAction(byId('phone-publication'), () => showPublication()));
 }
 
-function downloadBlob(blob, name) {
+async function downloadBlob(blob, name) {
+  if (window.AtolyeFiles) {  // tablette tarayıcı indirmesi yok: metin kaydetme ekranına gider
+    if (!/^(text\/|application\/json)/.test(blob.type)) throw new Error('Bu dosya tablette önce esere eklenir, sonra eserden indirilir.');
+    const text = new TextDecoder('utf-8', {ignoreBOM: true}).decode(await blob.arrayBuffer());  // CSV'nin baş işareti kalır
+    if (text.length > 1000000) throw new Error('Kayıt tek seferde kaydedilemeyecek kadar uzun.');
+    window.AtolyeFiles.postMessage(JSON.stringify({text, name}));
+    return;
+  }
   const link = element('a');
   link.download = name;
   link.href = URL.createObjectURL(blob);
@@ -3075,14 +3094,8 @@ function saveLedgerCsv(data) {
     return '"' + cell.replaceAll('"', '""') + '"';
   };
   const csv = '\uFEFF' + columns.map(row => row.map(escape).join(',')).join('\r\n');
-  const name = 'meczup-eser-muhasebesi.csv';
-  if (window.AtolyeFiles) {
-    const message = JSON.stringify({text:csv, name});
-    if (message.length > 1000000) throw new Error('Dışa aktarmak için daha kısa bir dönem seç.');
-    window.AtolyeFiles.postMessage(message);
-  } else {
-    downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}), name);
-  }
+  if (window.AtolyeFiles && csv.length > 1000000) throw new Error('Dışa aktarmak için daha kısa bir dönem seç.');
+  return downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}), 'meczup-eser-muhasebesi.csv');
 }
 
 function paymentControls(work, payments, assets, refresh) {

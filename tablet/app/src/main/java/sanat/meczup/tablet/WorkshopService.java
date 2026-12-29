@@ -48,6 +48,8 @@ public final class WorkshopService extends Service {
     static final int UPDATE_RESULT = 5;
     // C18: uygulama öne geldi (arg1=1) / arkaya gitti (arg1=0). Hizmet ayrı süreçte; bu bilgi yalnız iletiyle gelir.
     static final int PANEL = 6;
+    // 20b: WakeReceiver cihazı saati gelen iş için uyandırdı; hizmet çalışmıyorsa önce açılır.
+    static final String WAKE = "sanat.meczup.tablet.WAKE";
     static final String IMPORT = "sanat.meczup.tablet.IMPORT";
     static final String EXPORT = "sanat.meczup.tablet.EXPORT";
     private static final int NOTIFICATION = 1;
@@ -75,6 +77,7 @@ public final class WorkshopService extends Service {
     private String exportError = "";
     private String adminUrl;
     private String adminCode;
+    private boolean wakeDue;
 
     private boolean handle(Message message) {
         if (message.replyTo == null) return false;
@@ -181,6 +184,10 @@ public final class WorkshopService extends Service {
             return START_NOT_STICKY;
         }
         String action = intent == null ? START : intent.getAction();
+        if (WAKE.equals(action)) {
+            wakeDue = true;
+            action = START;
+        }
         if (STOP.equals(action)) {
             if (!"running".equals(state) || "exporting".equals(exportState)) {
                 notifyState();
@@ -237,11 +244,15 @@ public final class WorkshopService extends Service {
             return START_NOT_STICKY;
         }
         if (!START.equals(action)) return START_NOT_STICKY;
-        if ("stopping".equals(state)) return START_NOT_STICKY;
+        if ("stopping".equals(state)) {
+            WakeReceiver.release();
+            return START_NOT_STICKY;
+        }
 
         startForeground(NOTIFICATION, notification("Atölye başlatılıyor"));
         if ("running".equals(state)) {
             updateNotification();
+            runDue();
             return START_STICKY;
         }
         if ("starting".equals(state)) return START_STICKY;
@@ -254,7 +265,30 @@ public final class WorkshopService extends Service {
         return START_STICKY;
     }
 
+    /** 20b: saati gelen işi yapar, sıradaki saati kurar, cihazı bırakır. */
+    private void runDue() {
+        if (!wakeDue) return;
+        wakeDue = false;
+        new Thread(() -> {
+            try {
+                waitForNetwork();
+                WakeReceiver.plan(this, Python.getInstance().getModule("android_atolye").callAttr("saati_geldi").toLong());
+            } catch (Exception | LinkageError failure) {
+                CrashLog.caught(new File(getFilesDir(), "Meczup"), "saati gelen iş", failure);
+            } finally {
+                WakeReceiver.release();
+            }
+        }, "atolye-saatli").start();
+    }
+
+    /** Uykudan kalkan cihazda Wi-Fi birkaç saniye sonra bağlanır; en çok bir dakika beklenir. */
+    private void waitForNetwork() throws InterruptedException {
+        android.net.ConnectivityManager network = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        for (int i = 0; i < 30 && network != null && network.getActiveNetwork() == null; i++) Thread.sleep(2000);
+    }
+
     private void finishStop() {
+        WakeReceiver.plan(this, 0);
         stopNotices();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
@@ -279,6 +313,7 @@ public final class WorkshopService extends Service {
                 updateNotification();
                 notifyState();
                 startNotices();
+                runDue();
             });
         } catch (Exception | LinkageError failure) {
             String reason = step + " / " + failure.getClass().getSimpleName();
@@ -295,6 +330,7 @@ public final class WorkshopService extends Service {
                 startupError = diagnostic;
                 state = "error";
                 notifyState();
+                WakeReceiver.release();
                 stopForeground(STOP_FOREGROUND_REMOVE);
                 stopSelf();
             });
@@ -422,6 +458,7 @@ public final class WorkshopService extends Service {
             String raw = Python.getInstance().getModule("android_atolye")
                     .callAttr("owner_notice", visible).toString();
             JSONObject notice = new JSONObject(raw);
+            if (notice.has("uyan")) WakeReceiver.plan(this, notice.optLong("uyan"));
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (notice.optBoolean("show")) {
                 manager.notify(DECISION_NOTIFICATION, decisionNotification(

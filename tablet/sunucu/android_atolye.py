@@ -109,6 +109,11 @@ def stop_tablet(timeout=15):
         return not any(thread.is_alive() for thread in workers + listeners)
 
 
+def saati_geldi():
+    """20b (ADR-054): Android cihazı saati gelen iş için uyandırdı. İşi yapar, sıradaki saati (epoch, ms) döner."""
+    return atolye.timed_jobs()
+
+
 def owner_notice(visible=False):
     """M15: Android servisi 30 sn'de bir çağırır. Döner: JSON metni (bkz. ``owner_waiting.notice``).
 
@@ -125,4 +130,8 @@ def owner_notice(visible=False):
             result = owner_waiting.notice(db, visible=bool(visible))
     except Exception:
         result = {'show': False, 'clear': False, 'count': 0}
+    try:
+        result = {**result, 'uyan': atolye.next_wake_ms()}
+    except Exception as exc:  # saat bu turda kurulamadı; kurulu olan durur, sonraki turda yeniden bakılır
+        atolye.background_failure('Uyandırma saati', exc, location='owner_notice')
     return json.dumps(result, ensure_ascii=False)

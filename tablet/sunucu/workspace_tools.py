@@ -793,6 +793,12 @@ def recover_publications(db):
     """, (stamp(),))
 
 
+def publication_due(db):
+    """Vakti gelmiş ya da gönderilmekte olan paylaşım var mı (20b: bitmeden cihaz uykuya bırakılmaz)."""
+    return bool(db.execute("SELECT 1 FROM publication WHERE status IN ('Gönderiliyor','Yeniden sırada') OR (status='Planlandı' AND due<=?)",
+                           (datetime.now(timezone.utc).isoformat(timespec='microseconds'),)).fetchone())
+
+
 def advance_publications(db):
     current = datetime.now(timezone.utc)
     instant = current.isoformat(timespec='microseconds')

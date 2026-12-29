@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sayfanın zemini (stil.css, dil bağımsız): açılışta ve sayfa yüklenene kadar beyaz parlama olmasın. -->
+    <color name="zemin">#101821</color>
+    <style name="Atolye" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/zemin</item>
+        <item name="android:statusBarColor">@color/zemin</item>
+        <item name="android:navigationBarColor">@color/zemin</item>
+    </style>
+</resources>

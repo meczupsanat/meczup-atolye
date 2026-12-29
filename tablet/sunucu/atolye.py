@@ -7268,10 +7268,14 @@ def finance_model_call():
     return (lambda prompt: ask_gemini(model, prompt, subject='finance-daily', purpose='Finans günlük piyasa özeti')), model
 
 
+FINANCE_LOCK = threading.Lock()  # 20b: işçinin turu ile saatin uyandırdığı tur aynı özeti iki kez istemesin
+
+
 def finance_cycle(force=False):
-    call, model = finance_model_call()
-    return finance_desk.cycle(database, model_call=call, model_name=model, force=force,
-                              evds=dis_servisler.evds_config(DB.parent))  # S30-6
+    with FINANCE_LOCK:
+        call, model = finance_model_call()
+        return finance_desk.cycle(database, model_call=call, model_name=model, force=force,
+                                  evds=dis_servisler.evds_config(DB.parent))  # S30-6
 
 
 def finance_worker(stop=None):
@@ -7307,6 +7311,33 @@ def backup_worker(stop=None):
             background_failure('Gece öğrenmesi', exc, location='backup_worker')
         schedule_tick()
         stop.wait(300)
+
+
+def next_wake_ms():
+    """20b (ADR-054): saati belli sıradaki işin anı; Android cihazı o an uyandırır (epoch, ms)."""
+    has_password = bool(nightly_backup.password(DB.parent))
+    with database() as db:
+        return int(schedule_watch.next_wake(db, password_set=has_password).timestamp() * 1000)
+
+
+def timed_jobs(limit=600):
+    """20b (ADR-054): cihaz saati gelen iş için uyandı. Uyuyan cihazda işçilerin beklemesi de durur; vakti gelen iş bu yüzden
+    burada, beklemeden yapılır. Vakti gelmeyen hiçbir şey yapmaz. Dönünce cihaz yeniden uyuyabilir."""
+    started = time.monotonic()
+    for label, run in (('Finans masası', finance_cycle), ('Gece yedeği', arka_plan_iscisi(backup_cycle)),
+                       ('Gece öğrenmesi', arka_plan_iscisi(night_learning_cycle))):
+        try:
+            run()
+        except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+            background_failure(label, exc, location='timed_jobs')
+    # Paylaşımı kendi işçisi yollar (2 saniyede bir bakar); o ve sürmekte olan yedek bitmeden cihaz bırakılmaz.
+    while time.monotonic() - started < limit:
+        with database() as db:
+            sending = studio.publication_due(db)
+        if not sending and not nightly_backup._RUN_LOCK.locked():
+            break
+        time.sleep(1)
+    return next_wake_ms()
 
 
 def schedule_tick(now=None):

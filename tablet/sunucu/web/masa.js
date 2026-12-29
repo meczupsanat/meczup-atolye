@@ -67,6 +67,40 @@ if (!isPhone) {
     byId('meczup-peek').focus({preventScroll: true});
   });
 
+  // Android'in geri hareketi (19, ADR-055): en üstte açık olanı kapatır, kapattıysa true. Hiçbir şey açık değilse uygulama
+  // arkaya gider. Kendi kapatma yollarını kullanır; onay sorusu "hayır" sayılır, yazılan söz kutusunda kalır.
+  window.atolyeBack = () => {
+    const shown = selector => [...document.querySelectorAll(selector)].filter(node => node.getClientRects().length).pop();
+    const click = selector => { const node = shown(selector); node?.click(); return Boolean(node); };
+    if (click('.result-video-screen button')) return true;
+    const question = shown('.inline-confirm');
+    if (question) { question.dispatchEvent(new Event('inline-cancel')); return true; }
+    const modal = shown('dialog[open]:not(#desk-dialog)');
+    if (modal) { modal.close(); return true; }
+    const menu = shown('.chat-context-menu, .chat-selection-menu, .chat-context-choice');
+    if (menu) {
+      if (menu.matches('.chat-context-choice')) menu.closest('form').querySelector('.chat-context-chip').click();
+      else menu.hidden = true;
+      return true;
+    }
+    if (click('[aria-label="Seçimi bırak"]')) return true;
+    const top = [...document.querySelectorAll('#desk-dialog[open], #desk-bottom.is-open, .chat-frame:not(.is-docked, .is-minimized)')]
+      .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex)).pop();
+    if (top) {
+      const settings = top.querySelector('.chat-settings[open]');
+      if (settings) settings.open = false;
+      else if (top === chatBox) chatWorkspace.meczupWindow(false);
+      else if (top === deskDialog) (shown('#desk-content > :not([hidden]) > .studio-back-btn') || byId('desk-close')).click();
+      else top.querySelector('.chat-window-controls button:last-child').click();
+      return true;
+    }
+    const rail = [...rails].reverse().find(item => item.getAttribute('aria-expanded') === 'true');
+    if (rail) { setRail(rail, false); return true; }
+    if (chosenAgent) { closeAgent(true); return true; }
+    if (selectedRoom !== 'Meczup') { selectRoom('Meczup', true); return true; }
+    return click('#acceptance-pill[aria-expanded="true"]');
+  };
+
   async function refreshNotes() {
     const {notes} = await api('/api/masa-notlari');
     byId('note-list').replaceChildren(...notes.map(note => {

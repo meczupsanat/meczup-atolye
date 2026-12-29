@@ -802,7 +802,7 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .chat-frame {
   --chat-top: calc(var(--ust, 62px) + var(--chat-start-top, 16px));
   position: fixed;
-  left: var(--chat-start-left, 10vw);
+  left: min(var(--chat-start-left, 10vw), calc(100vw - min(560px, 100vw - 16px) - 8px));  /* ekran dönünce taşmasın */
   top: var(--chat-top);
   width: min(560px, calc(100vw - 16px));
   height: min(580px, calc(100dvh - var(--chat-top) - 12px));

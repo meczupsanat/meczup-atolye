@@ -662,6 +662,10 @@ async function refresh() {
     byId('login').hidden = true;
     byId('workspace').hidden = false;
     if (!isPhone) document.body.classList.add('desk-ready');
+    if (!isPhone && firstConnection) {  // 20: bildirimden açılan istek ancak şimdi yerine gidebilir (TabletActivity)
+      window.atolyeHazir = true;
+      window.AtolyeDevice?.postMessage?.('hazir');
+    }
     if (!isPhone && firstConnection) refreshToday(true);
     if (!isPhone && firstConnection && typeof maybeShowMemorySeed === 'function') maybeShowMemorySeed();
     if (!isPhone && firstConnection && typeof checkReleaseNotes === 'function') checkReleaseNotes();  // yol haritası 23
