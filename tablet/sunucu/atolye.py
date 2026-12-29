@@ -8199,7 +8199,7 @@ def main():
     stop = threading.Event()
     for target in background_workers():
         threading.Thread(target=target, args=(stop,), daemon=True).start()
-    print(f'Atölye   http://127.0.0.1:{args.port}', flush=True)
+    print(f'Atölye   http://127.0.0.1:{server.server_port}', flush=True)
     if args.lan:
         print(f'Telefon  {PHONE_LAN_URL}', flush=True)
     if PHONE_REMOTE_URL:
