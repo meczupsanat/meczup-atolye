@@ -135,6 +135,7 @@ def _kok(db):
 
 
 _KILIT = threading.Lock()
+_KURAN = threading.Lock()  # dizini tek iş parçacığı kurar, aynı anda soranlar onu bekler
 _OKUNAN = {}   # dosya kimliği → metin (dosya değişmez, yalnız silinir)
 _DIZIN = {}    # kaynak listesi → Dizin
 _SON = {}      # son bakış: neyi → (veritabanının o anki hâli, an, Dizin); yüzlerce esere art arda bakılınca
@@ -221,11 +222,15 @@ def _dizin(key, texts, titles=()):
     with _KILIT:
         if key in _DIZIN:
             return _DIZIN[key]
-    made = Dizin(texts(), titles)
-    with _KILIT:
-        if len(_DIZIN) >= 6:
-            _DIZIN.clear()
-        _DIZIN[key] = made
+    with _KURAN:
+        with _KILIT:
+            if key in _DIZIN:
+                return _DIZIN[key]
+        made = Dizin(texts(), titles)
+        with _KILIT:
+            if len(_DIZIN) >= 6:
+                _DIZIN.clear()
+            _DIZIN[key] = made
     return made
 
 

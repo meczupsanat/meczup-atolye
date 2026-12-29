@@ -129,8 +129,12 @@ async function siradakiniCiz() {
         } else {
           const {ciz} = await import('/cizim.js');
           let img = null;
-          if (istek.kare.gorsel) img = await createImageBitmap(await fetchAssetBlob(istek.kare.gorsel.asset));
-          blob = await ciz(istek.kare, img);
+          try {
+            if (istek.kare.gorsel) img = await createImageBitmap(await fetchAssetBlob(istek.kare.gorsel.asset));
+            blob = await ciz(istek.kare, img);
+          } finally {
+            img?.close();  // açılmış fotoğraf ekran belleğinde durur; toplanmayı beklemez
+          }
         }
         const cevap = await fetch(queryPath('/api/cizim-sonuc', {id: istek.id, no: istek.no}),
           {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream'}, body: blob});
@@ -145,7 +149,7 @@ async function siradakiniCiz() {
   }
 }
 document.addEventListener('DOMContentLoaded', () => {
-  if (typeof isPhone === 'undefined' || !isPhone) degisinceCalistir(siradakiniCiz, {yedek: 20000});
+  if (!isPhone && !arayuzTuruKipi) degisinceCalistir(siradakiniCiz, {yedek: 20000});  // tur kayıt yapamaz, çizmez de
 });
 
 // Sohbetteki sonucun ve paylaşım kartının çizimi. Yalnız gösterir: dosya eserde, ekrana yeni düğme gelmez (M3b).
