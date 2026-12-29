@@ -20,6 +20,7 @@ from PIL import Image
 
 import agent_skills
 import atelier_hierarchy
+import araclar
 import atolye
 from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import backup_archive
@@ -361,6 +362,7 @@ class Gel024LivingAtelierTests(unittest.TestCase):
     # --- 3. ffprobe-Free Media Probing, Cinecode 2.5D WebM + Jury, and JSON-Free Roughcut ---
 
     def test_ffprobe_free_media_probing_cinecode_webm_youtube_and_auto_roughcut(self):
+        araclar.gerek('ffmpeg')
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             mp4_path = tmp_path / 'sample.mp4'

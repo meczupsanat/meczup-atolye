@@ -12,6 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zlib
 
+import araclar
 import atolye
 import backup_archive
 import cinecode_studio
@@ -93,6 +94,7 @@ class FakeYouTube:
 
 class YoutubeExtrasAndGrowthTests(unittest.TestCase):
     def setUp(self):
+        araclar.gerek('ffmpeg')
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)

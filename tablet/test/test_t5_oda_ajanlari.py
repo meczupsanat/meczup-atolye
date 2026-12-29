@@ -5,6 +5,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import araclar
 import workspace_tools
 
 PAGE = (Path(workspace_tools.__file__).parent / 'web' / 'atolye.js').read_text(encoding='utf-8')
@@ -12,6 +13,7 @@ PAGE = (Path(workspace_tools.__file__).parent / 'web' / 'atolye.js').read_text(e
 
 class OdaAjanlari(unittest.TestCase):
     def test_tanitim_yazisi_degisince_ajanlar_durur(self):
+        araclar.gerek('node')
         code = PAGE[PAGE.index('const rooms = {'):PAGE.index('const legacyTaskRoles')]
         out = subprocess.run(['node', '-e', code + '''
             for (const oda of Object.values(rooms)) oda.description = 'A room of the workshop.';

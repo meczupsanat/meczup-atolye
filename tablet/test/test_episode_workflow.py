@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+import araclar
 import atolye
 import episode_workflow as workflow
 import personal_runtime as runtime
@@ -54,6 +55,7 @@ class EpisodeWorkflowTests(unittest.TestCase):
         self.fail('Preparation did not settle: '+str(state))
 
     def test_parallel_room_jobs_real_language_files_and_one_batch_review(self):
+        araclar.gerek('ffmpeg')
         run,shown=self.start();self.assertEqual(len(run['tasks']),9)
         self.assertGreater(shown['maximum_micros'],0)
         before=self.episode.state();self.assertEqual(before['artifacts'],[])
