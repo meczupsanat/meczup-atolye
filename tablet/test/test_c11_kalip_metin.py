@@ -35,6 +35,8 @@ class Sohbetten(unittest.TestCase):
             today = datetime.now(timezone.utc).strftime('%m-%d')
             flow(action='special_day', title=GUN, month_day=today, platforms=['X', 'Threads'])
             flow(action='run_cycle')
+            # Aynı günü raporlama işçisi de o an ele almış olabilir; öyleyse kartı o açar, ansiklopediye bakması biter bitmez.
+            a.bekle(lambda: a.oku('SELECT 1 FROM character_posts'), 15)
             posts = [dict(zip(('title', 'platform', 'body', 'state', 'owner_reason'), r)) for r in a.oku('SELECT title,platform,body,state,owner_reason FROM character_posts')]
             comments = [dict(zip(('body', 'draft_reply', 'state'), r)) for r in a.oku('SELECT body,draft_reply,state FROM live_comments')]
             print('\n  Elle istenen:', istek.get('neden', istek))
