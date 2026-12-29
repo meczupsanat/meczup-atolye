@@ -41,6 +41,11 @@ def qr_gosterildi(db, digest):
     atolye._set_pref(db, BEKLEYEN, json.dumps({'digest': digest, 'until': (_now() + QR_SURESI).isoformat()}))
 
 
+def gecerli(db, digest):
+    wait = _bekleyen(db)
+    return wait.get('digest') != digest or wait.get('until', '') > _now().isoformat()
+
+
 def telefon_baglandi(db, digest):
     """Telefon QR'ı okuttu ve bağlandı: eşleşme kalıcıdır."""
     if _bekleyen(db).get('digest') == digest:

@@ -3195,7 +3195,7 @@ class Handler(BaseHTTPRequestHandler):
         if phone and re.fullmatch(r'Bearer [A-Za-z0-9_-]{43}', authorization):
             digest = hashlib.sha256(authorization[7:].encode()).hexdigest()
             with database() as db:
-                if db.execute('SELECT 1 FROM phone_session WHERE digest=?', (digest,)).fetchone():
+                if db.execute('SELECT 1 FROM phone_session WHERE digest=?', (digest,)).fetchone() and telefon_kapisi.gecerli(db, digest):
                     self.phone_session = True
                     self.phone_digest = digest
                     telefon_kapisi.telefon_baglandi(db, digest)
