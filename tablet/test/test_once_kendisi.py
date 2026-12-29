@@ -121,7 +121,7 @@ class ModelAcikken(Duzen):
             self.assertEqual(len(istem), 0)
 
     def test_eskiyen_haber_yeniden_taranir(self):
-        now = datetime.now().astimezone()  # gün, Atölye’nin saydığı yerel gündür; UTC ile 00.00–03.00 arası bir gün kayar
+        now = datetime.now(timezone(timedelta(hours=3)))  # Meczup Türkiye gününü sayar; UTC ile 00.00–03.00 arası bir gün kayar
         gun = lambda n: format_datetime(now - timedelta(days=n))
         with Atolye(ag=True) as a:
             HABERLER[:] = [('Merkez Bankası politika faizini yüzde 38’e indirdi', 'https://example.org/eski', gun(9))]
