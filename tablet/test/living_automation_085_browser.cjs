@@ -183,7 +183,7 @@ finally:
     await pad.locator('#desk-close').click();
     // L20 (Ö57): ev dışından adres tek yerde, "Telefonu eşleştir" penceresinde.
     await pad.evaluate(() => document.getElementById('pair-phone').click());
-    await pad.locator('#phone-pairing .pairing-more > summary').click();
+    await pad.locator('#phone-remote-url').waitFor();  // adres yokken bu bölüm kendisi açılır (Tur 5, 29)
     await pad.locator('#phone-remote-url').fill('https://matepad.tailnet.ts.net');
     const [remResp] = await Promise.all([
       pad.waitForResponse(r => r.url().includes('/api/telefon-uzak') && r.request().method() === 'POST'),
