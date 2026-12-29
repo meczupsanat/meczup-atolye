@@ -36,7 +36,7 @@ class ModelUsageTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'bütçesi'):
                 atolye.ask_gemini(self.model, 'Örnek', self.work)
             request.assert_not_called()
-        self.budget(10_000)
+        self.budget(30_000)  # üst sınır 8192 tokenla ayrılır (Tur 2), gerçek kullanım aşağıda
         # L5 (Ö16): metin isteminde ayrı token sayımı yok; üst sınır yerelde (bayt + 512).
         with patch.object(atolye, 'gemini_request', side_effect=[answer]) as request:
             self.assertEqual(atolye.ask_gemini(self.model, 'Örnek', self.work), 'Taslak')

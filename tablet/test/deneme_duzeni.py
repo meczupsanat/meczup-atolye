@@ -61,6 +61,7 @@ community_sync._api_json = lambda url, token='', *a, **k: _gonder('gundem/' + ur
 '''
 GUNDEM = {}  # `sosyal=True`: {'X': [başlık], 'YouTube': [başlık]}: platformun kendi gündemi
 HABERLER = []  # haber başlığı, (başlık, adres) ya da (başlık, adres, yayın günü): Araştırmacı'nın baktığı her haber adresi bunları verir (boşken kaynak yok)
+SAYFALAR = {}  # haber başlığı → haberin kendi sayfası (HTML); verilmezse sayfa açılmaz
 FIYAT = {'PAXG-USD': 4321.5, 'BTC-USD': 98765.0}  # ons altın ve bitcoin, son gün
 MAKALELER = {}  # konu sözü → [(ad, yıl)]: Crossref'in taklidi
 ARSIV = {}  # İngilizce konu sözü → [(ad, lisans kodu)]: Wikimedia Commons'ın taklidi; lisans süzgeci gerçek kodundur
@@ -93,6 +94,9 @@ def _sayfa(url):
                                                  for n, (t, y) in enumerate(found)]}}).encode()
     if any(x in url for x in ('api.openalex.org', 'wikidata.org', 'en.wikipedia.org')):  # bulunamadı; 404 verilse kod "ağ yok" sayıp öteki kapılara bakmaz
         return b'{"results": [], "search": []}'
+    page = next((v for t, v in SAYFALAR.items() if url == f'https://example.org/{abs(hash(t))}'), None)
+    if page:
+        return page.encode()
     if HABERLER and ('news.google' in url or 'rss' in url.lower() or 'feed' in url.lower()):
         return ('<rss><channel>' + ''.join(
             f'<item><guid>{abs(hash(t))}</guid><title>{t}</title><link>{link or f"https://example.org/{abs(hash(t))}"}</link>'
@@ -162,14 +166,17 @@ class FakeGemini:
     `sohbet`: (sahibin sözü → Meczup'un sohbet cevabı; gizli kayıt satırı burada verilir).
     `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
     `platform`: (platform, istem → o platformun metni, {'soz': …, 'metin': …} ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
+    `denetim`: (istem → {platform: neden}): Meczup'un yayından önceki okumasında kalan metinler; verilmezse hepsi geçer.
     `yer`: (istem → {'yer_nedeni': …, 'konu_turu': …}): Meczup yerini kendi seçerken yazdığı neden ve konunun türü.
     `tepki`: (model → (kaç saniye sonra, HTTP kodu)): modelin kendisi geç kalsın ya da hata versin diye.
-    `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar."""
+    `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar.
+    `dusunce`: modelin cevaptan önce harcadığı düşünme tokenı; gerçekte olduğu gibi çıktı sınırına (`maxOutputTokens`) dahildir ve
+    sınıra sığmayan cevap yarıda kesilir (`MAX_TOKENS`). Verilmezse sınır uygulanmaz."""
 
     def __init__(self):
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
-        self.tepki, self.modeller = None, MODELS
-        self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = None
+        self.tepki, self.modeller, self.dusunce = None, MODELS, None
+        self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = self.denetim = None
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
 
@@ -233,6 +240,9 @@ class FakeGemini:
                         text = json.dumps(own_text, ensure_ascii=False)
                 if prompt.startswith('ÇİZİM TARİFİ'):
                     text = outer.cizim
+                if prompt.startswith('PAYLAŞIM DENETİMİ'):
+                    kalan = outer.denetim(prompt) if outer.denetim else {}
+                    text = json.dumps({p: {'gecer': p not in kalan, 'neden': kalan.get(p, '')} for p in PLATFORM_METNI if f'[{p}]' in prompt}, ensure_ascii=False)
                 if 'DİNÎ HÜKÜM DENETİMİ' in prompt:  # güvenle gidecek paylaşım: `din(istem)` → 'VAR' / 'YOK' / ''
                     text = outer.din(prompt) if outer.din else 'YOK'
                 own = outer.metin(prompt) if outer.metin and _text(prompt) in text else ''
@@ -244,9 +254,13 @@ class FakeGemini:
                 wish = outer.niyet(json.loads(said.group(1))) if said else ''
                 if wish:
                     text += f'\n⟦istek|{wish}⟧'
-                data = json.dumps({'candidates': [{'content': {'parts': [{'text': text}]}, 'finishReason': 'STOP'}],
+                finish = 'STOP'
+                if outer.dusunce is not None:
+                    left = max(0, ((body.get('generationConfig') or {}).get('maxOutputTokens') or 65536) - outer.dusunce) * 4  # 4 harf ~ 1 token
+                    text, finish = text[:left], 'MAX_TOKENS' if len(text) > left else 'STOP'
+                data = json.dumps({'candidates': [{'content': {'parts': [{'text': text}]}, 'finishReason': finish}],
                                    'usageMetadata': {'promptTokenCount': len(prompt) // 4,
-                                                     'candidatesTokenCount': len(text) // 4,
+                                                     'candidatesTokenCount': len(text) // 4, 'thoughtsTokenCount': outer.dusunce or 0,
                                                      'totalTokenCount': (len(prompt) + len(text)) // 4}})
                 self._send(200, (f'data: {data}\n\n' if action.startswith('stream') else data).encode())
 

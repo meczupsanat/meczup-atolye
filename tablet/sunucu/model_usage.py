@@ -38,7 +38,7 @@ PROMOTIONS = {
 }
 LONG_CONTEXT = {'gemini-3.1-pro-preview': (200_000, (400, 1800))}
 LYRIA_CLIP = 40_000
-OUTPUT_LIMIT = 1600
+OUTPUT_LIMIT = 8192  # düşünme de bu sınırın içindedir; 1600 ile düşünen modelin yazısı yarıda kesiliyordu (Tur 2)
 PRICING_SOURCE='https://ai.google.dev/gemini-api/docs/pricing/'
 PRICING_CHECKED='2026-12-04'
 PRICE_SOURCES = {
