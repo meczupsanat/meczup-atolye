@@ -40,9 +40,14 @@ if [[ -z "${MECZUP_KEYSTORE_PATH:-}" ]]; then  # yol haritası 11: yedek dosyas�
         [[ -f "$candidate" ]] && { MECZUP_KEYSTORE_PATH="$candidate"; break; }
     done
 fi
+# 27: betik aşağıda paketin klasörüne geçer; göreli verilen her yol, başlatıldığı klasöre göre şimdiden tam yola çevrilir.
+tam_yol() { [[ -z "$1" || "$1" == /* ]] && printf '%s' "$1" || printf '%s/%s' "$PWD" "$1"; }
+MECZUP_KEYSTORE_PATH="$(tam_yol "$MECZUP_KEYSTORE_PATH")"
+MECZUP_OUT_DIR="$(tam_yol "${MECZUP_OUT_DIR:-}")"
 export MECZUP_KEYSTORE_PATH
 ACTIONS_URL="https://github.com/$REPO/actions/workflows/verify-atolye.yml?query=branch%3A$BRANCH+is%3Asuccess"
 here="$(cd "$(dirname "$0")" && pwd)"
+self="$here/$(basename "$0")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/meczup-guncelle.XXXXXX")"
 verified=""  # A17: paketin özeti main'in koşusununkiyle aynı
 known="${MECZUP_EXPECTED_ZIP_SHA256:-}"
@@ -77,7 +82,7 @@ package_of() {  # koşunun kurulum çıktısı: "<kimlik> <özet>"
 }
 
 # 1) CI çıktısı
-src="${1:-}"
+src="$(tam_yol "${1:-}")"
 if [[ -z "$src" ]]; then
     run="${MECZUP_RUN_ID:-}"
     if command -v gh >/dev/null 2>&1 && [[ -z "$run" ]]; then
@@ -224,7 +229,7 @@ if [[ -n "$verified" ]]; then
     done
     [[ -z "$renewed" ]] || say "Güncelleme betikleri yenilendi:$renewed (bir dahaki “Güncelle” bunları kullanır)."
 fi
-for file in "$0" "$signer"; do
+for file in "$self" "$signer"; do
     [[ -f "$keep/$(basename "$file")" ]] && [[ -n "$verified" ]] && continue  # yeni sürüm yerinde
     [[ "$(cd "$(dirname "$file")" && pwd)" == "$keep" ]] || cp -f "$file" "$keep/" 2>/dev/null || true
 done
