@@ -4,16 +4,16 @@
   "0.87-test.3": [
    "Gece yedeği artık Drive’a gidiyor; Google bağlantısı koparsa yedek tablette duruyor ve Meczup sana soruyor.",
    "Meczup cevap beklerken “Düşünüyor…” yazıyor; model yirmi saniye susarsa yedeğe geçiyor, o da susarsa kendi bildiğiyle cevaplıyor.",
-   "Üst çubuk Gemini gerçekten cevap veriyorsa yeşil; vermiyorsa nedenini yazıyor.",
-   "Meczup Google’ın yeni ücretsiz modeli Helium’la konuşuyor; Hydrogen yedekte duruyor.",
+   "Üst çubuk Gemini gerçekten cevap veriyorsa yeşil; Meczup yeni ücretsiz model Helium’la konuşuyor, Hydrogen yedekte duruyor.",
    "“Kaç onay bekliyor?” gibi Atölye’yle ilgili soruları Meczup dışarıda aramadan kendisi cevaplıyor.",
-   "EVDS anahtarın artık kabul ediliyor; Threads bağlantısı kendini yeniliyor.",
+   "EVDS anahtarın kabul ediliyor; Threads bağlantısı kendini yeniliyor, Instagram “Bağla” deyince izin ekranından geri dönüyor.",
    "Meczup haberi önce kendisi okuyor ve kendi sözünü söylüyor; haber sitesi gibi duran metni sana getirmeden yeniden yazdırıyor, yine olmazsa susuyor.",
-   "Reddettiğin karta neden yazarsan öğreniyor; yazmazsan konuyu elemiyor, üç kez üst üste olursa bir kez soruyor.",
-   "Üç paylaşım senden karar beklerken yenisini açmıyor; “Merhaba” artık eser adı ya da günlük not konusu olmuyor.",
+   "Reddettiğin karta neden yazarsan öğreniyor, yazmazsan konuyu elemiyor; üç paylaşım karar beklerken yenisini açmıyor.",
    "Meczup son yazdıklarına bakıyor, aynı girişi ve sözü tekrarlamıyor; uzun yazılar da yarıda kesilip bitmiş gibi gelmiyor.",
    "Pencereler, uyarılar ve simgeler üst üste binmiyor; alttaki kutuda yazı taşmıyor, geri düğmesi yalnız baktığın pencereye dönüyor.",
-   "İşler penceresi sohbetten verdiğin işleri de gösteriyor, onay sayısı üst çubukla aynı; Sosyal Medya haritasında Threads ve Facebook da var."
+   "İşler penceresi sohbetten verdiğin işleri de gösteriyor, onay sayısı üst çubukla aynı; Sosyal Medya haritasında Threads ve Facebook da var.",
+   "08:00 özeti, gece yedeği ve onayladığın paylaşım saatinde yapılıyor; tablet uyuyorsa o iş için kısa süre uyanıyor.",
+   "Geri hareketi açık pencereyi kapatıyor, uygulamayı değil; tableti çevirince yazdığın ve açık pencereler yerinde kalıyor."
   ],
   "0.87-test.2": [
    "Meczup sözünün hangi işe ve hangi esere olduğunu anlıyor; emin değilse yeni iş açmak yerine soruyor.",

@@ -21,14 +21,14 @@
     },
     "tests": {
       "counts": {
-        "python": 2214,
-        "browser": 68,
+        "python": 2237,
+        "browser": 71,
         "ekran": 603,
         "pencere": 46,
         "form": 94
       },
-      "python": "2214 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
-      "browser": "68 senaryo, gerçek Chrome + Playwright (run_browser.py)",
+      "python": "2237 test (CI, tzdata ile); yerelde tzdata paketi yoksa yalnız bir ortam testi düşer",
+      "browser": "71 senaryo, gerçek Chrome + Playwright (run_browser.py)",
       "migration": "0.64, 0.83 (test.4 310dfd6, test.1 bee4ebb) ve 0.86-test.2 (1f2f6e9, bce5ef4) → güncel, CI'da; temiz kurulumda 367 tablo (25 Aralık ölçümü)",
       "android": "İmzasız APK her PR'da CI'da (android-unsigned.yml); 0.87-test.3 bütün turlar bitince kurulur",
       "source_checks": "check_project_memory (sayılar, tarih ve kurulu sürüm dahil), check_personal_coverage, node --check, ekran_envanteri"
@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052) ve Tur 3 (ekran, ADR-053) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Sıradaki: Tur 4 (Android ve sağlamlık). Bütün turlar bitince imza ve tek sefer kurulum → S29 kabulü.",
+  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052), Tur 3 (ekran, ADR-053) ve Tur 4 (Android ve sağlamlık, ADR-054, ADR-055) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Sıradaki: Tur 5 (küçük ama doğru olanlar). Bütün turlar bitince imza ve tek sefer kurulum → S29 kabulü.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

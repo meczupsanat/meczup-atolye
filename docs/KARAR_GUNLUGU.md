@@ -651,6 +651,36 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** ADR-037, ADR-052; 0.87-test.3; `test_t3_tekrar.py`, `t3_*_browser.cjs`, `ekran_metni.cjs`.
 **İlgili sonraki iş:** Tur 4 (Android ve sağlamlık).
 
+## ADR-054 — 2026-12-29 — Saati gelen iş uyuyan tableti uyandırır; cihaz yalnız iş sürerken uyanık tutulur
+**Durum:** Kodda (Tur 4). Tablette denenmedi.
+**Kararı veren:** Sahip (29 Aralık 2026, düzeltme listesi 20b: "önce hangisi olduğunu ayır … saati gelen iş için cihazı uyandıran zamanlayıcıyı değerlendir; sürekli uyanık tutma yok, pili yer").
+**Bağlam / sorun:** 08:00 özeti yazılmadı; kayıt "tablet uykudaydı ya da Atölye kapalıydı" diyordu. Ön plan hizmeti ve pil muafiyeti süreci korur, işlemciyi uyanık tutmaz: işçilerin beklemesi (`Event.wait`) cihaz uyuyunca durur, saati gelen işi başlatacak bir şey kalmaz. Aynı kusur gece yedeğinde, gece öğrenmesinde ve saati seçilmiş paylaşımda da vardı (paylaşım beş dakika gecikince "Yayın saati geçti" olur).
+**Karar:**
+1. **Neden ayrılır** (`schedule_watch`). Nabız, sürecin kimliğini ve cihazın iki saatini (uykuyu sayan ve saymayan) saklar. Süreç değiştiyse "Atölye kapalıydı"; aynı süreçte uykusuz saat ilerlemediyse "tablet uykudaydı"; ikisi de değilse "Atölye açıktı ama durmuştu". O saatte uyanıp veri alamadıysa neden kaynaktır.
+2. **Sıradaki saat** (`schedule_watch.next_wake`): 08:00 özeti (yazılamadıysa saatlik, 10:00'a kadar) · gece yedeği (parola varsa 01, 03, 05; alınana kadar) · gece öğrenmesinin penceresi · onaylanmış paylaşımın saati. Listede olmayan iş için uyanılmaz.
+3. **Uyandırma** (`WakeReceiver`): Android'in saati kesin kurulur, izin yoksa yaklaşık. Süreç kapatılmışsa hizmet yeniden açılır. İş bitince (`atolye.timed_jobs`) cihaz hemen bırakılır; takılan iş en çok 15 dakika tutar. Sahip "Durdur" dediyse saat kaldırılır.
+**Alternatifler ve nedenleri:** Sürekli uyanık tutmak pili yer. Android'in iş zamanlayıcısı (JobScheduler) derin uykuda saatlerce geciktirebilir; 08:00 ve paylaşım saati bunu kaldırmaz.
+**Risk ve bedeli:** Günde birkaç kısa uyanış. Huawei'nin "Uygulama başlatma" yöneticisi uygulamayı zorla durdurursa kurulu saat de silinir; bu yalnız cihazda görülür. Saat sayıları Claude'un seçimi.
+**Etkilenen GEL, PR, sürüm ve test:** D7, D8; 0.87-test.3; `test_t4_saatli_is.py`, `test_d7_d8_power_schedule.py`.
+**İlgili sonraki iş:** Tur 5'te boşta yoklama (pil).
+
+## ADR-055 — 2026-12-29 — Tablet uygulaması: geri hareketi pencereyi kapatır, istek sayfa hazır olana kadar bekler, ret sessiz kalmaz
+**Durum:** Kodda (Tur 4). Tablette denenmedi.
+**Kararı veren:** Sahip (29 Aralık 2026, düzeltme listesi 19, 20, 22, 23).
+**Bağlam / sorun:** Geri hareketi uygulamayı kapatıyordu. Ekran dönünce ya da klavye takılınca ekran yeniden kurulup sayfa baştan yükleniyordu. Bildirimin isteği sayfa yüklenmeden silinebiliyordu; satır bulunsa da liste yeniden çizilince işareti kayboluyordu. Tablette metin indirmelerinin çoğu (iş devri, kanıt dosyaları) köprüye hiç gitmiyor, hiçbir şey olmuyordu. Meta'nın izin ekranı `127.0.0.1` adresine dönmüyor.
+**Karar:**
+1. **Geri** (`window.atolyeBack`): en üstte açık olanı kendi yoluyla kapatır; onay sorusu "hayır" sayılır, yazılan söz kalır. Kapatacak bir şey yoksa uygulama arkaya gider, kapanmaz.
+2. **Dönme, klavye, bölünmüş ekran, gece kipi** sayfayı yeniden yüklemez; açık pencereler yeni ölçüye sığar. Açılış zemini sayfanın zeminidir.
+3. **Bildirim:** sayfa Atölye'ye bağlanınca Android'e "hazir" der; istek ancak "açtım" cevabıyla silinir. Satır, sahip listeye dokunana kadar işaretli kalır.
+4. **Kaydetme:** metin sınırı 3.500 harften bir milyona çıktı; kaydedilemeyen isteğin nedeni söylenir (`SaveGate`). Sayfadaki bütün metin indirmeleri `downloadBlob`dan geçer.
+5. **Çizim:** açılan fotoğrafın belleği çizim bitince (düşse de) bırakılır; görünmeyen arayüz turu çizim kuyruğuna bakmaz.
+6. **Kitap dizini** aynı anda sorulsa da bir kez kurulur.
+7. **Meta "Bağla":** Instagram dönüşü `localhost`; işletme portföyündeki Sayfa için `business_management` istenir, Instagram'ı olan Sayfa seçilir. Threads şifresiz adrese dönmediği için "Bağla" tek alan ister, hesabı belirteçten Atölye okur.
+**Alternatifler ve nedenleri:** Threads için dışarıda bir https aracı adres kullanmak yetki kodunu başkasının sunucusundan geçirirdi.
+**Risk ve bedeli:** Yazı boyutu ya da dil Android ayarından değişirse sayfa yine yeniden yüklenir (bilerek). Tablette video dosyası doğrudan indirilmez, önce esere eklenir; bu artık söylenir.
+**Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t4_android.py`, `test_t4_kitap_dizini.py`, `test_t4_meta_bagla.py`, `t4_geri`, `t4_kopru`, `t4_cizim` tarayıcı senaryoları.
+**İlgili sonraki iş:** Tur 5.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
