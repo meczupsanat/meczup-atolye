@@ -57,7 +57,7 @@ INSTRUMENTS = (
     # S30-6: TCMB EVDS (ücretsiz hesap + kişisel API anahtarı). Anahtar yoksa hiç çekilmez; seri kodu panelden değişir.
     ('BIST100', 'BIST 100 endeksi', 'endeks', 'evds', 'TP.MK.F.BILESIK'),
 )
-EVDS_URL = 'https://evds2.tcmb.gov.tr/service/evds/'
+EVDS_URL = 'https://evds3.tcmb.gov.tr/igmevdsms-dis/'  # TCMB kılavuzu (29 Aralık 2026); eski evds2 adresi ana sayfaya yönlendiriyor
 EVDS_DEFAULT_SERIES = 'TP.MK.F.BILESIK'
 TROY_OUNCE_GRAMS = 31.1034768
 BY_KEY = {row[0]: row for row in INSTRUMENTS}
@@ -293,6 +293,20 @@ def evds_url(code, today):
     return f"{EVDS_URL}series={code}&startDate={start}&endDate={today.strftime('%d-%m-%Y')}&type=json"
 
 
+def evds_neden(exc):
+    """EVDS'nin neden okunamadığı, sahibin anlayacağı tek satır."""
+    code = getattr(exc, 'code', None)
+    if code in (401, 403):
+        return 'EVDS bu anahtarı kabul etmedi; Profilim sayfasındaki anahtarı olduğu gibi yapıştır'
+    if isinstance(code, int) and code >= 500:
+        return f'EVDS şu an cevap vermiyor (HTTP {code}); biraz sonra yeniden dene'
+    if isinstance(code, int):
+        return f'EVDS adresi isteği karşılamadı (HTTP {code}); anahtarın kusuru değil, Atölye’nin düzeltmesi gerekir'
+    if isinstance(exc, OSError):
+        return 'EVDS’ye ulaşılamadı (ağ); bağlantı gelince yeniden dene'
+    return 'EVDS beklenen biçimde cevap vermedi; anahtarın kusuru değil, Atölye’nin düzeltmesi gerekir'
+
+
 def fetch_all(fetch=None, today=None, evds=None, yalniz=()):
     """Bütün araçların serileri. Döner: ({anahtar: {gün: değer}}, {kaynak: hata}).
 
@@ -315,7 +329,7 @@ def fetch_all(fetch=None, today=None, evds=None, yalniz=()):
                 if not data[key]:
                     errors[key] = 'seri boş (kodu denetle: ' + code + ')'
             except Exception as exc:
-                errors[key] = type(exc).__name__
+                errors[key] = evds_neden(exc)
             continue
         if source == 'ecb':
             continue

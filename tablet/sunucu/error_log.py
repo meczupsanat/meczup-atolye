@@ -227,6 +227,17 @@ def plain(value):
     return 'Beklenmeyen bir hata oluştu.'
 
 
+def sahibe(exc):
+    """Sahibin göreceği tek satır neden. Atölye'nin kendi yazılım hatası (``TypeError``, ``AttributeError``…) İngilizce ham
+    metniyle gösterilmez; asıl metin hata kaydında kalır."""
+    if isinstance(exc, (json.JSONDecodeError, UnicodeError)):
+        return 'Gelen cevap beklenen biçimde değildi.'
+    if isinstance(exc, (TypeError, LookupError, AttributeError, NameError, AssertionError, ArithmeticError, NotImplementedError)):
+        return 'Atölye’nin kendi yazılım hatası; ayrıntısı hata kaydında.'
+    text = ' '.join(str(exc).split())[:200]
+    return plain(text or exc)
+
+
 def local_failure(db, exc, *, screen=''):
     """Yakalanan yerel hatayı hata kaydına yazar ve ekrana gidecek tek satırı döndürür."""
     reason = local_reason(exc)

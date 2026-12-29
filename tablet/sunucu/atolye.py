@@ -6986,8 +6986,13 @@ def drive_token_fn():
             return None
 
     def token():
-        with database() as db:
-            return social_accounts.get_valid_token(db, DB.parent, 'youtube')
+        try:
+            with database() as db:
+                return social_accounts.get_valid_token(db, DB.parent, 'youtube')[0]  # (belirteç, hesap) ikilisinin ilki
+        except ConnectionRequired as exc:
+            if getattr(exc, 'gecici', False):
+                raise OSError('Google’a ulaşılamadı; yedek yeniden denenecek.') from None
+            raise nightly_backup.TargetNotReady(nightly_backup.NO_DRIVE) from None  # yedek tablete alınır, Meczup sorar
     return token
 
 

@@ -50,6 +50,7 @@ TABLET_WARNING = ('Tablet içi yedek cihaz kaybına, bozulmasına ve uygulamanı
 PASSWORD_LINE = ('Yedek parolasını ayrıca (kâğıtta ya da parola yöneticisinde) sakla: tablet kaybolursa '
                  'yedeği yalnız bu parola açar.')
 DRIVE_FOLDER = 'Meczup Atölye Yedek'
+NO_DRIVE = 'Drive izni yok ya da süresi doldu; Meczup Google’ı yeniden bağlamayı soruyor.'
 NIGHT_START, NIGHT_END = 1, 6
 SET_RE = re.compile(r'[0-9a-f]{8}')
 SNAP_RE = re.compile(r'(?P<set>[0-9a-f]{8})\.s\.(?P<stamp>\d{8}T\d{6}Z)')
@@ -210,7 +211,7 @@ class DriveStore:
         hdr = {'Authorization': 'Bearer ' + self.token_fn(), **(headers or {})}
         status, rhead, data = self.http(method, url, body, hdr, stream_to)
         if status in (401, 403):
-            raise TargetNotReady('Drive izni yok ya da süresi doldu; Meczup Google’ı yeniden bağlamayı soruyor.')
+            raise TargetNotReady(NO_DRIVE)
         if status == 404:
             raise FileNotFoundError(url)
         if status >= 400 and status != 308:
@@ -794,7 +795,7 @@ def cycle(database, data_dir, *, drive_token=None, conditions=android_conditions
         except Exception as exc:
             import error_log  # L15 (Ö59): ekranda Türkçe neden; hata kaydına asıl metin
             raw = ' '.join(str(exc).split())[:200] or type(exc).__name__
-            message = error_log.plain(raw if str(exc).strip() else exc)
+            message = error_log.sahibe(exc)
             _update(database, last_try=started, last_error=message, last_wait='')
             if on_error:
                 on_error(raw if raw == message else f'{type(exc).__name__}: {raw}')
@@ -861,7 +862,8 @@ def restore_test(database, data_dir, *, drive_token=None, conditions=android_con
         line = (f"{latest[0]} yalnız parola ve hedefle bulundu, boş bir hedefe açıldı: veritabanı + {out['files']} eser dosyası, "
                 f"{max(1, size // 1048576)} MB; özetler tuttu, mevcut veriye dokunulmadı.")
     except Exception as exc:
-        ok, line = False, 'Geri açma denemesi başarısız: ' + (' '.join(str(exc).split())[:200] or type(exc).__name__)
+        import error_log
+        ok, line = False, 'Geri açma denemesi başarısız: ' + error_log.sahibe(exc)
     with database() as db:
         db.execute('UPDATE nightly_backup_restore_test SET at=?, ok=?, snapshot=?, line=? WHERE id=1',
                    (started, int(ok), state['last_snapshot'], line))

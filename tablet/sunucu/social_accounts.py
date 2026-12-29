@@ -345,6 +345,13 @@ def resolve_account_for_room(db, provider, room=''):
     return dict(primary) if primary else None
 
 
+def _gecti(stamp, **ago):
+    try:
+        return datetime.now(timezone.utc) - datetime.fromisoformat(str(stamp)) >= timedelta(**ago)
+    except (TypeError, ValueError):
+        return True
+
+
 def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
     """Return a valid access token for (provider, account_id), auto-refreshing if expired."""
     row = (
@@ -374,6 +381,12 @@ def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
                 needs_refresh = True
         except ValueError:
             pass
+    if provider == 'threads' and token:
+        # Elle eklenen belirtecin süresi yazılı değildir; "dolmamış" sayılırsa altmış gün sonra sessizce ölür. Meta yirmi dört
+        # saatten genç belirteci yenilemez. Başarısız deneme altı saat yinelenmez (belirteç o arada geçerlidir).
+        if not exp_str:
+            needs_refresh = _gecti(row['last_refreshed'], hours=24)
+        needs_refresh = needs_refresh and (not row['last_error'] or _gecti(row['updated'], hours=6))
 
     if needs_refresh and provider == 'threads' and token:
         # Threads uzun ömürlü belirteci (60 gün) süresi dolmadan kendini yeniler; istemci sırrı gerekmez.
@@ -456,7 +469,10 @@ def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
             except Exception as exc:
                 db.execute('UPDATE social_accounts SET last_error=?,updated=? WHERE id=?',
                            (str(exc)[:300], studio.stamp(), row['id']))
-                raise ConnectionRequired(f"{row['label']} oturumu yenilenemedi. Hesabı yeniden bağla.") from None
+                gone = ConnectionRequired(f"{row['label']} oturumu yenilenemedi. Hesabı yeniden bağla.")
+                # Sağlayıcı reddetmediyse (ağ yok, 5xx) oturum ölmüş sayılmaz; çağıran bekleyip yeniden dener.
+                gone.gecici = isinstance(exc, OSError) and not (isinstance(exc, HTTPError) and exc.code < 500)
+                raise gone from None
 
     if not token:
         raise ConnectionRequired(f"{row['label']} oturumu eksik. Hesabı yeniden bağla.")

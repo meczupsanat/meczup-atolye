@@ -643,7 +643,7 @@ def evds_save(folder, data, *, fetch=None):
         raw = (fetch or finance_desk.http_get)(finance_desk.evds_url(series, today), headers={'key': key})
         points = finance_desk.parse_evds(raw, series)
     except Exception as exc:
-        raise ServiceError(f'EVDS denemesi başarısız ({type(exc).__name__}); anahtarı ve seri kodunu denetle.') from None
+        raise ServiceError(finance_desk.evds_neden(exc) + '.') from None
     if not points:
         raise ServiceError(f'EVDS yanıt verdi ama {series} serisi boş; EVDS\'de BIST 100 kapanış serisinin kodunu gir.')
     secret_store.put_secret(folder, 'evds', {'key': key, 'series': series})
