@@ -1,5 +1,9 @@
 """Tur 2, iş 0: CI'da Python takımı parçalara bölünür; hiçbir deneme atlanmaz, hiçbiri iki kez koşmaz."""
+import os
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -20,6 +24,12 @@ class CiParcalari(unittest.TestCase):
         self.assertEqual(sum(parts, Counter()), whole)
         sizes = [sum(p.values()) for p in parts]
         self.assertGreater(min(sizes), 0, sizes)
+
+    def test_betik_olarak_da_ayni_yerden_okur(self):
+        """`python3 test/parca.py` çalışılan klasörü yola eklemez: ilk koşuda istasyon denemeleri `uzak_arac` bulunamadı diye düştü."""
+        code = f'import sys; sys.path.insert(0, {str(parca.HERE)!r}); import parca, uzak_arac'
+        out = subprocess.run([sys.executable, '-c', code], cwd=tempfile.gettempdir(), env={k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
 
     def test_surum_etiketi_butun_parcalari_bekler(self):
         self.assertIn('needs: [validation, python, tarayici, android]', AKIS)

@@ -66,6 +66,8 @@ class Ret(unittest.TestCase):
             asked = self.sorular(a)
             self.assertEqual(len(asked), 1)
             self.assertIn('konu mu', asked[0].lower())
+            self.assertNotIn('defterime', a.soyle('gündemde ne var?')['reply'])  # araya giren soru cevap sayılmaz
+            self.assertEqual(a.oku('SELECT state FROM ret_sorusu'), [('soruldu',)])
             before = len(a.gemini.calls)
             reply = a.soyle('konu değil, söyleyiş. haber sunucusu gibi konuşma')['reply']
             print('\n ', asked[0], '\n >', reply)

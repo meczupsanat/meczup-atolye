@@ -22,6 +22,8 @@ _SOYLEYIS = re.compile(r'\b(?:soyley\w*|uslu[bp]\w*|dil(?:i\w*|in\w*)?|anlat\w*|
 _KONU = re.compile(r'\b(?:konu(?!s(?:m|t|uy|an|ur|al|\b))\w*|gundem\w*|haber(?:i|ini|ler\w*|leri\w*)?|ilgi(?:len|mi|si|siz)\w*|alaka\w*|bana ne|umurumda)\b')
 _KONU_DEGIL = re.compile(r'\bkonu\w*\s+(?:\w+\s+)?degil\b|\bkonuyla ilgisi yok\b|\bkonu\w* (?:iyi|guzel|tamam)\w*')
 _SOYLEYIS_DEGIL = re.compile(r'\b(?:soyleyis\w*|uslup\w*|dil\w*|anlatim\w*)\s+(?:\w+\s+)?degil\b|\b(?:soyleyis\w*|uslup\w*|dil\w*) (?:iyi|guzel|tamam)\w*')
+_CEVAP = re.compile(r'\b(?:konu(?!s(?:m|t|uy|an|ur|al|\b))\w*|ilgi(?:mi|len|siz)\w*|alaka\w*|bana ne|soyley\w*|uslu[bp]\w*|dili?|anlatim\w*|cumleler\w*|resmi|yapay|'
+                    r'haber (?:kanali|sitesi|sunucusu|dili|gibi)\w*|(?:her )?ikisi(?: de)?)\b')
 # "Olmamış", "beğenmedim": bir neden söylemiyor.
 _BOS = re.compile(r'(?:(?:bunu|bu|hic|pek|ben|cok|de|da|reddet\w*|begenmedim|begenmiyorum|olmamis|olmaz|olmadi|hayir|yok|istemiyorum|istemem|gerek|paylasma\w*|sil|iptal|vazgectim|kotu|karttan|cikarildi)\W*)+')
 
@@ -85,12 +87,13 @@ def _sor(db):
 
 def cevap(db, message):
     """Meczup'un "konu mu, söyleyiş mi?" sorusuna cevap mı? Öyleyse öğrenir ve ne anladığını söyler; değilse None."""
+    import modelsiz
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='ret_sorusu'").fetchone():
         return None
     ask = db.execute("SELECT * FROM ret_sorusu WHERE state='soruldu' ORDER BY created DESC LIMIT 1").fetchone()
     low = work_context.folded(message or '').strip()
-    if not ask or len(low) > 400 or not (_SOYLEYIS.search(low) or _KONU.search(low) or re.fullmatch(r'(?:her )?ikisi(?: de)?\W*', low)):
-        return None
+    if not ask or len(low) > 400 or not _CEVAP.search(low) or low.endswith('?') or modelsiz.soru_mu(message):
+        return None  # "gündemde ne var?", "yazısı güzel olmuş" bu sorunun cevabı değildir
     after = db.execute("SELECT COUNT(*) FROM meczup_conversation WHERE mode!='bildirim' AND created>?", (ask['created'],)).fetchone()[0]
     import anlama
     if after >= CEVAP_SOZU or anlama.is_emri(message) == 'kesin' and not re.match(r'(?:konu|soyley|uslup)', low):

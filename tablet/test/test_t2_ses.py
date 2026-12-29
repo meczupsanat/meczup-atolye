@@ -30,7 +30,7 @@ def yaz(*metinler):
     kalan = list(metinler)
 
     def platform(place, prompt):
-        if place != 'X':
+        if place != 'X' or 'Kaynak başlık:' not in prompt and 'HABER (Meczup' not in prompt:  # arka plandaki günlük nota söz yok
             return {'uymuyor': 'sözüm yok'}
         return {'soz': 'kendi sözüm', 'metin': kalan.pop(0) if len(kalan) > 1 else kalan[0]}
     return platform
@@ -43,7 +43,12 @@ def kur(a, *metinler):
 
 
 def yazma_istemleri(a):
-    return [p for p in a.istemler('PLATFORM METİNLERİ') if 'YENİDEN YAZ' not in p]
+    """Gündem paylaşımının yazma istemleri (arka planda yazılan günlük not sayılmaz)."""
+    return [p for p in a.istemler('PLATFORM METİNLERİ') if 'YENİDEN YAZ' not in p and 'Kaynak başlık:' in p]
+
+
+def yeniden(a):
+    return [p for p in a.istemler('YENİDEN YAZ') if 'HABER: yok' not in p]
 
 
 class Sohbetsiz(unittest.TestCase):
@@ -85,7 +90,7 @@ class Sohbetsiz(unittest.TestCase):
             kur(a, KANAL, KENDI)
             tara(a, 'Çukurlar yine kapatılamadı')
             self.assertEqual([p['body'] for p in acik(a, 'Çukurlar yine kapatılamadı')['posts']], [KENDI])
-            again = a.istemler('YENİDEN YAZ')
+            again = yeniden(a)
             self.assertEqual(len(again), 1)
             self.assertIn('haber kanalı', again[0])
 
@@ -95,7 +100,7 @@ class Sohbetsiz(unittest.TestCase):
             for _ in range(2):
                 tara(a, 'Çukurlar yine kapatılamadı')
                 self.assertIsNone(acik(a, 'Çukurlar yine kapatılamadı'))
-            self.assertEqual(len(a.istemler('YENİDEN YAZ')), 1)
+            self.assertEqual(len(yeniden(a)), 1)
             self.assertEqual(len(yazma_istemleri(a)), 1)
 
     def test_meczup_okurken_begenmezse_nedeni_yazana_gider(self):
@@ -103,7 +108,7 @@ class Sohbetsiz(unittest.TestCase):
             kur(a, 'Biz yıllardır aynı yoldayız. Ama gelmişler.', KENDI)
             a.gemini.denetim = lambda p: {'X': '“Ama gelmişler”: kim gelmiş, neye?'} if 'Ama gelmişler' in p else {}
             tara(a, 'Çukurlar yine kapatılamadı')
-            self.assertIn('kim gelmiş, neye?', a.istemler('YENİDEN YAZ')[0])
+            self.assertIn('kim gelmiş, neye?', yeniden(a)[0])
             self.assertEqual([p['body'] for p in acik(a, 'Çukurlar yine kapatılamadı')['posts']], [KENDI])
 
     def test_ses_istemde_ve_kisaltma_talimati_yok(self):

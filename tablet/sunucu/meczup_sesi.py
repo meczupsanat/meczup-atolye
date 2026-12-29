@@ -41,8 +41,8 @@ def initialize(db):
 # ------------------------------------------------------------------ haberi okumak
 
 class _Sayfa(HTMLParser):
-    """Haber sayfasının paragrafları; menü, betik, altlık ve formlar atlanır."""
-    ATLA = frozenset('script style nav footer aside header form noscript figure button'.split())
+    """Haber sayfasının paragrafları; menü, betik ve altlık atlanır. (Form atlanmaz: bazı siteler bütün sayfayı forma koyar.)"""
+    ATLA = frozenset('script style nav footer aside header noscript figure button'.split())
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
