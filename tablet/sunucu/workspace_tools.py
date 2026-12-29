@@ -799,6 +799,17 @@ def publication_due(db):
                            (datetime.now(timezone.utc).isoformat(timespec='microseconds'),)).fetchone())
 
 
+def publication_wait(db):
+    """Takvimde saati en yakın işe kaç saniye var (24): yayın işçisi boşta ancak o kadar bekler. Yoksa sonsuz."""
+    row = db.execute("SELECT MIN(at) FROM (SELECT due AS at FROM publication WHERE status IN ('Planlandı','Onay bekliyor') "
+                     "UNION ALL SELECT s.next_check FROM publication_social s JOIN publication p ON p.id=s.publication "
+                     "WHERE p.status='Platform işliyor')").fetchone()
+    try:
+        return (datetime.fromisoformat(row[0]) - datetime.now(timezone.utc)).total_seconds() if row[0] else float('inf')
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def advance_publications(db):
     current = datetime.now(timezone.utc)
     instant = current.isoformat(timespec='microseconds')

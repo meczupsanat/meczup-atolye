@@ -360,6 +360,49 @@ def yeniden_acildi(db):
     return held
 
 
+# Yürütücünün yapacağı bir şey kalmadığını söyleyen dönüşler: yeni bir değişiklik olana kadar beklenir (24, ADR-056).
+BEKLIYOR=('idle','position_busy','waiting','awaiting_review','owner_waiting','station_waiting','resource_waiting')
+
+
+def _baskasini_bekliyor(db,root,run):
+    """Bu çalışma sahibin onayını, cevabını ya da istasyonu mu bekliyor? Bekliyorsa dönüş değeri, yürütülecekse None. Kira ve
+    sıra saati yazılmaz: onay bekleyen tek iş, boşta duran Atölye'yi saniyede elli kez yazdırıyordu (24)."""
+    identity=run['id']
+    if run['state']=='running' and not is_parallel(run):
+        try:
+            action=steps.next_action(db,run['goal'])
+            if action['kind'] not in ('ready_to_complete','verify_approved_delivery','assign_existing_job') and type(action.get('position')) is int:
+                states={r[0] for r in db.execute('SELECT state FROM personal_tool_operations WHERE run=? AND position=?',(identity,action['position']))}
+                if 'owner' in states:return {'kind':'owner_waiting','run':identity,'position':action['position']}
+                if 'station' in states and 'pending' not in states:return {'kind':'station_waiting','run':identity,'position':action['position']}
+        except (ValueError,KeyError,TypeError):
+            pass
+    if run['state']=='awaiting_review':
+        # Check idle awaiting_review runs inside the BEGIN IMMEDIATE transaction without
+        # taking an owner lease, so concurrent human revision previews never race on owner.
+        try:
+            import episode_workflow,episode_translation,promotion_production
+            episode_workflow.require_current(db,root,identity)
+            episode_translation.require_run(db,root,identity)
+            promotion_production.require_run(db,root,identity)
+            if integrated_production.binding(db,run['goal']):
+                integrated_production.sync(db,run['goal'],root)
+            peek_action=steps.next_action(db,run['goal'])
+            peek_pos=peek_action.get('position')
+            if peek_action['kind'] not in ('ready_to_complete','verify_approved_delivery','assign_existing_job') and type(peek_pos) is int:
+                project_center.require_operation_preferences(db,identity,peek_pos)
+                peek_step=next((s for s in steps.list_steps(db,run['goal']) if s['position']==peek_pos),None)
+                if peek_step and peek_step['job']:
+                    peek_job=db.execute('SELECT * FROM company_jobs WHERE id=?',(peek_step['job'],)).fetchone()
+                    if peek_job:
+                        studio.scope(db,dict(peek_job))
+                        if 'local_draft' in goals.get(db,run['goal'])['permissions'] and peek_job['state'] not in ('Açık','Düzeltme istendi'):
+                            return {'kind':'awaiting_review','run':identity}
+        except (ValueError,OSError,RuntimeError,KeyError,TypeError):
+            pass
+    return None
+
+
 def cycle(database,root,*,worker='local',stop=None,model_call=None):
     now=studio.stamp();until=(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat()
     with database() as db:
@@ -380,42 +423,23 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
         mp4_station.cleanup(db,root)
         rows=db.execute("SELECT r.* FROM personal_runs r JOIN autonomous_goals g ON g.id=r.goal "
             "WHERE r.state IN ('running','awaiting_review') AND g.state='running' AND g.deadline>? "
-            "AND (r.owner='' OR r.lease_until<=?) ORDER BY CASE WHEN r.state='running' THEN 0 ELSE 1 END,r.heartbeat,r.created,r.id LIMIT 1",(now,now)).fetchall()
-        if not rows:return {'kind':'idle'}
-        run=dict(rows[0]);identity=run['id']
-        if run['state']=='awaiting_review':
-            # Check idle awaiting_review runs inside the BEGIN IMMEDIATE transaction without
-            # taking an owner lease, so concurrent human revision previews never race on owner.
-            try:
-                import episode_workflow,episode_translation,promotion_production
-                episode_workflow.require_current(db,root,identity)
-                episode_translation.require_run(db,root,identity)
-                promotion_production.require_run(db,root,identity)
-                if integrated_production.binding(db,run['goal']):
-                    integrated_production.sync(db,run['goal'],root)
-                peek_action=steps.next_action(db,run['goal'])
-                peek_pos=peek_action.get('position')
-                if peek_action['kind'] not in ('ready_to_complete','verify_approved_delivery','assign_existing_job') and type(peek_pos) is int:
-                    project_center.require_operation_preferences(db,identity,peek_pos)
-                    peek_step=next((s for s in steps.list_steps(db,run['goal']) if s['position']==peek_pos),None)
-                    if peek_step and peek_step['job']:
-                        peek_job=db.execute('SELECT * FROM company_jobs WHERE id=?',(peek_step['job'],)).fetchone()
-                        if peek_job:
-                            studio.scope(db,dict(peek_job))
-                            if 'local_draft' in goals.get(db,run['goal'])['permissions'] and peek_job['state'] not in ('Açık','Düzeltme istendi'):
-                                db.execute("UPDATE personal_runs SET heartbeat=?,owner='',lease_until='' WHERE id=?",(now,identity))
-                                return {'kind':'awaiting_review','run':identity}
-            except (ValueError,OSError,RuntimeError,KeyError,TypeError):
-                pass
-        parallel=is_parallel(run) and run['state']=='running'
-        picked=None
-        if parallel:
-            # S25-b: run kirası yok; aşama kirası. Sıra dönsün diye heartbeat ilerler.
-            picked=pick_position(db,run,worker,until,now,root)
-            db.execute('UPDATE personal_runs SET heartbeat=? WHERE id=?',(now,identity))
-            if picked is None:
-                busy=db.execute('SELECT 1 FROM personal_position_leases WHERE run=?',(identity,)).fetchone()
-                return {'kind':'position_busy' if busy else 'waiting','run':identity}
+            "AND (r.owner='' OR r.lease_until<=?) ORDER BY CASE WHEN r.state='running' THEN 0 ELSE 1 END,r.heartbeat,r.created,r.id",(now,now)).fetchall()
+        # Yapılacak işi olan ilk çalışma alınır; başkasını bekleyenler yazılmadan atlanır (sırayı onlar için ilerletmek gerekmez).
+        bekleyen={'kind':'idle'}
+        for row in rows:
+            run=dict(row);identity=run['id'];picked=None
+            held=_baskasini_bekliyor(db,root,run)
+            parallel=is_parallel(run) and run['state']=='running'
+            if held is None and parallel:
+                # S25-b: run kirası yok; aşama kirası.
+                picked=pick_position(db,run,worker,until,now,root)
+                if picked is None:
+                    busy=db.execute('SELECT 1 FROM personal_position_leases WHERE run=?',(identity,)).fetchone()
+                    held={'kind':'position_busy' if busy else 'waiting','run':identity}
+            if held is None:break
+            if bekleyen['kind']=='idle':bekleyen=held
+        else:return bekleyen
+        if parallel:db.execute('UPDATE personal_runs SET heartbeat=? WHERE id=?',(now,identity))
         else:
             db.execute('UPDATE personal_runs SET owner=?,lease_until=?,heartbeat=? WHERE id=?',(worker,until,now,identity))
     import threading

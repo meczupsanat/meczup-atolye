@@ -64,7 +64,7 @@ def _start(files_dir, port, phone_port):
                 atolye.background_failure('Telefon kapısı', exc, location='start_tablet')
             threading.Thread(target=telefon_kapisi.bekci, args=(stop,), daemon=True).start()
         for server in servers:
-            threading.Thread(target=server.serve_forever, daemon=True).start()
+            threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 2}, daemon=True).start()  # istek beklemez; 2 sn yalnız kapanışın payı
         for worker in workers:
             worker.start()
 

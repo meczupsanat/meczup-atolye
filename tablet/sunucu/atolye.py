@@ -445,7 +445,18 @@ ROLE_SIGNALS = {
     'İş Birliği Sorumlusu': ('sponsorluk', 'iş birliği'),
     'Bütçe Takipçisi': ('muhasebe', 'gider kaydı', 'gelir kaydı', 'fatura'),
 }
-WAKE = threading.Event()
+
+
+class _Uyandir(threading.Event):
+    """``set()`` sıradaki işi bekleyen her işçiyi uyandırır (24, ADR-056): veritabanına yazmayan değişiklik de (model
+    anahtarı, saati gelen iş, durdurma) boşta bekleyene ulaşır."""
+
+    def set(self):
+        super().set()
+        bump_changes()
+
+
+WAKE = _Uyandir()
 
 
 def now():
@@ -475,6 +486,24 @@ def wait_changes(since, timeout=25.0):
                 break
             CHANGES_COND.wait(left)
         return CHANGES
+
+
+BOSTA_EN_COK = 10.0  # saniye: hiçbir şey değişmezken işçi bu arayla bakar (saate bağlı yeniden denemeler, dış servisler)
+DURDU_MU = 5.0       # saniye: beklerken durdurma isteği en geç bu arayla görülür
+
+
+def bosta_bekle(stop, since, en_cok=BOSTA_EN_COK, en_az=1.0):
+    """24 (ADR-056): işçi saniyede bir yoklamaz; bir şey değişince (``since``: turun başındaki sayaç) uyanır. Tur sürerken
+    olan değişiklik kaçmaz, hemen yeni tur başlar. Turlar arasında ``en_az`` saniye olur, eskisinden sık dönülmez."""
+    if stop.wait(en_az):
+        return
+    deadline = time.monotonic() + max(0.0, en_cok - en_az)
+    with CHANGES_COND:
+        while CHANGES == since and not stop.is_set():
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return
+            CHANGES_COND.wait(min(left, DURDU_MU))
 
 
 # M13: sohbetten verilen işin planı arka planda kurulur (cevap bir model çağrısı kadar beklemez).
@@ -2885,8 +2914,7 @@ def process(task):
 def worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     while not stop.is_set():
-        WAKE.wait(timeout=1)
-        WAKE.clear()
+        seen = CHANGES
         while not stop.is_set():
             yield_to_chat(stop)  # M13
             with database() as db:
@@ -2907,6 +2935,7 @@ def worker(stop=None):
                 with database() as db:
                     db.execute("UPDATE tasks SET state='Hata', result=? WHERE id=?", (message, task['id']))
                     add_event(db, task['id'], 'Meczup', 'Sen', message)
+        bosta_bekle(stop, seen)
 
 
 def today_queue(db, work='', gemini=False):
@@ -7325,13 +7354,14 @@ def timed_jobs(limit=600):
     """20b (ADR-054): cihaz saati gelen iş için uyandı. Uyuyan cihazda işçilerin beklemesi de durur; vakti gelen iş bu yüzden
     burada, beklemeden yapılır. Vakti gelmeyen hiçbir şey yapmaz. Dönünce cihaz yeniden uyuyabilir."""
     started = time.monotonic()
+    WAKE.set()  # uyuyan cihazda işçilerin beklemesi de durmuştu; paylaşımı yollayan hemen baksın
     for label, run in (('Finans masası', finance_cycle), ('Gece yedeği', arka_plan_iscisi(backup_cycle)),
                        ('Gece öğrenmesi', arka_plan_iscisi(night_learning_cycle))):
         try:
             run()
         except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
             background_failure(label, exc, location='timed_jobs')
-    # Paylaşımı kendi işçisi yollar (2 saniyede bir bakar); o ve sürmekte olan yedek bitmeden cihaz bırakılmaz.
+    # Paylaşımı kendi işçisi yollar (yukarıda uyandırıldı); o ve sürmekte olan yedek bitmeden cihaz bırakılmaz.
     while time.monotonic() - started < limit:
         with database() as db:
             sending = studio.publication_due(db)
@@ -7501,6 +7531,7 @@ def personal_worker(stop=None):
     stop=stop if stop is not None else threading.Event()
     identity='personal-'+uuid.uuid4().hex
     while not stop.is_set():
+        seen=CHANGES
         for _ in range(24):
             if stop.is_set():
                 break
@@ -7508,7 +7539,7 @@ def personal_worker(stop=None):
             try:
                 step=personal_runtime.cycle(database,asset_root(),worker=identity,stop=stop,
                     model_call=room_model_call)
-                if not isinstance(step,dict) or step.get('kind') in ('idle','position_busy','waiting'):
+                if not isinstance(step,dict) or step.get('kind') in personal_runtime.BEKLIYOR:
                     break
             except (sqlite3.Error,OSError,ValueError,RuntimeError) as exc:
                 background_failure('Kişisel çalışma döngüsü', exc, location='personal_worker')
@@ -7550,7 +7581,7 @@ def personal_worker(stop=None):
         suno_tick()
         dub_tick()
         kurgu_tick()
-        stop.wait(1)
+        bosta_bekle(stop,seen)
 
 
 def soru_tick():
@@ -8052,8 +8083,14 @@ def publication_worker_cycle():
 def publication_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
     while not stop.is_set():
+        seen = CHANGES
         publication_worker_cycle()
-        stop.wait(2)
+        try:
+            with database() as db:
+                left = studio.publication_wait(db)
+        except sqlite3.Error:
+            left = 0.0
+        bosta_bekle(stop, seen, en_cok=min(BOSTA_EN_COK, max(2.0, left)), en_az=2.0)
 
 
 def lan_ip():
