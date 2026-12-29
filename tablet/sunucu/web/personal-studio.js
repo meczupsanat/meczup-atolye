@@ -493,7 +493,7 @@ async function alternateModelsInto(panel,reload){
   const input=studioControl('input',{type:'number',min:0,step:'0.000001',value:'0',required:true});
   const output=studioControl('input',{type:'number',min:0,step:'0.000001',value:'0',required:true});
   const source=studioControl('input',{type:'url',value:'https://localhost/yerel',required:true});
-  const tokens=studioControl('input',{type:'number',min:32,max:8192,value:'1600',required:true});
+  const tokens=studioControl('input',{type:'number',min:32,max:8192,value:'8192',required:true});
   const rememberKey=studioControl('input',{type:'checkbox',checked:true});
   const epField=studioField('Yerel model adresi (yalnız Ollama / localhost için)',endpoint);
   const syncProviderUI=()=>{
