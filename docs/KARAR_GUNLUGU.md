@@ -728,6 +728,21 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `t6_simge`, `t6_ayarlar`, `kayitlar` tarayıcı senaryoları.
 **İlgili sonraki iş:** Tur 7 (kodu bölmek), davranış değişmeden.
 
+## ADR-059 — 2026-12-30 — Tek model tıkanınca Atölye durmaz; kod bölünmedi
+**Durum:** Kodda (Tur 7). Gerçek Gemini ile ve tablette denenmedi.
+**Kararı veren:** Sahip (30 Aralık 2026: "Tamam yapalım ama buna kalıcı bir çözüm bulmak lazım").
+**Bağlam / sorun:** Kurulu 0.87-test.2 ücretsiz işlerde yalnız Gemini 4 Hydrogen'i kullanır, yedeğe yalnız kota dolunca (429) ya da model yokken (404) geçer. Kasım ve aralıkta Google'ın geliştirici forumunda ücretsiz katmanda Hydrogen ve Flash için sürekli 503 ve zaman aşımı bildirildi; bir kullanıcının aynı anahtarla aynı dakikada yaptığı denemede yalnız Flash-Lite cevap verdi. Tur 1 sohbeti düzeltmişti; oda işleri ve arka plan geç kalan modelden yedeğe geçmiyordu.
+**Karar:**
+1. **Sohbetin son yedeği Flash-Lite:** Helium, Hydrogen ve Flash cevap veremezse o konuşur. Ücretli yol açıkken (kota dolması) eski karar geçerlidir: önce ücretli pay.
+2. **İşler de geçer:** oda işi, gündem ve planlama çağrısı ücretsiz model geç kalınca Flash'a geçer; en çok iki model beklenir, ücretliye geçilmez. Dosya (ses, görüntü) taşıyan istek eskisi gibi tek modelde bekler.
+3. **Tıkanan model beş dakika sona alınır:** kural artık yalnız sohbette değil, bütün ücretsiz çağrılarda.
+4. Sohbette bekleme sırası 20, 15 ve 15 saniyedir (önce 20 ve 25).
+5. **Kod bölünmedi (Ö1):** sahibe görünür faydası yok, kurulumdan hemen önce çalışan kodu yerinden oynatır. Büyük dosyada zaten iş yapılacağı zaman yalnız ilgili parça ayrılır.
+**Alternatifler ve nedenleri:** Google'ın dışında bir yedek (başka sağlayıcı ya da ücretli anahtar) bütün Google modelleri tıkandığında tek çözümdür; hesap ve gizlilik kararı istediği için sahibe ayrıca sorulur.
+**Risk ve bedeli:** Hiçbir model cevap vermezse sohbet en çok 50 saniye, iş en çok 180 saniye bekler. Flash-Lite'ın cevabı daha basit olabilir.
+**Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t7_son_yedek.py`, `test_t1_sohbet_takilmasin.py`, `migrate_087.py`.
+**İlgili sonraki iş:** Kurulum ve cihaz kabulü.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
