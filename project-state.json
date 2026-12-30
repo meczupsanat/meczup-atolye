@@ -22,13 +22,13 @@
     "tests": {
       "counts": {
         "python": 2278,
-        "browser": 73,
+        "browser": 74,
         "ekran": 603,
         "pencere": 46,
         "form": 94
       },
       "python": "2278 test (CI, tzdata ile); araç (ffmpeg, node, tzdata) olmayan bilgisayarda ilgili denemeler atlanır, CI'da atlanmaz",
-      "browser": "73 senaryo, gerçek Chrome + Playwright (run_browser.py)",
+      "browser": "74 senaryo, gerçek Chrome + Playwright (run_browser.py)",
       "migration": "0.64, 0.83 (test.4 310dfd6, test.1 bee4ebb) ve 0.86-test.2 (1f2f6e9, bce5ef4) → güncel, CI'da; temiz kurulumda 367 tablo (25 Aralık ölçümü)",
       "android": "İmzasız APK her PR'da CI'da (android-unsigned.yml); 0.87-test.3 bütün turlar bitince kurulur",
       "source_checks": "check_project_memory (sayılar, tarih ve kurulu sürüm dahil), check_personal_coverage, node --check, ekran_envanteri"

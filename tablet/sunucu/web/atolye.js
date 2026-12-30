@@ -73,7 +73,6 @@ const activeAgents = new Set(Object.keys(rooms).flatMap(roomAgents));
 const agentTaskRole = agent => legacyTaskRoles[agent] || agent;
 const taskBelongsToRoom = (task, room) => task.roles.includes(room) ||
   roomAgents(room).some(agent => activeAgents.has(agent) && task.roles.includes(agentTaskRole(agent)));
-const roomSymbols = {Redaktör:'¶', Müzisyen:'♫', Kurgu:'▷', Tasarı:'◇', social:'⇗', marketing:'✷', mail:'✉︎', ledger:'≡', finance:'⌁', analysis:'◎'};
 
 let token = '';
 try { token = sessionStorage.getItem('meczup-code') || ''; } catch {}
@@ -384,30 +383,6 @@ function button(label, action) {
   const node = element('button', label);
   node.type = 'button';
   node.addEventListener('click', action);
-  return node;
-}
-
-// L20 (Ö10): mesaj ve yazma satırı düğmeleri yazı yerine simge taşır; adı aria-label ve ipucunda kalır.
-const SIMGE = {
-  kopyala: '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
-  seslendir: '<path d="M4 10v4h3.5L12 18V6L7.5 10z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>',
-  durdur: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
-  talimat: '<path d="M4 7h9M4 12h6M4 17h5"/><path d="M13 16.5h7M17 13l3.5 3.5L17 20"/>',
-  sec: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>',
-  secili: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.5 12.2l2.5 2.5 4.8-5.4"/>',
-  dosya: '<path d="M18.5 11.5l-6.6 6.6a4 4 0 0 1-5.7-5.7l7.3-7.3a2.7 2.7 0 0 1 3.8 3.8l-7.2 7.2a1.3 1.3 0 0 1-1.9-1.9l6.2-6.2"/>',
-  ayar: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/>',
-  mikrofon: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
-  harita: '<circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="6" r="1.7"/><circle cx="19" cy="6" r="1.7"/><circle cx="5" cy="18" r="1.7"/><circle cx="19" cy="18" r="1.7"/><path d="M10 10.2L6.3 7.1M14 10.2l3.7-3.1M10 13.8l-3.7 3.1M14 13.8l3.7 3.1"/>'
-};
-function simgeli(node, name, label = node.textContent) {
-  const template = document.createElement('template');
-  template.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SIMGE[name] + '</svg>';
-  node.replaceChildren(template.content);
-  node.setAttribute('aria-label', label);
-  node.title = label;
-  node.classList.add('simge');
   return node;
 }
 
@@ -957,60 +932,54 @@ const outerRooms = ['Tasarı', 'Müzisyen', 'Kurgu', 'social', 'marketing', 'ana
 roomQueue = [...outerRooms];
 // Tur 3 (18): kendi ajanı olmayan paylaşım yerine hangi ajan bakar; haritada onun adının altında yazar.
 const agentPlaces = {X:'Threads', Instagram:'Facebook'};
-const agentIcons = {
-  'Şair':'❧', 'Yazar':'Aa', 'Editör':'✎', 'Redaktör':'✓', 'Mizanpajcı':'▤',
-  'Müzisyen':'♫', 'Aranjör':'♯', 'Ses Prodüktörü':'≋', 'Müzik Yayıncısı':'♬',
-  'Ressam':'◈', 'Görsel Yönetmen':'◐', 'Video Kurgucusu':'▸',
-  'Proje Yürütücüsü':'▦', 'Araştırmacı':'⌕',
-  'Sosyal Medya Koordinatörü':'⌘', 'YouTube':'▸', 'Instagram':'◉', 'TikTok':'♪', 'X':'𝕏',
-  'Gelen Kutusu Sorumlusu':'✉︎', 'İş Birliği Sorumlusu':'↔',
-  'Bütçe Takipçisi':'₺', 'Borsa Takibi · İleride':'⌁', 'Al-Sat Botu · İleride':'↕',
-  'Kampanya Stratejisti':'✷', 'SEO ve GEO Uzmanı':'⌕',
-  'Reklam ve Bütçe Uzmanı':'₺', 'AdSense ve Gelir Uzmanı':'↗',
-  'Makro Analist':'⌁', 'Strateji Araştırmacısı':'↕', 'Performans Analisti':'▥', 'Fırsat Takipçisi':'✦'
-};
-const branchText = {
-  Redaktör:'A · a · e · z · A · a · e', Müzisyen:'♪ · ♫ · ♩ · ♪ · ♫',
-  Kurgu:'▸ · ▪ · ▸ · ▪ · ▸', Tasarı:'◇ · ◇ · ◇', social:'⇗ · ⇗ · ⇗',
-  marketing:'✷ · ↗ · ✷', mail:'· — · — ·', ledger:'₺ · ₺ · ₺', finance:'⌁ · ⌁ · ⌁', analysis:'· ◌ · ◌ ·'
-};
-
 function placeGraphNode(node, point) {
   node.style.left = (point.x / graphWidth * 100) + '%';
   node.style.top = (point.y / graphHeight * 100) + '%';
 }
 
-function graphBranch(key, start, end, sequence, index, focused, agent) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const path = document.createElementNS(ns, 'path');
-  const id = 'branch-' + index;
+function graphBranch(key, start, end, marks, focused, agent) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   const midX = start.x + (end.x - start.x) * .42;
   const midY = start.y + (end.y - start.y) * (focused ? .48 : .68);
-  path.id = id;
   if (!focused || activeAgents.has(agent)) path.dataset.graphRoom = key;
   if (agent === 'Müzisyen') path.classList.add('dot-branch');
   if (agent === 'Yazar') path.classList.add('word-branch');
-  const curve = (from, to) => 'M ' + from.x + ' ' + from.y + ' Q ' + midX + ' ' + midY + ' ' + to.x + ' ' + to.y;
-  path.setAttribute('d', curve(start, end));
+  path.setAttribute('d', 'M ' + start.x + ' ' + start.y + ' Q ' + midX + ' ' + midY + ' ' + end.x + ' ' + end.y);
   byId('graph-links').append(path);
-  if (!sequence) return;
-  const text = document.createElementNS(ns, 'text');
-  const glyphs = document.createElementNS(ns, 'textPath');
-  if (end.x < start.x) {
-    const guide = document.createElementNS(ns, 'path');
-    guide.id = id + '-guide';
-    guide.classList.add('branch-guide');
-    guide.setAttribute('d', curve(end, start));
-    byId('graph-links').append(guide);
-    glyphs.setAttribute('href', '#' + guide.id);
-  } else {
-    glyphs.setAttribute('href', '#' + id);
+  if (!marks?.length) return;
+  // Tur 6 (Ö3): işaretler çizimin içinde değil üstünde durur; çizim haritanın boyuna göre esner, tablet dikeyken harfler uzuyordu.
+  const length = path.getTotalLength(), [from, to] = focused ? [.46, .7] : marks.length > 5 ? [.3, .72] : [.38, .66];
+  const order = end.x < start.x ? [...marks].reverse() : marks;  // harfler hep soldan sağa okunur
+  order.forEach((mark, place) => {
+    const node = mark[0] === '#' ? simgeKutusu(mark.slice(1), '', 16) : element('span', mark);
+    placeGraphNode(node, path.getPointAtLength(length * (from + (to - from) * place / Math.max(1, order.length - 1))));
+    byId('graph-marks').append(node);
+  });
+}
+
+// Yer kalmayınca işaret gizlenir: ada, simgeye ve başka işarete binmez. Ölçü konulacağı yerdir; düğümler oraya kayarak gider.
+function fitGraphMarks() {
+  const graph = byId('room-graph'), width = graph.clientWidth, height = graph.clientHeight;
+  if (!width || !height) return;
+  const center = node => [parseFloat(node.style.left) / 100 * width, parseFloat(node.style.top) / 100 * height];
+  const taken = [];
+  for (const node of graph.querySelectorAll('.graph-node')) {
+    const [x, y] = center(node), left = x - node.offsetWidth / 2, top = y - node.offsetHeight / 2;
+    for (const part of node.querySelectorAll('.graph-icon, .graph-label, .graph-signature')) {
+      const gap = part.matches('.graph-label') ? 2 : 13;  // simgenin köşesinde sayı rozeti durabilir
+      taken.push([left + part.offsetLeft - gap, top + part.offsetTop - gap,
+        left + part.offsetLeft + part.offsetWidth + gap, top + part.offsetTop + part.offsetHeight + gap]);
+    }
   }
-  if (agent === 'Yazar') text.classList.add('branch-words');
-  glyphs.setAttribute('startOffset', '48%');
-  glyphs.textContent = sequence;
-  text.append(glyphs);
-  byId('graph-links').append(text);
+  const marks = [...byId('graph-marks').children];
+  for (const mark of marks) mark.hidden = false;
+  const sizes = marks.map(mark => [mark.offsetWidth / 2, mark.offsetHeight / 2]);
+  marks.forEach((mark, index) => {
+    const [x, y] = center(mark), [w, h] = sizes[index], box = [x - w, y - h, x + w, y + h];
+    mark.hidden = box[0] < 2 || box[1] < 2 || box[2] > width - 2 || box[3] > height - 2 ||
+      taken.some(other => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1]);
+    if (!mark.hidden) taken.push(box);
+  });
 }
 
 // Dar ekranda açık oda (29): öteki dokuz oda üstte iki sıra, açık oda ve ajanları kalan yerin tamamında. Ölçü haritanın gerçek
@@ -1051,6 +1020,7 @@ function paintGraph(key, agents) {
   const links = byId('graph-links');
   links.setAttribute('viewBox', '0 0 720 ' + graphHeight);
   links.replaceChildren();
+  byId('graph-marks').replaceChildren();
   const neighboringRooms = roomQueue;
   for (const [index, room] of outerRooms.entries()) {
     const slot = neighboringRooms.indexOf(room);
@@ -1067,7 +1037,7 @@ function paintGraph(key, agents) {
     node.dataset.slot = room === key ? 'open' : String(slot);
     node.classList.toggle('open-room', room === key);
     placeGraphNode(node, end);
-    graphBranch(room, root, end, focused && room !== key ? '' : branchText[room], index, false);
+    graphBranch(room, root, end, focused && room !== key ? null : DAL_ISARET[room], false);
   }
   const layer = byId('graph-agents');
   layer.replaceChildren();
@@ -1081,7 +1051,7 @@ function paintGraph(key, agents) {
       x:roomCenter.x + agentRadius.x * Math.cos(angle),
       y:roomCenter.y + agentRadius.y * Math.sin(angle)
     };
-    const icon = agentIcons[name] || '◇';
+    const icon = AJAN_SIMGE[name] || 'kutu';
     const node = button('', () => selectAgent(name, node));
     node.className = 'graph-node agent-object';
     node.setAttribute('aria-label', name + (agentPlaces[name] ? ' ve ' + agentPlaces[name] : ''));
@@ -1089,12 +1059,13 @@ function paintGraph(key, agents) {
     if (activeAgents.has(name)) node.dataset.graphRoom = key;
     const label = element('span', name, 'graph-label');
     if (agentPlaces[name]) label.append(element('small', agentPlaces[name]));
-    node.append(element('span', icon, 'graph-icon'), label);
+    node.append(simgeKutusu(icon, 'graph-icon', 26), label);
     placeGraphNode(node, end);
-    const marks = name === 'Müzisyen' ? '' : name === 'Yazar' ? 'söz · cümle · hikâye' : icon + ' · ' + icon;
-    graphBranch(key, roomCenter, end, marks, index + outerRooms.length, true, name);
+    const marks = name === 'Müzisyen' ? null : name === 'Yazar' ? ['söz', 'cümle', 'hikâye'] : ['#' + icon, '#' + icon];
+    graphBranch(key, roomCenter, end, marks, true, name);
     layer.append(node);
   });
+  fitGraphMarks();
 }
 
 // S12 (d): oda düğümlerinde canlı durum rozeti (yürüyen iş, bekleyen onay).
@@ -1133,7 +1104,7 @@ function initializeGraph() {
     node.dataset.graphRoom = key;
     node.setAttribute('aria-label', rooms[key].name);
     node.setAttribute('aria-controls', 'graph-agents');
-    node.append(element('span', roomSymbols[key], 'graph-icon'),
+    node.append(simgeKutusu(ODA_SIMGE[key], 'graph-icon', 26),
       element('span', rooms[key].name, 'graph-label'));
     roomButtons.set(key, node);
     byId('graph-nodes').append(node);
@@ -1465,10 +1436,12 @@ if (!isPhone) {
   revokePairing.addEventListener('click', () => changePhonePairing('revoke'));
   initializeGraph();
   selectRoom('Meczup');
+  document.fonts?.ready.then(fitGraphMarks);  // imzanın yazı tipi gelince Meczup'un eni değişir
   let wasCompact = compactGraph.matches, wasTall = 0;
   new ResizeObserver(() => {
     const graph = byId('room-graph');
     if (!graph.clientWidth) return;
+    fitGraphMarks();
     if (compactGraph.matches !== wasCompact) {
       wasCompact = compactGraph.matches;
       wasTall = graph.clientHeight;

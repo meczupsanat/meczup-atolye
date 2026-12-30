@@ -337,7 +337,7 @@ function renderLivingAutomationSection(onReload, part = 'all') {
       );
       const pRow = element('div', '', 'studio-actions-row');
       pRow.append(
-        studioButton('✅ Onayla ve Odada Başlat', async () => {
+        studioButton('Onayla ve Odada Başlat', async () => {
           await api('/api/trend-radar-islem', {
             action: 'decide', work: pitch.work, id: pitch.id,
             decision: 'approved', create_job: true, confirmed: true, launch_chain: true
@@ -346,12 +346,12 @@ function renderLivingAutomationSection(onReload, part = 'all') {
           await load();
           if (typeof refreshToday === 'function') refreshToday(true);
         }),
-        studioButton('⏸ Ertele', async () => {
+        studioButton('Ertele', async () => {
           await api('/api/trend-radar-islem', {action: 'decide', work: pitch.work, id: pitch.id, decision: 'deferred'});
           await load();
           if (typeof refreshToday === 'function') refreshToday(true);
         }),
-        studioButton('✕ Reddet', async () => {
+        studioButton('Reddet', async () => {
           await api('/api/trend-radar-islem', {action: 'decide', work: pitch.work, id: pitch.id, decision: 'rejected'});
           await load();
           if (typeof refreshToday === 'function') refreshToday(true);
@@ -607,7 +607,7 @@ async function openTodayCharacterPost(cardId) {
   const revNote = studioControl('input', {maxLength: 1000, placeholder: 'Düzeltme notu (isteğe bağlı)'});
   const row = element('div', '', 'studio-actions-row');
   row.append(
-    studioButton('✅ Onayla ve Takvime Al', async () => {
+    studioButton('Onayla ve Takvime Al', async () => {
       await api('/api/karakter-akisi', {
         action: 'decide', id: post.id, decision: 'approve', ...metinler.karar(),
         ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
@@ -616,7 +616,7 @@ async function openTodayCharacterPost(cardId) {
       await refreshToday(true);
       if (deskDialog.open) deskDialog.close();
     }),
-    studioButton('↩ Düzeltme İste', async () => {
+    studioButton('Düzeltme İste', async () => {
       if (!revNote.value.trim()) throw new Error('Nasıl bir düzeltme istediğini yaz.');
       const revised = await api('/api/karakter-akisi', {
         action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(), texts: metinler.karar().texts
@@ -626,7 +626,7 @@ async function openTodayCharacterPost(cardId) {
         : 'Düzeltme uygulandı.');
       await openTodayCharacterPost(post.id);
     }),
-    studioButton('✕ Reddet', async () => {
+    studioButton('Reddet', async () => {
       await api('/api/karakter-akisi', {action: 'decide', id: post.id, decision: 'reject', note: revNote.value.trim()});
       notify('Taslak reddedildi.');
       await refreshToday(true);
@@ -661,7 +661,7 @@ async function openTodayResearchPitch(pitchId) {
   const noteInput = studioControl('input', {maxLength: 500, placeholder: 'Not veya yönlendirme (isteğe bağlı)'});
   const row = element('div', '', 'studio-actions-row');
   row.append(
-    studioButton('✅ Onayla ve Odada Başlat', async () => {
+    studioButton('Onayla ve Odada Başlat', async () => {
       await api('/api/trend-radar-islem', {
         action: 'decide', work: pitch.work, id: pitch.id, decision: 'approved',
         note: noteInput.value.trim(), create_job: true, confirmed: true, launch_chain: true
@@ -670,7 +670,7 @@ async function openTodayResearchPitch(pitchId) {
       await refreshToday(true);
       if (deskDialog.open) deskDialog.close();
     }),
-    studioButton('⏸ Ertele', async () => {
+    studioButton('Ertele', async () => {
       await api('/api/trend-radar-islem', {
         action: 'decide', work: pitch.work, id: pitch.id, decision: 'deferred', note: noteInput.value.trim()
       });
@@ -678,7 +678,7 @@ async function openTodayResearchPitch(pitchId) {
       await refreshToday(true);
       if (deskDialog.open) deskDialog.close();
     }),
-    studioButton('✕ Reddet', async () => {
+    studioButton('Reddet', async () => {
       await api('/api/trend-radar-islem', {
         action: 'decide', work: pitch.work, id: pitch.id, decision: 'rejected', note: noteInput.value.trim()
       });
@@ -705,7 +705,7 @@ async function openTodaySkillGrowth(candId) {
   );
   const row = element('div', '', 'studio-actions-row');
   row.append(
-    studioButton('✅ Beceri Önerisini Onayla', async () => {
+    studioButton('Beceri Önerisini Onayla', async () => {
       await api('/api/ogrenme-gelisim', {
         action: 'decide', work: cand.work, id: cand.id, decision: 'approved', confirmed: true
       });
@@ -713,7 +713,7 @@ async function openTodaySkillGrowth(candId) {
       await refreshToday(true);
       if (deskDialog.open) deskDialog.close();
     }),
-    studioButton('✕ Reddet', async () => {
+    studioButton('Reddet', async () => {
       await api('/api/ogrenme-gelisim', {
         action: 'decide', work: cand.work, id: cand.id, decision: 'rejected'
       });
@@ -740,7 +740,7 @@ async function openTodayComment(commentId) {
   const replyEdit = studioControl('textarea', {rows: 3, maxLength: 1000, value: c.draft_reply || ''});
   const row = element('div', '', 'studio-actions-row');
   row.append(
-    studioButton('✅ Onayla ve Yanıtla', async () => {
+    studioButton('Onayla ve Yanıtla', async () => {
       await api('/api/yorum-otomasyon', {action: 'decide', id: c.id, decision: 'approve', reply_text: replyEdit.value.trim(), send_live: true});
       notify('Yorum yanıtı onaylandı.');
       await refreshToday(true);
@@ -768,7 +768,7 @@ async function openTodaySpecialistSuggestion(sugId) {
   );
   const row = element('div', '', 'studio-actions-row');
   row.append(
-    studioButton('✅ Uzman önerisini onayla', async () => {
+    studioButton('Uzman önerisini onayla', async () => {
       await api('/api/karakter-akisi', {action: 'specialist_decision', id: s.id, decision: 'approved'});
       notify('Yeni uzman ajan önerisi onaylandı ve aktif edildi.');
       await refreshToday(true);

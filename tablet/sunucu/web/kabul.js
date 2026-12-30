@@ -137,18 +137,13 @@ function acceptanceRender(finished) {
   const head = element('div', '', 'acceptance-head');
   head.append(element('strong', 'Kabul · ' + step.group_title));
   const tools = element('div', '', 'acceptance-tools');
-  const icon = (glyph, label, action) => {
-    const control = button(glyph, action);
-    control.setAttribute('aria-label', label);
-    control.title = label;
-    return control;
-  };
-  const small = icon('▾', 'Küçült', () => { acceptancePref('open', null); acceptanceRender(); });
-  const side = icon('⇄', 'Paneli öbür kenara al', () => {
+  const icon = (name, label, action) => simgeli(button(label, action), name);
+  const small = icon('asagi', 'Küçült', () => { acceptancePref('open', null); acceptanceRender(); });
+  const side = icon('takas', 'Paneli öbür kenara al', () => {
     acceptancePref('side', acceptancePref('side') === 'right' ? null : 'right');
     acceptanceRender();
   });
-  const pause = icon('⏸', 'Duraklat', async () => {
+  const pause = icon('duraklat', 'Duraklat', async () => {
     await acceptanceCall({action: 'pause'});
     acceptanceHide();
     notify('Kabul duraklatıldı; Bugün’den ya da Yönetim → Kabul sihirbazı’ndan kaldığın yerden sürer.');

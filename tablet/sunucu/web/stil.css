@@ -224,9 +224,12 @@ body:not(.phone) .intro { display: none; }
   vector-effect: non-scaling-stroke; stroke-linecap: round;
 }
 #graph-links path.is-active { stroke: #f2c48b; stroke-width: 2.3px; opacity: 1; }
-#graph-links text {
-  font: 600 12px system-ui,sans-serif; text-anchor: middle; fill: #d9b88e;
-  paint-order: stroke; stroke: #1b242e; stroke-width: 3.7px; stroke-linejoin: round;
+/* Dal işaretleri (Tur 6, Ö3): çizimle birlikte esnemesin diye çizimin üstünde ayrı durur; zemini dalı keser. */
+#graph-marks > span {
+  position: absolute; transform: translate(-50%,-50%); display: grid; place-items: center;
+  height: 18px; padding: 0 3px; border-radius: 9px; pointer-events: none;
+  color: #d9b88e; font: 600 .8rem/1 system-ui, sans-serif;
+  background: radial-gradient(closest-side, #19232d 62%, transparent);
 }
 .graph-node, .room-graph .agent-object {
   position: absolute; transform: translate(-50%,-50%); display: grid; place-items: center;
@@ -270,10 +273,8 @@ body:not(.phone) .intro { display: none; }
   .graph-hub { transition: none; }
   .graph-node:not(.graph-hub) { animation: none; }
 }
-#graph-links .branch-guide { stroke: none; }
 #graph-links .dot-branch { stroke-dasharray: 0 7px; stroke-width: 2.7px; }
 #graph-links .word-branch { opacity: .22; }
-#graph-links .branch-words { font-size: 11px; fill: #f0d5ae; }
 
 @font-face {
   font-family: "Meczup İmza";
@@ -1904,7 +1905,7 @@ body:not(.phone) .top-live-pill{ min-height: 44px; font-size: .82rem; }
 
 /* (g) Sol/sağ ray: simge + yazı; "Bugün" açıkça okunur, onay sayısı rozet. */
 .rail-toggle {
-  width: 48px; height: 56px; top: .35rem; left: 3px; gap: 1px; align-content: center;
+  width: 48px; height: 56px; top: .35rem; left: 3px; gap: 4px; align-content: center;
   grid-template-rows: auto auto; font-size: 1.3rem;
 }
 .desk-rail-right .rail-toggle { right: 3px; }
@@ -1961,6 +1962,8 @@ body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-too
 .rail-content > button { min-height: 48px; }
 .chat-window-controls button { min-width: 44px; min-height: 44px; }
 .graph-icon { min-width: 48px; min-height: 48px; }
+.graph-icon svg, .work-card-cover svg, .rail-icon svg { display: block; }
+.room-graph.is-focused .graph-room:not(.open-room) .graph-icon svg { width: 20px; height: 20px; }
 .desk-stage .graph-icon { min-width: clamp(44px, 10cqh, 52px); min-height: clamp(44px, 10cqh, 52px); }
 .graph-label { overflow-wrap: normal; word-break: normal; hyphens: manual; }
 @media (max-width: 520px) {

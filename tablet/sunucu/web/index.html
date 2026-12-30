@@ -12,6 +12,7 @@
 <script src="/arayuz-turu.js" defer></script>
 <script src="/telefon-qr.js" defer></script>
 <script src="/dil.js" defer></script>
+<script src="/simgeler.js" defer></script>
 <script src="/atolye.js" defer></script>
 <script src="/kayitlar.js" defer></script>
 <script src="/dokunus.js" defer></script>
@@ -94,7 +95,7 @@
   </nav>
   <div class="desk-frame">
    <aside class="desk-rail" id="left-rail">
-    <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span class="rail-icon" aria-hidden="true">☀</span><span class="rail-caption" aria-hidden="true">Bugün</span></button>
+    <button class="rail-toggle" id="open-today" type="button" aria-controls="today" aria-expanded="false" aria-label="Bugün" data-tip="Bugün"><span class="rail-icon" data-simge="gunes" aria-hidden="true"></span><span class="rail-caption" aria-hidden="true">Bugün</span></button>
   <section class="today" id="today" aria-labelledby="today-title" inert>
    <div class="today-header">
     <div><h1 id="today-title">Bugün</h1><p id="today-date"></p></div>
@@ -114,6 +115,7 @@
     <div id="room-about" class="room-about" hidden></div>
     <div id="room-graph" class="room-graph" aria-label="Atölye bağlantıları">
      <svg id="graph-links" viewBox="0 0 720 460" preserveAspectRatio="none" aria-hidden="true"></svg>
+     <div id="graph-marks" aria-hidden="true"></div>
      <button id="graph-hub" class="graph-node graph-hub" type="button" aria-label="Meczup"><span class="graph-signature" aria-hidden="true">Meczup</span></button>
      <div id="graph-nodes"></div>
      <div id="graph-agents"></div>
@@ -159,7 +161,7 @@
     </section>
    </section>
    <aside class="desk-rail desk-rail-right" id="right-rail">
-    <button class="rail-toggle" id="open-settings" type="button" aria-controls="desk-settings" aria-expanded="false" aria-label="Ayarlar" data-tip="Ayarlar"><span class="rail-icon" aria-hidden="true">⚙</span><span class="rail-caption" aria-hidden="true">Ayarlar</span></button>
+    <button class="rail-toggle" id="open-settings" type="button" aria-controls="desk-settings" aria-expanded="false" aria-label="Ayarlar" data-tip="Ayarlar"><span class="rail-icon" data-simge="disli" aria-hidden="true"></span><span class="rail-caption" aria-hidden="true">Ayarlar</span></button>
     <section id="desk-settings" class="rail-content" inert>
      <h2>Ayarlar</h2>
      <details class="desk-setting">

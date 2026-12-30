@@ -313,7 +313,7 @@ function kurguRoughcutControls(work, jobs, refresh, workFiles = []) {
     ...localWavs.filter(f=>!approved.some(j=>j.versions[0].asset===f.id)).map(f=>({key:'asset:'+f.id,label:'Eser dosyası · '+f.name,ref:{asset:f.id},assetId:f.id}))
   ];
   if(quickPool.length>=1){
-    const autoBox=companyDetails('⚡ Hızlı otomatik kurgu + boşluk kesme (1–4 konuşmacı · JSON gerekmez)');
+    const autoBox=companyDetails('Hızlı otomatik kurgu + boşluk kesme (1–4 konuşmacı · JSON gerekmez)');
     autoBox.append(element('p','Tek başına Meczup (1 konuşmacı) veya birden çok konuşmacı seç; Atölye konuşma dışı uzun sessizlikleri kırpar ve gerçek WAV kurgusunu üretir.'));
     const maxSpeakers=Math.min(4,quickPool.length);
     const defaultCount=quickPool.length>=3?3:quickPool.length;

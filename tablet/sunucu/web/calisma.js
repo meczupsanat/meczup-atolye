@@ -294,7 +294,6 @@ async function showWorks(edit = null) {
   search.addEventListener('input',()=>{for(const item of list.children)item.hidden=!item.textContent.toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr'));});
 }
 
-const workKindSymbols = {'Kitap':'❧', 'Şarkı':'♫', 'Video':'▶', 'Araştırma':'◎', 'Diğer':'◇'};
 const workThumbs = new Map();
 async function workThumb(asset) {
   if (!workThumbs.has(asset)) workThumbs.set(asset, fetch(queryPath('/api/eser-indir', {id:asset}),
@@ -308,8 +307,7 @@ function workCard(work, card) {
   const open = button('', () => studioAction(open, () => showWork(work.id)));
   open.className = 'work-card-open';
   open.setAttribute('aria-label', work.title);  // erişilebilir ad = eser adı (testler ve ekran okuyucu)
-  const cover = element('span', workKindSymbols[work.kind] || '◇', 'work-card-cover');
-  cover.setAttribute('aria-hidden', 'true');
+  const cover = simgeKutusu(TUR_SIMGE[work.kind], 'work-card-cover', 30);
   if (card.thumb) workThumb(card.thumb).then(url => {
     if (!url) return;
     const img = element('img');

@@ -185,7 +185,7 @@ function meczupVoiceButton(message) {
     && typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof window.MediaRecorder === 'function';
   // Masada yalnız tabletin yerel köprüleri (WebView'da tarayıcı ses tanıması yok); telefonda tarayıcınınki.
   if (!native && !mic && !(isPhone && Speech && window.isSecureContext)) return null;
-  const control = studioButton('🎙', () => listen());
+  const control = studioButton('Sesle söyle', () => listen());
   control.classList.add('chat-voice');
   simgeli(control, 'mikrofon', 'Sesle söyle');
   control.title = mic ? 'Sesle söyle (kaydedilir, yazıya çevrilip yazma satırına düşer)' : 'Sesle söyle (metin yazma satırına düşer)';

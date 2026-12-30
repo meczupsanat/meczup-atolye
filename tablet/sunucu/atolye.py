@@ -404,6 +404,7 @@ ASSETS = {
     '/episode-studio.js': ('episode-studio.js', 'text/javascript; charset=utf-8'),
     '/automation-studio.js': ('automation-studio.js', 'text/javascript; charset=utf-8'),
     '/hafiza.js': ('hafiza.js', 'text/javascript; charset=utf-8'),
+    '/simgeler.js': ('simgeler.js', 'text/javascript; charset=utf-8'),  # Tur 6 (Ö3)
     '/kayitlar.js': ('kayitlar.js', 'text/javascript; charset=utf-8'),
     '/dokunus.js': ('dokunus.js', 'text/javascript; charset=utf-8'),
     '/yedek.js': ('yedek.js', 'text/javascript; charset=utf-8'),

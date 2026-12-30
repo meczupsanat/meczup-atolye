@@ -354,7 +354,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated, auto = null
       rafId = requestAnimationFrame(tick);
     };
 
-    const playBtn = studioButton('▶ Sesli Oynat / Duraklat', () => {
+    const playBtn = studioButton('Sesli Oynat / Duraklat', () => {
       if (recording) return;
       playing = !playing;
       activeScene = -1;
@@ -546,7 +546,7 @@ async function mountCinecodeLiveStudio(work, board, host, onUpdated, auto = null
         if (audioCtx) { try { await audioCtx.close(); } catch (_e) {} }
       }
     };
-    const recBtn = studioButton('🎬 Tablette Sesli Video Üret', record);
+    const recBtn = studioButton('Tablette Sesli Video Üret', record);
 
     const closeBtn = studioButton('Canlı stüdyoyu kapat', () => {
       cleanup();

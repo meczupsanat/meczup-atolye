@@ -152,7 +152,7 @@ finally:
     await feb6TodayItem.click();
     await pad.getByRole('heading', {name: /Otomatik Paylaşım Onayı/}).waitFor();
     await pad.getByRole('button', {name: /Reels MP4 indir|9:16 Meczup Kartını indir/}).first().waitFor();
-    await pad.getByRole('button', {name: '✅ Onayla ve Takvime Al', exact: true}).click();
+    await pad.getByRole('button', {name: 'Onayla ve Takvime Al', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
 
     // Re-open Bugün rail (openDesk closes the rail when opening a dialog) and approve an independent specialist research pitch!
@@ -164,7 +164,7 @@ finally:
     await pitchBtn.waitFor();
     await pitchBtn.click();
     await pad.getByRole('heading', {name: /Bağımsız Araştırma ve Çalışma Önerisi/}).waitFor();
-    await pad.getByRole('button', {name: '✅ Onayla ve Odada Başlat', exact: true}).click();
+    await pad.getByRole('button', {name: 'Onayla ve Odada Başlat', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
 
     // 1A. K4 + K14 kuralları ve uzak telefon adresi Ayarlar → Kurallar ve kurulum'da (M3b-5b)

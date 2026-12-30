@@ -44,7 +44,7 @@ finally:fx.doCleanups()
   await page.waitForFunction(()=>window.MeczupSpace&&window.MeczupSpace.revision==='187');
   assert.ok(requests.includes('/three.module.js')&&requests.includes('/three.core.js')&&requests.includes('/uc-mekan.js'));
   // Oynat: 3B sahne WebGL ile çizilip 2.5D tuvaline kopyalanır.
-  await page.locator('#s15-host').getByRole('button',{name:'▶ Sesli Oynat / Duraklat'}).click();
+  await page.locator('#s15-host').getByRole('button',{name:'Sesli Oynat / Duraklat'}).click();
   await page.waitForTimeout(1500);
   const sample=await page.evaluate(()=>{
    const c=document.querySelector('#s15-host canvas.cinecode-live-canvas');const ctx=c.getContext('2d');
