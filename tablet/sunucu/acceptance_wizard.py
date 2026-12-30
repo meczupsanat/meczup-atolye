@@ -18,15 +18,17 @@ Sahibin notu kendi yazdığıdır; taslakta yalnız anahtar ve e-posta ayıklan�
 """
 import json
 import re
+from datetime import datetime, timedelta, timezone
 
 import build_info
 import error_log
 import kabul_adimlari
 import kabul_kendisi
+import telefon_kapisi
 import workspace_tools as studio
 
 ANSWERS = {'yes': 'Evet', 'no': 'Hayır', 'skip': 'Atlandı', 'later': 'Sonra'}
-MARKS = {'yes': '✓', 'no': '✗', 'skip': '–', 'later': '⏳', None: '·'}
+MARKS = {'yes': '✓', 'no': '✗', 'skip': '–', 'later': '⏳', None: '○'}
 DEVICES = {'tablet': 'Tablet', 'phone': 'Telefon', 'pc': 'Bilgisayar', 'tablet+phone': 'Tablet + telefon',
            'tablet+pc': 'Tablet + bilgisayar'}
 STEPS = kabul_adimlari.STEPS
@@ -123,11 +125,12 @@ def _ev_model_usage(db, ctx):
         return 'Model kullanım kaydı yok.'
     rows = db.execute('SELECT model,state,micros,purpose,created FROM model_usage ORDER BY created DESC LIMIT 6').fetchall()
     week = db.execute("SELECT COUNT(*) FROM model_usage WHERE created>=datetime('now','-7 day')").fetchone()[0]
-    hydro = db.execute("SELECT COUNT(*) FROM model_usage WHERE model LIKE 'gemini-4-hydrogen%' "
-                       "AND created>=datetime('now','-7 day')").fetchone()[0]
-    full = db.execute("SELECT COUNT(*) FROM model_usage WHERE purpose LIKE '%Hydrogen kotası doldu%' "
+    import model_catalog
+    hydro = sum(n for model, n in db.execute("SELECT model,COUNT(*) FROM model_usage WHERE created>=datetime('now','-7 day') GROUP BY model")
+                if model_catalog.role_of(model) == 'free_agent')
+    full = db.execute("SELECT COUNT(*) FROM model_usage WHERE purpose LIKE '%kotası doldu)%' "
                       "AND created>=datetime('now','-7 day')").fetchone()[0]
-    head = f'Son 7 gün: {week} çağrı · Hydrogen {hydro} · “Hydrogen kotası doldu” {full}'
+    head = f'Son 7 gün: {week} çağrı · ücretsiz Gemini 4 {hydro} · “kotası doldu” {full}'
     lines = [f"{r['created'][:16].replace('T', ' ')} · {r['model']} · {r['state']} · "
              f"{(r['micros'] or 0) / 1_000_000:.4f} $ · {error_log.scrub(r['purpose'], 60)}" for r in rows]
     return head + ('\n' + '\n'.join(lines) if lines else '')
@@ -180,7 +183,7 @@ def _ev_station(db, ctx):
 
 
 def _ev_phone(db, ctx):
-    paired = _has(db, 'phone_session') and bool(db.execute('SELECT 1 FROM phone_session LIMIT 1').fetchone())
+    paired = _has(db, 'phone_session') and telefon_kapisi.telefon_esli(db)
     return 'Eşli telefon var' if paired else 'Eşli telefon yok'
 
 
@@ -280,6 +283,11 @@ def _sweep(db, row, ctx=None):
     ctx = {**(ctx or {}), 'session_started': row['started']}
     problems, occurred, watching = {}, {}, []
     now = studio.stamp()
+
+    def own(sid, key, line):
+        db.execute('INSERT OR REPLACE INTO acceptance_answers(session,step,answer,note,version,device,shown,'
+                   'answered,evidence,errors,draft) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                   (row['id'], sid, 'yes', '', build_info.VERSION, ATOLYE, now, now, json.dumps({key: line}, ensure_ascii=False), '[]', ''))
     for s in STEPS:
         sid = s['id']
         mode = kabul_kendisi.mode_of(sid)
@@ -288,53 +296,38 @@ def _sweep(db, row, ctx=None):
         if mode == 'auto':
             state, line = kabul_kendisi.check(db, sid, ctx)
             if state == kabul_kendisi.OK and sid not in answers:
-                db.execute('INSERT OR REPLACE INTO acceptance_answers(session,step,answer,note,version,device,shown,'
-                           'answered,evidence,errors,draft) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                           (row['id'], sid, 'yes', '', build_info.VERSION, ATOLYE, now, now,
-                            json.dumps({'auto': line}, ensure_ascii=False), '[]', ''))
+                own(sid, 'auto', line)
             elif state == kabul_kendisi.PROBLEM:
                 problems[sid] = line
             elif state != kabul_kendisi.OK:
                 watching.append({'id': sid, 'mode': 'auto', 'line': line})
         else:
             line = kabul_kendisi.happened(db, sid, row['started'])
-            if line:
+            if line:  # C5: yaşandı; tek tek "iyi miydi?" diye sorulmaz
                 occurred[sid] = line
+                if sid not in answers:
+                    own(sid, 'event', 'Gerçek işte oldu: ' + line)
             else:
-                watching.append({'id': sid, 'mode': 'event', 'line': 'Gerçek işte yaşanınca sorulur.'})
-    _announce(db, row, occurred)
-    return {'problems': problems, 'occurred': occurred, 'watching': watching}
-
-
-def _announce(db, row, occurred):
-    """Yaşanan olaylar Meczup sohbetine bir kez, toplu düşer: "iyi miydi?"."""
-    if not occurred:
-        return
-    raw = db.execute('SELECT value FROM acceptance_meta WHERE key=?', ('announced:' + row['id'],)).fetchone()
-    done = set(json.loads(raw['value'])) if raw else set()
-    fresh = [sid for sid in ORDER if sid in occurred and sid not in done]
-    if not fresh:
-        return
-    db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)',
-               ('announced:' + row['id'], json.dumps(sorted(done | set(fresh)))))
-    try:
-        import chain_voice
-        heads = '; '.join(occurred[sid].rstrip('.') for sid in fresh[:4]) + ('…' if len(fresh) > 4 else '')
-        chain_voice.post(db, f"kabul-olay:{row['id']}:{','.join(fresh)}",
-                         f"Kabul: {heads}. İyi miydi? Kabul sihirbazında tek dokunuşla söyle ({len(fresh)} soru).")
-    except Exception:
-        pass
+                watching.append({'id': sid, 'mode': 'event', 'line': 'Gerçek işte yaşanınca işaretlenir.'})
+    return {'problems': problems, 'occurred': occurred, 'watching': watching, 'work': kabul_kendisi.biten_is(db, row['started'])}
 
 
 def _presentable(sweep):
-    """Sahibe sunulacak adımlar: sahipte kalanlar, ekran bakışı, sorunlu denetimler, yaşanan olaylar."""
-    out = set()
-    for sid in ORDER:
-        mode = kabul_kendisi.mode_of(sid)
-        if mode == 'owner' or (mode == 'auto' and sid in sweep['problems']) or \
-                (mode == 'event' and sid in sweep['occurred']):
-            out.add(sid)
-    return out
+    """Sahibe sunulacak adımlar: üç sahip adımı ve Atölye'nin kendi denetiminde sorun gördükleri."""
+    return {sid for sid in ORDER if kabul_kendisi.mode_of(sid) == 'owner' or sid in sweep['problems']}
+
+
+def _opened(db, row, sid=None):
+    """Listeden açılan adım (sırada olmasa da ekranda kalır). ``sid`` verilirse yazar; '' temizler."""
+    key = 'opened:' + row['id']
+    if sid is None:
+        found = db.execute('SELECT value FROM acceptance_meta WHERE key=?', (key,)).fetchone()
+        return found['value'] if found and found['value'] in STEP else ''
+    if sid:
+        db.execute('INSERT OR REPLACE INTO acceptance_meta VALUES(?,?)', (key, sid))
+    else:
+        db.execute('DELETE FROM acceptance_meta WHERE key=?', (key,))
+    return sid
 
 
 def _next_step(answers, after=None, presentable=None):
@@ -388,9 +381,13 @@ def _step_view(db, sid, ctx, answer=None, sweep=None):
             'index': ORDER.index(sid) + 1, 'evidence_key': step.get('evidence', ''), 'mode': mode,
             'evidence': evidence(db, step['evidence'], ctx) if step.get('evidence') else ''}
     sweep = sweep or {}
-    if mode == 'event' and sid in sweep.get('occurred', {}):
-        view['do'] = 'Gerçek işte oldu: ' + sweep['occurred'][sid]
-        view['see'] = 'İyi miydi? (' + step['see'] + ')'
+    if sid == kabul_kendisi.CONNECT_STEP:
+        view['baglantilar'] = kabul_kendisi.baglantilar(db, ctx)
+    elif sid == kabul_kendisi.WORK_STEP and sweep.get('work'):
+        view['do'] = f"Gerçek iş bitti: “{sweep['work']}”."
+        view['see'] = 'Sonucu işine yaradı mı? Yolda takılan ya da yanlış anlaşılan bir şey olduysa notuna yaz.'
+    elif mode == 'event' and answer and answer['device'] == ATOLYE:
+        view['do'] = json.loads(answer['evidence']).get('event', step['do'])
         view['later'] = ''
     elif mode == 'auto' and sid in sweep.get('problems', {}):
         view['do'] = 'Atölye kendi denetiminde bir sorun gördü; bakar mısın? ' + step['do']
@@ -407,7 +404,9 @@ def _step_view(db, sid, ctx, answer=None, sweep=None):
 
 
 def _progress(answers, sweep=None):
-    done = sum(1 for a in answers.values() if a['answer'] in ('yes', 'no', 'skip'))
+    asked = [sid for sid in ORDER if kabul_kendisi.mode_of(sid) == 'owner' or sid in (sweep or {}).get('problems', {})
+             or kabul_kendisi.mode_of(sid) == 'auto' and sid in answers and answers[sid]['device'] != ATOLYE]
+    done = sum(1 for sid in asked if sid in answers and answers[sid]['answer'] in ('yes', 'no', 'skip'))
     counts = {k: sum(1 for a in answers.values() if a['answer'] == k) for k in ANSWERS}
     counts['auto'] = sum(1 for a in answers.values() if a['device'] == ATOLYE)
     counts['watching'] = len((sweep or {}).get('watching', []))
@@ -419,7 +418,7 @@ def _progress(answers, sweep=None):
         groups.append({'code': code, 'title': title, 'total': len(ids),
                        'done': sum(1 for i in ids if i in answers and answers[i]['answer'] != 'later'),
                        'no': sum(1 for i in ids if i in answers and answers[i]['answer'] == 'no')})
-    return {'total': len(STEPS), 'done': done, 'counts': counts, 'groups': groups}
+    return {'total': len(asked), 'own': len(STEPS) - len(asked), 'done': done, 'counts': counts, 'groups': groups}
 
 
 def status(db, ctx=None):
@@ -435,7 +434,7 @@ def status(db, ctx=None):
     sweep = _sweep(db, row, ctx)
     answers = _answers(db, row['id'])
     allowed = _presentable(sweep)
-    current = row['current'] if row['current'] in allowed else _next_step(answers, row['current'] or None, allowed)
+    current = _opened(db, row) or (row['current'] if row['current'] in allowed else _next_step(answers, row['current'] or None, allowed))
     out['session'] = {'id': row['id'], 'state': row['state'], 'version': row['version'], 'started': row['started'],
                       'device': row['device'], 'stale_version': row['version'] != build_info.VERSION}
     out['progress'] = _progress(answers, sweep)
@@ -448,11 +447,23 @@ def status(db, ctx=None):
 
 
 def sweep_open(db, ctx=None):
-    """Arka planda (5 dk): açık oturum varsa denetimler ve gerçek işte yaşanan olaylar yakalanır."""
+    """Arka planda (5 dk): denetimler ve gerçek işte yaşanan olaylar yakalanır. Sahibin adımları bittikten sonra da (bu sürümde, iki hafta)
+    sürer; o sırada bir denetim sorun görürse oturum yeniden açılır ve yalnız o sorulur."""
     if not _ready(db):
         return None
     row = _session(db)
-    return _sweep(db, row, ctx) if row else None
+    if row:
+        return _sweep(db, row, ctx)
+    since = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+    row = db.execute("SELECT * FROM acceptance_sessions WHERE state='done' AND version=? AND finished>=? ORDER BY finished DESC LIMIT 1",
+                     (build_info.VERSION, since)).fetchone()
+    if not row:
+        return None
+    sweep = _sweep(db, row, ctx)
+    answers = _answers(db, row['id'])
+    if any(sid not in answers for sid in sweep['problems']):
+        db.execute("UPDATE acceptance_sessions SET state='open', current='', finished='', updated=? WHERE id=?", (studio.stamp(), row['id']))
+    return sweep
 
 
 def _open_session(db, device):
@@ -520,7 +531,8 @@ def answer(db, data, ctx=None, phone=False):
         key = step['evidence']
         ev[key] = _client_evidence(key, data) if key in CLIENT_EVIDENCE else evidence(db, key, ctx)
     now = studio.stamp()
-    since = row['current_since'] if row['current'] == sid else now
+    opened = _opened(db, row)
+    since = row['current_since'] if sid in (row['current'], opened) else now
     errors = _linked_errors(db, since)
     old = db.execute('SELECT draft FROM acceptance_answers WHERE session=? AND step=?', (row['id'], sid)).fetchone()
     db.execute('INSERT OR REPLACE INTO acceptance_answers(session,step,answer,note,version,device,shown,answered,'
@@ -535,10 +547,12 @@ def answer(db, data, ctx=None, phone=False):
                            'answered,evidence,errors,draft) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
                            (row['id'], other, kind, 'Ekran bakışıyla (ekran-bakis).', build_info.VERSION,
                             _device_label(data, phone), since, now, '{}', '[]', ''))
+    _opened(db, row, '')
     sweep = _sweep(db, row, ctx)
     answers = _answers(db, row['id'])
-    nxt = _next_step(answers, sid, _presentable(sweep))
-    finished = not nxt and all(s in answers and answers[s]['answer'] != 'later' for s in ORDER)
+    allowed = _presentable(sweep)
+    nxt = _next_step(answers, None if opened == sid and sid not in allowed else sid, allowed)
+    finished = not nxt  # C5: sahibin adımları bitti; Atölye kendi denetimini `sweep_open`da sürdürür
     if finished:
         db.execute("UPDATE acceptance_sessions SET state='done', current='', updated=?, finished=? WHERE id=?",
                    (now, now, row['id']))
@@ -548,8 +562,6 @@ def answer(db, data, ctx=None, phone=False):
     out = status(db, ctx)
     if finished:
         out['finished'] = row['id']
-    elif not nxt:
-        out['watching_only'] = True  # sahibe sorulacak bir şey kalmadı; Atölye izliyor
     return out
 
 
@@ -562,7 +574,8 @@ def goto(db, data, ctx=None):
         raise ValueError('Bilinmeyen kabul adımı.')
     now = studio.stamp()
     db.execute("UPDATE acceptance_sessions SET current=?, current_since=?, state='open', updated=? WHERE id=?",
-               (sid, now, now, row['id']))
+               (sid if sid in kabul_kendisi.OWNER else row['current'], now, now, row['id']))
+    _opened(db, row, '' if sid in kabul_kendisi.OWNER else sid)
     return status(db, ctx)
 
 
@@ -576,6 +589,9 @@ def back(db, ctx=None):
     sweep = _sweep(db, row, ctx)
     allowed = _presentable(sweep)
     answers = _answers(db, row['id'])
+    if _opened(db, row):  # listeden açılan adımdan sıradakine döner
+        _opened(db, row, '')
+        return status(db, ctx)
     current = row['current'] if row['current'] in allowed else _next_step(answers, row['current'] or None, allowed)
     idx = ORDER.index(current) if current in STEP else len(ORDER)
     previous = next((sid for sid in reversed(ORDER[:idx]) if sid in allowed), '')
@@ -649,13 +665,14 @@ def report(db, session_id=None):
            f"- Başladı: {row['started'][:16].replace('T', ' ')} UTC · "
            + (f"bitti: {row['finished'][:16].replace('T', ' ')} UTC" if row['finished'] else 'sürüyor'),
            f"- Sonuç: {c['yes']} evet (Atölye kendisi {c['auto']}) · {c['no']} hayır · {c['skip']} atlandı · "
-           f"{c['later']} sonraya · {p['total'] - len(answers)} izleniyor/cevapsız / {p['total']} adım", '']
+           f"{c['later']} sonraya · {len(STEPS) - len(answers)} denenmedi ya da izleniyor / {len(STEPS)} denetim", '']
     for g in p['groups']:
         out.append(f"## {g['title']} · {g['done']}/{g['total']}" + (f" · {g['no']} hayır" if g['no'] else ''))
         for s in [s for s in STEPS if s['group'] == g['code']]:
             a = answers.get(s['id'])
             mark = MARKS[a['answer'] if a else None]
-            who = ' · Atölye doğruladı' if a and a['device'] == ATOLYE else ''
+            who = ' · Atölye doğruladı' if a and a['device'] == ATOLYE else '' if a else ' · ' + {
+                'event': 'yaşanmadı', 'auto': 'izleniyor'}.get(kabul_kendisi.mode_of(s['id']), 'denenmedi')
             out.append(f"- {mark} **{s['id']}** ({DEVICES.get(s['device'], s['device'])}{who}) {s['see']}")
             if a and a['note']:
                 out.append(f"  - Not: {a['note']}")
@@ -667,7 +684,7 @@ def report(db, session_id=None):
                 for e in errs:
                     out.append('  - Hata kaydı: ' + e)
         out.append('')
-    out.append('_Atölye S16 kabul sihirbazının raporu; sürüm, cihaz ve zaman kendiliğinden eklendi._')
+    out.append('_Atölye kabul sihirbazının raporu; sürüm, cihaz ve zaman kendiliğinden eklendi._')
     return {'session': row['id'], 'markdown': '\n'.join(out), 'progress': p}
 
 
@@ -687,7 +704,7 @@ def _draft(db, row, a):
     if errs:
         body += ['', '**Bu adım sırasında hata kaydına düşenler**', *(f'- {e}' for e in errs),
                  '(Ayrıntılı taslak: Yönetim → Hata kaydı → Hata taslağı)']
-    body += ['', '_Atölye S16 kabul sihirbazından taslak. Göndermeden önce gözden geçir._']
+    body += ['', '_Atölye kabul sihirbazından taslak. Göndermeden önce gözden geçir._']
     return {'step': s['id'], 'title': title, 'body': '\n'.join(body), 'state': a['draft'] or 'new'}
 
 

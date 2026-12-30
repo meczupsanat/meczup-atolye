@@ -93,8 +93,10 @@ class ModelSpendTests(unittest.TestCase):
                 free_model_call=lambda p: calls.append(p) or json.dumps(
                     {'items': [{'no': n, 'alaka': 9, 'keep': True, 'rooms': ['Müzisyen']} for n in range(1, 4)]}),
                 model_call_by_tier=lambda tier, p: calls.append(p) or '{}')
-        self.assertEqual(len(calls), 2)  # radarın 1 + gündem sentezinin 1 çağrısı
-        self.assertEqual(res['model_calls'], 2)
+        # L21: radarın 1 çağrısı; tavan dolunca odanın derinleştirmesi gitmez, bulgu sırasını bekler ve gündem
+        # döngüsü onu yeniden süzmez (eskiden ikinci çağrı oradan geliyordu).
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(res['model_calls'], 1)
         self.assertTrue(res['model_capped'])
         self.assertEqual(res['routed'], 2)
 

@@ -156,7 +156,7 @@ def preview(db,data,root,secret):
     if len(tasks)>40:raise ValueError('Bir bölüm hazırlığında en çok 40 oda/dil çalışması olabilir.')
     maximum=sum(task['preview']['maximum_model_micros'] for task in tasks)
     import model_usage
-    if maximum and maximum>model_usage.budget(db,work):raise ValueError('Toplam hazırlık üst tahmini eser model bütçesini aşıyor.')
+    if maximum and maximum>model_usage.allowance(db,work):raise ValueError('Toplam hazırlık üst tahmini kalan model bütçesini aşıyor.')
     payload={'id':key,'work':work,**frozen,'tasks':tasks,'maximum_micros':maximum,'notice':NOTICE}
     db.execute('INSERT OR REPLACE INTO episode_workflow_previews VALUES(?,?,?)',(key,episodes.canonical(payload),studio.stamp()))
     return {**payload,'approval':runtime.signature(secret,payload)}

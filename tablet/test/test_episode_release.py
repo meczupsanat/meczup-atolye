@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime,timedelta,timezone
 from unittest.mock import patch
 
+import araclar
 import atolye
 import episode_release
 import test_episode_package as fixtures
@@ -69,6 +70,7 @@ class EpisodeReleaseTests(unittest.TestCase):
         with atolye.database() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM publication').fetchone()[0],0)
 
     def test_one_platform_failure_never_hides_other_platform_or_repeats_it(self):
+        araclar.gerek('ffmpeg')
         import local_studio_tools
         video=self.fx.base/'fixture.mp4'
         local_studio_tools.native(['ffmpeg','-nostdin','-v','error','-y','-f','lavfi','-i','color=c=black:s=64x64:r=10',

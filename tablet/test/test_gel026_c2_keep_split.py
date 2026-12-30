@@ -34,7 +34,7 @@ class OwnerRevisionTest(Fixture):
             return 'TEŞHİS: giriş fazla akademikti, sohbet diline çekiyorum.\n## Düzeltilmiş teslim\n' + FIXED
         self.model = model
         with patch.object(atolye, 'API_KEY', 'k'):
-            self.assertEqual(self.say('Girişi değiştir, daha sade olsun')['reply'], 'Tamam, düzeltiyorum.')
+            self.assertEqual(self.say('Girişi değiştir, daha sade olsun')['reply'], 'Tamam, “Eşik” işini düzeltiyorum.')
         self.drive()
         first = next(p for p in prompts if 'onceki_teslimin_salt_veri' in p)
         self.assertIn(ESSAY, first)  # önceki teslim istemde

@@ -1,4 +1,5 @@
-"""Gemini 4 Hydrogen: ücretsiz katmanda ajan/oda modeli; ücretli kanala gitmez, kota bitince Flash."""
+"""Gemini 4 Hydrogen: ücretsiz katmanda ajan/oda modeli; kota bitince ücretsiz Flash. L5: ücretliye yalnız oda ya da
+Meczup kapsamında geçer (oda aylık bütçenin %80'ine kadar); kapsamsız iş (tarama vb.) ücretsiz kotada kalır."""
 import sys
 import tempfile
 import unittest
@@ -90,20 +91,21 @@ class HydrogenTest(unittest.TestCase):
 
     def test_quota_exhausted_falls_back_to_cheaper_flash(self):
         quota = atolye.GeminiHTTPError(429, 'Gemini HTTP 429. Kota veya hız sınırı.')
-        with patch.object(atolye, 'gemini_request',
-                          side_effect=[quota, {'totalTokens': 1000}, answer('Flash')]) as req:
+        with patch.object(atolye, 'gemini_request', side_effect=[quota, answer('Flash')]) as req:
             self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Flash')
-        self.assertEqual([c.args[0] for c in req.call_args_list], [HYD, self.flash, self.flash])
+        # L5 (Ö16): ayrı token sayımı yok; Flash da ücretsiz anahtarla gider.
+        self.assertEqual([(c.args[0], c.args[1], c.args[3]) for c in req.call_args_list],
+                         [(HYD, 'generateContent', 'free-key'), (self.flash, 'generateContent', 'free-key')])
         first, second = self.rows()
-        # Reddedilen istek ücretsiz ve "belirsiz" kalmaz; Flash gerçek tarifesiyle yazılır.
-        self.assertEqual((first['model'], first['state'], first['micros']), (HYD, 'Tamamlandı', 0))
+        # L5 (Ö46): reddedilen istek "Tamamlandı" sayılmaz; ücretsiz anahtarla Flash 0 $ yazılır.
+        self.assertEqual((first['model'], first['state'], first['micros']), (HYD, 'İşlenmedi', 0))
         self.assertIn('429', first['note'])
-        self.assertEqual((second['model'], second['state']), (self.flash, 'Tamamlandı'))
-        self.assertEqual(second['micros'], model_usage.estimate(self.flash, 1000, 200))
+        self.assertEqual((second['model'], second['state'], second['micros']), (self.flash, 'Tamamlandı', 0))
+        self.assertIn('Ücretsiz', second['note'])
 
     def test_missing_model_falls_back_other_errors_raise(self):
         with patch.object(atolye, 'gemini_request',
-                          side_effect=[atolye.GeminiHTTPError(404, 'yok'), {'totalTokens': 1}, answer('Flash')]):
+                          side_effect=[atolye.GeminiHTTPError(404, 'yok'), answer('Flash')]):
             self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Flash')
         with patch.object(atolye, 'gemini_request',
                           side_effect=[atolye.GeminiHTTPError(403, 'anahtar')]) as req:
@@ -111,17 +113,36 @@ class HydrogenTest(unittest.TestCase):
                 atolye.ask_gemini(HYD, 'İstem', self.work)
         self.assertEqual(len(req.call_args_list), 1)
 
-    def test_never_goes_to_paid_key(self):
-        # Ücretsiz anahtar yok, yalnız ücretli: Hydrogen'in ücretlisi yerine Flash.
+    def test_unscoped_work_stays_free_scoped_room_goes_paid(self):
+        quota = atolye.GeminiHTTPError(429, 'kota')
+        # Ücretsiz anahtar varken kapsamsız iş (tarama, gece öğrenmesi…) kota bitince ücretliye geçmez.
+        with patch.object(atolye, 'API_KEY_PAID', 'paid-key'), \
+             patch.object(atolye, 'gemini_request', side_effect=[quota, quota]) as req:
+            with self.assertRaises(atolye.GeminiHTTPError):
+                atolye.ask_gemini(HYD, 'İstem', self.work)
+        self.assertEqual({c.args[3] for c in req.call_args_list}, {'free-key'})
+        # Oda kapsamında en ucuz uygun ücretli modele geçer (Aralık 2026: 3.8 Flash'ın tanıtım fiyatı).
+        with patch.object(atolye, 'API_KEY_PAID', 'paid-key'), atolye.paid_scope('room'), \
+             patch.object(atolye, 'gemini_request', side_effect=[quota, quota, answer('Ücretli')]) as req:
+            self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Ücretli')
+        self.assertEqual(req.call_args_list[-1].args[0], self.flash)
+        self.assertEqual(req.call_args_list[-1].args[3], 'paid-key')
+        self.assertEqual(self.rows()[-1]['micros'], model_usage.estimate(self.flash, 1000, 200))
+        with atolye.database() as db:
+            purpose = db.execute('SELECT purpose FROM model_usage ORDER BY rowid DESC LIMIT 1').fetchone()[0]
+        self.assertIn('ücretsiz kota doldu', purpose)
+
+    def test_no_free_key_uses_cheapest_paid(self):
+        # Ücretsiz anahtar yok, yalnız ücretli: Hydrogen'in ücretlisi yerine (daha ucuz) Flash.
         with patch.multiple(atolye, API_KEY='', API_KEY_PAID='paid-key'), \
-             patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1}, answer()]) as req:
+             patch.object(atolye, 'gemini_request', side_effect=[answer()]) as req:
             atolye.ask_gemini(HYD, 'İstem', self.work)
         self.assertEqual({c.args[0] for c in req.call_args_list}, {self.flash})
         self.assertEqual({c.args[3] for c in req.call_args_list}, {'paid-key'})
         # Kitap metni taşıyan eser (6e): yalnız ücretli anahtar → Flash, ücret gerçek tarifeyle.
         with patch.object(atolye, 'API_KEY_PAID', 'paid-key'), \
              patch.object(autonomy_policy, 'text_protected', return_value=True), \
-             patch.object(atolye, 'gemini_request', side_effect=[{'totalTokens': 1}, answer()]) as req:
+             patch.object(atolye, 'gemini_request', side_effect=[answer()]) as req:
             atolye.ask_gemini(HYD, 'İstem', self.work)
         self.assertEqual({(c.args[0], c.args[3]) for c in req.call_args_list}, {(self.flash, 'paid-key')})
         self.assertGreater(self.rows()[-1]['micros'], 0)

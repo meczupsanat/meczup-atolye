@@ -41,9 +41,11 @@ def listing(db, session):
 
 def pending(db):
     """Onay bekleyen ekip teslimleri (S9: telefon Onay listesi ve özet sayısı aynı kaynaktan)."""
+    import onay_sayisi  # L7 (K3): zincire bağlı ekip işinin onayı zincirin son onayıdır; ayrı kart olmaz
     items = []
+    chained = (' AND NOT ' + onay_sayisi.chain_bound('j.id')) if onay_sayisi.ready(db) else ''
     for row in db.execute("SELECT j.*,w.title AS work_title,w.rooms FROM company_jobs j JOIN works w ON w.id=j.work "
-                          "WHERE j.state='Onay bekliyor' ORDER BY j.created DESC"):
+                          "WHERE j.state='Onay bekliyor'" + chained + " ORDER BY j.created DESC"):
         if row['room'] not in json.loads(row['rooms']):
             continue
         current=company.latest_delivery(db,row['id'])

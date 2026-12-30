@@ -75,6 +75,8 @@ OAUTH_PROVIDERS = {
         # S30-4: pages_manage_posts — Facebook Sayfası'na aynı kararla gönderi (aynı Meta bağlantısı).
         'scopes': ('instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,'
                    'pages_read_engagement,pages_manage_posts,'
+                   # 23 (açık not 97): işletme portföyündeki Sayfa bu izin olmadan me/accounts'ta görünmez.
+                   'business_management,'
                    # M21-c: Reels izlenme/paylaşım/kaydetme ölçümü (yalnız okuma).
                    'instagram_manage_insights'),
         'extra_auth': {},
@@ -85,7 +87,8 @@ OAUTH_PROVIDERS = {
         'mode': 'threads_text',
         'auth_url': 'https://threads.net/oauth/authorize',
         'token_url': 'https://graph.threads.net/oauth/access_token',
-        'scopes': 'threads_basic,threads_content_publish',
+        # L21 (Ö43): yorumları okuma ve yanıtlama izni.
+        'scopes': 'threads_basic,threads_content_publish,threads_read_replies,threads_manage_replies',
         'extra_auth': {},
     },
     'tiktok': {
@@ -344,6 +347,13 @@ def resolve_account_for_room(db, provider, room=''):
     return dict(primary) if primary else None
 
 
+def _gecti(stamp, **ago):
+    try:
+        return datetime.now(timezone.utc) - datetime.fromisoformat(str(stamp)) >= timedelta(**ago)
+    except (TypeError, ValueError):
+        return True
+
+
 def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
     """Return a valid access token for (provider, account_id), auto-refreshing if expired."""
     row = (
@@ -373,6 +383,12 @@ def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
                 needs_refresh = True
         except ValueError:
             pass
+    if provider == 'threads' and token:
+        # Elle eklenen belirtecin süresi yazılı değildir; "dolmamış" sayılırsa altmış gün sonra sessizce ölür. Meta yirmi dört
+        # saatten genç belirteci yenilemez. Başarısız deneme altı saat yinelenmez (belirteç o arada geçerlidir).
+        if not exp_str:
+            needs_refresh = _gecti(row['last_refreshed'], hours=24)
+        needs_refresh = needs_refresh and (not row['last_error'] or _gecti(row['updated'], hours=6))
 
     if needs_refresh and provider == 'threads' and token:
         # Threads uzun ömürlü belirteci (60 gün) süresi dolmadan kendini yeniler; istemci sırrı gerekmez.
@@ -455,7 +471,10 @@ def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
             except Exception as exc:
                 db.execute('UPDATE social_accounts SET last_error=?,updated=? WHERE id=?',
                            (str(exc)[:300], studio.stamp(), row['id']))
-                raise ConnectionRequired(f"{row['label']} oturumu yenilenemedi. Hesabı yeniden bağla.") from None
+                gone = ConnectionRequired(f"{row['label']} oturumu yenilenemedi. Hesabı yeniden bağla.")
+                # Sağlayıcı reddetmediyse (ağ yok, 5xx) oturum ölmüş sayılmaz; çağıran bekleyip yeniden dener.
+                gone.gecici = isinstance(exc, OSError) and not (isinstance(exc, HTTPError) and exc.code < 500)
+                raise gone from None
 
     if not token:
         raise ConnectionRequired(f"{row['label']} oturumu eksik. Hesabı yeniden bağla.")
@@ -489,6 +508,12 @@ def refresh_due_accounts(database, data_dir, *, requester=None):
         except Exception:
             pass
     return refreshed
+
+
+def return_address(provider, port):
+    """İzin ekranının döneceği adres. Meta şifresiz dönüşü yalnız `localhost` adına kabul eder (geliştirme kipi); ötekilerde kayıtlı
+    adres 127.0.0.1'dir. İkisi de bu cihazdır."""
+    return f"http://{'localhost' if provider == 'instagram' else '127.0.0.1'}:{port}/oauth/callback"
 
 
 def oauth_start_platform(data):
@@ -583,9 +608,13 @@ def _fetch_profile(provider, access_token, page_id='', profile_reader=None):
         import social_posts
         pid = page_id
         if not pid:
-            pages = _http_get_json('https://graph.facebook.com/v24.0/me/accounts', token=access_token).get('data', [])
-            if pages:
-                pid = str(pages[0]['id'])
+            pages = _http_get_json('https://graph.facebook.com/v24.0/me/accounts', token=access_token,
+                                   params={'fields': 'id,name,instagram_business_account'}).get('data', [])
+            linked = [p for p in pages if p.get('instagram_business_account')]
+            if not linked:
+                raise ValueError('Instagram hesabına bağlı Facebook Sayfasını göremedim. “Bağla”ya yeniden bas; izin ekranında hem '
+                                 'Sayfayı hem Instagram hesabını (işletme portföyündeyse portföyü de) seç.')
+            pid = str(linked[0]['id'])
         acc = social_posts.read_account(social_posts.INSTAGRAM, access_token, pid)
         return {'account_id': acc['id'], 'label': acc['label'], 'handle': acc['label'], 'page_id': pid}
     if provider == 'tiktok':
@@ -601,6 +630,12 @@ def _fetch_profile(provider, access_token, page_id='', profile_reader=None):
 
 def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=None):
     """Complete 1-click platform OAuth callback and persist encrypted tokens."""
+    return oauth_save(db, data_dir, oauth_exchange(data, exchanger=exchanger, profile_reader=profile_reader))
+
+
+def oauth_exchange(data, *, exchanger=None, profile_reader=None):
+    """Dönüşün ağ kısmı: kodu belirtece çevirir, hesabı okur. Veritabanına dokunmaz; kilit ağ beklerken tutulmaz (32).
+    Döner: ``save_account`` alanları."""
     state = studio.field(data, 'state', 80)
     code = studio.field(data, 'code', 2000)
     with LOCK:
@@ -665,8 +700,7 @@ def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=
             pass
 
     prof = _fetch_profile(provider, access_token, page_id=pending['page_id'], profile_reader=profile_reader)
-    saved = save_account(
-        db, data_dir,
+    return dict(
         provider=provider,
         account_id=prof['account_id'],
         label=prof['label'],
@@ -682,13 +716,13 @@ def oauth_finish_platform(db, data_dir, data, *, exchanger=None, profile_reader=
         remember=pending['remember'],
         scopes=str((token_data or {}).get('scope') or (cfg['scopes'] if provider == 'threads' else '')),
     )
+
+
+def oauth_save(db, data_dir, got):
     return {
         'connected': True,
-        'account': saved,
-        'access_token': access_token,
-        'refresh_token': refresh_token,
-        'client_id': pending['client_id'],
-        'client_secret': pending['client_secret'],
+        'account': save_account(db, data_dir, **got),
+        **{key: got[key] for key in ('access_token', 'refresh_token', 'client_id', 'client_secret')},
     }
 
 
@@ -703,9 +737,10 @@ def oauth_callback_html(database, data_dir, params, *, on_connected=None):
         msg = 'Eksik OAuth state veya code parametresi.'
     else:
         try:
+            got = oauth_exchange({'state': state, 'code': code})
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
-                done = oauth_finish_platform(db, data_dir, {'state': state, 'code': code})
+                done = oauth_save(db, data_dir, got)
             if on_connected:
                 on_connected(done)
             ok = True

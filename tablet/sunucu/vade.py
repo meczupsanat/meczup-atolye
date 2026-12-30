@@ -254,17 +254,94 @@ def from_delivery(db, job, note, *, root=None, asset=None, now=None):
     if job['room'] not in ROOMS:
         return clean if items else note
     _, in_file = strip(_asset_text(root, asset))
-    opened = []
+    wanted = []
     for content in [*items, *in_file][:5]:
         fields = parse(content, now)
         if None in (fields['kind'], fields['amount'], fields['due']) or not fields['counterparty']:
             continue  # biri belli değil: kayıt açılmaz (ajan kuralı da böyle)
-        identity, new = create(db, job['work'], fields, document=asset)
-        if new:
-            opened.append((identity, fields))
+        wanted.append(fields)
+    if not wanted:
+        return clean
+    opened, changed = _record(db, job, wanted, asset)
     if opened:
         _announce(db, job, opened)
+    if changed:
+        _announce_change(db, job, changed)
     return clean
+
+
+_ALAN = ('kind', 'counterparty', 'amount', 'due', 'currency')
+
+
+def _record(db, job, wanted, asset):
+    """B13: aynı işin düzeltilmiş teslimi eski kaydı günceller, ikincisini açmaz. Sahibin sildiği, kapattığı ya da
+    iptal ettiği kayda dokunulmaz ve yerine yenisi açılmaz. Döner: ([yeni açılan], [güncellenen])."""
+    db.execute('CREATE TABLE IF NOT EXISTS vade_teslim(job TEXT NOT NULL, sira INTEGER NOT NULL, payment TEXT NOT NULL, '
+               'alanlar TEXT NOT NULL, PRIMARY KEY(job, sira))')
+    held = [dict(r) for r in db.execute('SELECT * FROM vade_teslim WHERE job=? ORDER BY sira', (job['id'],))]
+    left, opened, changed = [], [], []
+
+    def key(fields):
+        return json.dumps([fields[k] for k in _ALAN], ensure_ascii=False)
+
+    for fields in wanted:  # değişmeyenler
+        same = next((h for h in held if h['alanlar'] == key(fields)), None)
+        if same:
+            held.remove(same)
+        else:
+            left.append(fields)
+    for fields in left:
+        old = held.pop(0) if held else None
+        before = db.execute('SELECT * FROM work_payments WHERE id=?', (old['payment'],)).fetchone() if old else None
+        if not old:
+            identity, new = create(db, job['work'], fields, document=asset)
+            place = db.execute('SELECT COALESCE(MAX(sira),0)+1 FROM vade_teslim WHERE job=?', (job['id'],)).fetchone()[0]
+            db.execute('INSERT INTO vade_teslim VALUES(?,?,?,?)', (job['id'], place, identity, key(fields)))
+            if new:
+                opened.append((identity, fields))
+            continue
+        done = db.execute('UPDATE work_payments SET kind=?,counterparty=?,amount=?,due=?,currency=?,document=? WHERE id=? '
+                          'AND settled IS NULL AND cancelled IS NULL',
+                          (*(fields[k] for k in _ALAN), asset, old['payment'])).rowcount
+        db.execute('UPDATE vade_teslim SET alanlar=? WHERE job=? AND sira=?', (key(fields), job['id'], old['sira']))
+        if done:
+            changed.append((old['payment'], fields, {k: before[k] for k in _ALAN}))
+    for old in held:  # düzeltilmiş teslimde artık yok
+        db.execute('UPDATE work_payments SET cancelled=? WHERE id=? AND settled IS NULL AND cancelled IS NULL',
+                   (studio.stamp(), old['payment']))
+        db.execute('DELETE FROM vade_teslim WHERE job=? AND sira=?', (job['id'], old['sira']))
+    return opened, changed
+
+
+def _announce_change(db, job, changed):
+    import chain_voice
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meczup_conversation'").fetchone():
+        return
+    import sohbet_eylem
+    title = studio.work_row(db, job['work'])['title']
+    if not chain_voice.post(db, 'vade-degisti:' + ','.join(i + _describe(f) for i, f, _ in changed), f'{title}: vade '
+                            'kaydını düzeltmene göre yeniledim: ' + '; '.join(_describe(f) for _, f, _ in changed) + '.'):
+        return
+    sohbet_eylem.remember(db, 'meczup', sohbet_eylem._latest_turn(db, 'meczup'), [
+        {'kind': 'payment', 'work': job['work'], 'content': _describe(old), 'state': 'done',
+         'undo': {'kind': 'payment_fields', 'id': identity, 'fields': old}} for identity, _, old in changed])
+
+
+def restore_fields(db, identity, fields):
+    """"Geri al": düzeltmeyle yenilenen kayıt önceki tutarına ve gününe döner."""
+    return bool(db.execute('UPDATE work_payments SET ' + ','.join(k + '=?' for k in _ALAN) + ' WHERE id=?',
+                           (*(fields[k] for k in _ALAN), identity)).rowcount)
+
+
+def job_removed(db, jobs):
+    """İş silindi: onun açtığı, kapanmamış vade kayıtları iptal olur. Döner: iptal edilenler (geri alınabilsin diye)."""
+    if not jobs or not db.execute("SELECT 1 FROM sqlite_master WHERE name='vade_teslim'").fetchone():
+        return []
+    marks = ','.join('?' * len(jobs))
+    ids = [r[0] for r in db.execute('SELECT p.id FROM vade_teslim v JOIN work_payments p ON p.id=v.payment '
+                                    f'WHERE v.job IN ({marks}) AND p.settled IS NULL AND p.cancelled IS NULL', jobs)]
+    db.executemany('UPDATE work_payments SET cancelled=? WHERE id=?', [(studio.stamp(), i) for i in ids])
+    return ids
 
 
 def _announce(db, job, opened):

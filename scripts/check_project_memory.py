@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import ast
+import datetime
+import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -11,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ERRORS: list[str] = []
+STALE_DAYS = 7  # updated_at son commit'ten en çok bu kadar uzak olabilir
 
 
 def check(ok: bool, message: str) -> None:
@@ -56,6 +60,79 @@ def check_staleness(state: dict, current: dict) -> None:
         check(branch in (ROOT / record).read_text(encoding="utf-8"), "release record names the working branch")
     nxt = str(state.get("next_action") or "")
     check(bool(re.search(r"\bS[0-9]+\b|\bD[0-9]+\b|kabul|imza", nxt)), "next_action names a concrete step")
+
+
+def _date(value) -> datetime.date | None:
+    try:
+        return datetime.date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _git(*args: str) -> str | None:
+    try:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True, timeout=15,
+                              text=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def python_test_count() -> int | None:
+    """CI'nin keşfiyle aynı sayı (testler koşmaz, ~1 sn). Eksik paketli ortamda None: sayı güvenilir değildir."""
+    code = ("import unittest as u; l=u.TestLoader(); s=l.discover('test'); "
+            "print('SAYI', s.countTestCases(), len(l.errors))")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(["sunucu", "test"]), "PYTHONDONTWRITEBYTECODE": "1"}
+    try:
+        out = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "tablet", env=env, capture_output=True,
+                             text=True, timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.search(r"SAYI (\d+) (\d+)", out)
+    return int(found.group(1)) if found and found.group(2) == "0" else None
+
+
+def screen_counts() -> dict[str, int]:
+    spec = importlib.util.spec_from_file_location("ekran_envanteri", ROOT / "scripts/ekran_envanteri.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return {"ekran": len(module.inventory()), **module.budget()}
+
+
+def check_facts(state: dict, current: dict) -> None:
+    """L16: elle yazılan sayılar, tarih ve kurulu sürüm gerçekle karşılaştırılır (12 Aralık'ta donmuş kayıt geçmişti)."""
+    counts = (current.get("tests") or {}).get("counts") or {}
+    actual = {"browser": len(list((ROOT / "tablet/test").glob("*browser.cjs"))), **screen_counts()}
+    python = python_test_count()
+    if python is None:
+        print("WARN: Python tests cannot be discovered here (missing packages); test count skipped")
+    else:
+        actual["python"] = python
+    for key, value in actual.items():
+        check(counts.get(key) == value, f"project-state tests.counts.{key} is {counts.get(key)}, repository has {value}")
+
+    updated = _date(state.get("updated_at"))
+    check(updated is not None, "updated_at is an ISO date")
+    installed = current.get("installed_on_device") or {}
+    name, code, day = installed.get("version"), installed.get("version_code"), _date(installed.get("date"))
+    check(isinstance(name, str) and file_exists(f"docs/surumler/{name}.md"),
+          f"installed_on_device.version is an exact version with a release record: {name}")
+    check(type(code) is int and code <= int(current.get("version_code") or 0),
+          "installed version code is not ahead of the source")
+    check(day is not None and updated is not None and day <= updated, "installed_on_device.date is not after updated_at")
+    same = (name, code) == (current.get("version"), current.get("version_code"))
+    accepted = (current.get("user_device_acceptance") or {}).get("installed_and_opened")
+    check(accepted is same, "user_device_acceptance.installed_and_opened agrees with installed_on_device")
+
+    sha = current.get("last_verified_source_commit")
+    check(isinstance(sha, str) and bool(re.fullmatch(r"[a-f0-9]{7,40}", sha)), "last_verified_source_commit is a commit SHA")
+    head_day = _date((_git("log", "-1", "--format=%cs") or "").strip())
+    if updated and head_day:
+        check(abs((head_day - updated).days) <= STALE_DAYS,
+              f"updated_at ({updated}) is within {STALE_DAYS} days of the last commit ({head_day})")
+    # Sığ kopyada (Android işi) commit bulunmayabilir; tam geçmişte bu dalın geçmişinde olmalı.
+    if isinstance(sha, str) and _git("rev-parse", "--is-shallow-repository") == "false":
+        check(_git("merge-base", "--is-ancestor", sha, "HEAD") is not None,
+              f"last_verified_source_commit {sha} is in this history")
 
 
 def main() -> int:
@@ -134,6 +211,7 @@ def main() -> int:
               "source commit is full SHA")
     check(file_exists(current.get("open_acceptance", "")), "next acceptance task has a file")
     check_staleness(state, current)
+    check_facts(state, current)
     check(bool(state.get("next_action")), "one concrete next action is defined")
 
     try:

@@ -8,7 +8,8 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sunucu'))
 import atolye
-import paper_portfolio
+import finance_desk
+import sanal_portfoy
 import test_workflow_operations as fixtures
 
 
@@ -55,24 +56,25 @@ class CapabilityRecordsTest(unittest.TestCase):
         with atolye.database() as db:
             saved = json.loads(db.execute('SELECT result FROM strategy_test').fetchone()[0])
         self.assertEqual(saved, report)
-        market = {'price':'100','bid':'99','ask':'101','fresh':True,'observed':atolye.now()}
-        trade = {'id':'a' * 32,'work':self.work,'symbol':'BTC-USD','side':'Alış','quantity':'1'}
-        with patch.object(paper_portfolio, 'quote', return_value=market) as quote:
-            self.api('/api/sanal-islem', trade)
-            self.api('/api/sanal-islem', trade)
-            quote.assert_called_once()
-            self.fixture.rejected('/api/sanal-islem', {**trade,'id':'b' * 32,'side':'Satış','quantity':'2'})
-        book = self.api('/api/sanal-portfoy?' + urlencode({'work':self.work}))
-        self.assertEqual(book['cash'], paper_portfolio.START_CASH - 10100)
+        # L18 (K15): sanal işlem tek portföye; esere bağlı değil, fiyat Atölye'nin kayıtlı serisinden.
+        with atolye.database() as db:
+            finance_desk.initialize(db)
+            finance_desk.store_series(db, {'BTC': {'2026-01-10': 100.0}})
+        atolye.chat_trade('', 'al BTC 1')
+        with self.assertRaises(ValueError):
+            atolye.chat_trade('', 'sat BTC 2')
+        with atolye.database() as db:
+            book = sanal_portfoy.state(db)
+        self.assertEqual(book['cash_cents'], sanal_portfoy.START_CENTS - 10000 - book['cost_cents'])
         self.assertEqual(len(book['trades']), 1)
-        self.assertEqual(book['positions'][0]['quantity'], 100000000)
+        self.assertEqual(book['positions'][0]['units'], '1')
 
     def test_private_context_must_match_preview_before_model_call(self):
         self.enterContext(patch.object(atolye, 'API_KEY', 'local-test-key'))
         asset = self.fixture.asset('deneme-ozel.txt', 'Yalnız test için özel metin.'.encode())
         scope = {'work':self.work,'room':'Müzisyen','agent':'Müzisyen'}
         self.api('/api/hafiza', {**scope,'kind':'Karar','note':'Deneme akustik tercihi.'})
-        payload = {**scope,'message':'Deneme tercihimi değerlendir.','assets':[asset], 'mode':'gemini',
+        payload = {**scope,'message':'Deneme tercihim sence nasıl olmuş?','assets':[asset], 'mode':'gemini',
                    'model':'hafif','include_memory':True,'include_history':False}
         preview = self.api('/api/sohbet-onizle', payload)
         self.assertIn('özel metin', preview['prompt'])

@@ -28,7 +28,7 @@ RULES = [
     ("chat-workspace.js", r"Talimata çevir|^Derle$", "Seçilen mesajları talimata çevirip işi başlatır", EVET, M, "Zaten sohbetin içinde; “şu üç mesajı iş yap” diye söylenebilir (M17-A3)."),
     ("chat-workspace.js", r"action\.label", "Mesaj altı simgeleri (kopyala, alıntıla, talimata çevir…)", KISMEN, M, "Talimata çevirme söylenebilir; kopyala/alıntı sahibin kendi kullanımı."),
     ("meczup-dialogue.js", r"Meczup’a sohbet mesajı gönder", "Meczup'a mesaj gönderir", HAYIR, "—", "Söylemenin kendisi bu düğme."),
-    ("meczup-dialogue.js", r"^🎙$", "Sesle mesaj (konuşmayı yazıya çevirir)", HAYIR, "—", "Söylemenin sesli yolu."),
+    ("meczup-dialogue.js", r"^Sesle söyle$", "Sesle mesaj (konuşmayı yazıya çevirir)", HAYIR, "—", "Söylemenin sesli yolu."),
     ("meczup-dialogue.js", r"^Dosya ekle$", "Sohbete dosya ekler (📎)", HAYIR, "—", "Dosyayı yalnız sahip seçebilir (cihazdaki dosya)."),
     ("meczup-dialogue.js", r"◉", "Sohbetin bağlı olduğu eseri gösterir / değiştirir", EVET, M, "“Bundan sonra Tecrit üzerine konuşalım” denebilir; Meczup bağlamı kendisi değiştirir."),
     ("meczup-dialogue.js", r"Son eser|Yeni eser / araştırma", "Sohbet bağlamını son esere / yeni esere çevirir", EVET, M, "Eser adıyla söylenir; tek satır soru zaten sohbette."),

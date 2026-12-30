@@ -40,6 +40,8 @@ Sahibin paylaştığı 4 X gönderisi incelendi. Ajan kurma rehberi özetinden "
 
 ## 4. Yol haritası (tek liste)
 
+> **25 Aralık'taki durum.** Aşağısı 13 Aralık'ın kaydıdır; yapılanlar burada işaretlidir. Kodda: 1–11, 13, 17 (Dİ-5 kod biçimi dışında), 19–29, 34–40. Cihaz bekleyen: 12, 14, 15. Sahipte: 16'nın Private kısmı, 18. Açık: 30–32 ve Dİ-5. 33 yalnız fikirdir. Kurulum sürümü 0.87-test.2 oldu ([sürüm kaydı](../surumler/0.87-test.2.md)); sıra artık [22 Aralık incelemesinde](2026-12-22-butun-ve-eksikler.md).
+
 Sahip: "hepsini yapacağız." Büyüklük: küçük = bir çalışma oturumu, orta = 1–2 gün, büyük = birkaç gün. Her adımdan sonra sahip yeni APK'yı kurup ekrana bakar; "tamam" ölçütü o ekranda hata, boş pencere ya da yarım cümle kalmaması.
 
 ### A. Düzeltmeler
@@ -117,4 +119,4 @@ Sahip: "evet önerdiğin yoldan gidelim." İlk 5 düzeltme (1–5) bitince ekran
 
 ## 6. Sıradaki adım
 
-İlk düzeltmelere `main`den ve tabletteki uygulamadan bağımsız ayrı bir dalda başlamak sahibin "evet"ini bekliyor. Depo düzeni ("uygula") yol haritasının 16. maddesinde, düzeltmeler ve kabulden sonra yapılır.
+*(Geçti: sahibin evetiyle 13–15 Aralık'ta yapıldı; bugünkü sıra [22 Aralık incelemesinde](2026-12-22-butun-ve-eksikler.md).)* İlk düzeltmelere `main`den ve tabletteki uygulamadan bağımsız ayrı bir dalda başlamak sahibin "evet"ini bekliyor. Depo düzeni ("uygula") yol haritasının 16. maddesinde, düzeltmeler ve kabulden sonra yapılır.

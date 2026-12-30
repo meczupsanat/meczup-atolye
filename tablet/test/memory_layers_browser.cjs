@@ -1,4 +1,4 @@
-// S5/S6: first-open strip -> review starting memory -> exclude one -> load -> one-tap revoke.
+// S5/S6/B6: başlangıç kararları kendiliğinden yüklü, şerit yok; Hafıza'da tek dokunuşla geri alınır.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
 (async()=>{
@@ -23,22 +23,15 @@ finally:fx.doCleanups()
   await page.route('**/*',route=>new URL(route.request().url()).origin===info.url?route.continue():route.abort());
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
-  const strip=page.locator('#memory-seed-strip button');
-  await strip.waitFor();assert.match(await strip.textContent(),/17 karar/);
-  if(process.env.MEMORY_SHOTS)await page.screenshot({path:process.env.MEMORY_SHOTS+'/1-serit.png'});
-  await strip.click();
-  const card=page.locator('.memory-seed');await card.waitFor();
-  assert.equal(await card.locator('input[type=checkbox]').count(),17);
-  await card.locator('input[data-seed="17"]').uncheck();
-  if(process.env.MEMORY_SHOTS)await page.screenshot({path:process.env.MEMORY_SHOTS+'/2-baslangic.png'});
-  await card.getByRole('button',{name:'Seçilenleri onaylı karar olarak yükle'}).click();
-  const heading=page.locator('.memory-section h3').filter({hasText:/^Kararlar/});
-  await page.waitForFunction(()=>[...document.querySelectorAll('.memory-section h3')].some(h=>h.textContent.startsWith('Kararlar · 16 geçerli')));
+  await page.waitForTimeout(1500);
   assert.equal(await page.locator('#memory-seed-strip').count(),0);
+  await page.evaluate(()=>{const panel=studioSection('Meczup’un Hafızası');panel.append(renderMemorySection({untitled:true}));});
+  const heading=page.locator('.memory-section h3').filter({hasText:/^Kararlar/});
+  await page.waitForFunction(()=>[...document.querySelectorAll('.memory-section h3')].some(h=>h.textContent.startsWith('Kararlar · 17 geçerli')));
   const first=page.locator('.memory-decision.memory-active').first();
   await first.getByRole('button',{name:'Geri al'}).click();
   await page.waitForFunction(()=>document.querySelectorAll('.memory-decision.memory-revoked').length===1);
-  assert.match(await heading.textContent(),/15 geçerli/);
+  assert.match(await heading.textContent(),/16 geçerli/);
   if(process.env.MEMORY_SHOTS)await page.screenshot({path:process.env.MEMORY_SHOTS+'/3-kararlar.png',fullPage:false});
   assert.deepEqual(errors,[]);
   console.log('memory layers browser ok');

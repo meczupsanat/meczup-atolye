@@ -238,6 +238,8 @@ Eşik’in izinli bir kesitinde Türkçe ve seçilen ikinci dil için doğrulanm
 
 ## GEL-023-08 · Alt sohbet alanı ve kalıcı çoklu sohbet pencereleri
 
+*(Yer kararı geçti: harita ana ekran, sohbet onun üstünde taşınabilir pencere; bkz. [0.87-test.1](../surumler/0.87-test.1.md) L20.)*
+
 **22 Kasım 2026 kullanıcı bildirimi ve kararı** Kullanıcı doğrudan ajanla konuşmak istediğinde boş pencere ve `item is not defined` hatası görüyor. Üstteki Meczup’la konuş girişi çok büyük, çok sayıda talimat/plan düğmesi içeren pencere açıyor. Kullanıcı mevcut alt sohbet alanından bütün sohbeti yürütmek, gerektiğinde boyutunu değiştirmek ve aynı anda birkaç oda/ajanla konuşmak istiyor.
 
 **Durum** Kullanıcı ekranındaki kök neden kaynakta düzeltildi. Çoklu sohbet ve yeni arayüzün gerçek Chromium doğrulaması üstteki kaynak kayıtlarında vardır. Fiziksel MatePad/klavye kabulü açık. Ekran görüntüleri kullanıcının özel dosyalarında kalır. GitHub kaydı hata metnini ve gerekli davranışları içerir.

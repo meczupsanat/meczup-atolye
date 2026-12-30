@@ -6,6 +6,7 @@ from datetime import datetime,timedelta,timezone
 from unittest.mock import patch
 from urllib.error import HTTPError
 
+import araclar
 import atolye
 import episode_package
 import episode_promotion
@@ -20,6 +21,7 @@ from test_gel022 import identity
 
 class PromotionProductionTests(unittest.TestCase):
     def setUp(self):
+        araclar.gerek('ffmpeg')
         self.ep=fixtures.EpisodePackageTests();self.ep.setUp();self.addCleanup(self.ep.doCleanups)
         self.fx=self.ep.fx;self.work=self.fx.work;self.calls=[]
         with atolye.database() as db:db.execute('UPDATE works SET rooms=? WHERE id=?',(json.dumps(list(atolye.studio.ROOMS)),self.work))

@@ -37,18 +37,21 @@ class ScheduleWatchTests(unittest.TestCase):
     def _check(self, now, password_set=True):
         return schedule_watch.check(self.db, now=now, tz=TZ, password_set=password_set, post=self._post)
 
+    def _beat(self, t, db=None):
+        schedule_watch.beat(db or self.db, t, saat=(t.timestamp(), 0))  # cihaz uyudu, süreç aynı (öteki nedenler: test_t4_saatli_is)
+
     def _beats(self, start, end, every=timedelta(minutes=5)):
         t = start
         while t <= end:
-            schedule_watch.beat(self.db, t)
+            self._beat(t)
             t += every
 
     def test_sleeping_tablet_missed_backup_is_said_once_with_reason(self):
         self._beats(_at(5, 20), _at(5, 23))           # akşam uyanık
-        schedule_watch.beat(self.db, _at(6, 7, 30))   # sabah uyandı: 23:00 → 07:30 boşluk
+        self._beat(_at(6, 7, 30))   # sabah uyandı: 23:00 → 07:30 boşluk
         found = self._check(_at(6, 7, 31))
         self.assertEqual([m['job'] for m in found], ['gece-yedegi'])
-        self.assertEqual(self.posts[0][1], 'Dün gece yedek alınmadı · tablet uykudaydı ya da Atölye kapalıydı. Bu gece yeniden denerim.')
+        self.assertEqual(self.posts[0][1], 'Dün gece yedek alınmadı · tablet uykudaydı. Bu gece yeniden denerim.')
         self.assertEqual(self._check(_at(6, 7, 40)), [])  # aynı gün ikinci kez söylenmez
         self.assertEqual(len(self.posts), 1)
 
@@ -73,7 +76,7 @@ class ScheduleWatchTests(unittest.TestCase):
 
     def test_missed_finance_report_after_grace(self):
         self._beats(_at(6, 7), _at(6, 7, 30))
-        schedule_watch.beat(self.db, _at(6, 10, 30))
+        self._beat(_at(6, 10, 30))
         self.db.execute('UPDATE nightly_backup SET last_ok=?', (_at(6, 2).isoformat(),))
         self.assertEqual(self._check(_at(6, 9)), [])  # 10:00'dan önce bekler
         found = self._check(_at(6, 10, 30))

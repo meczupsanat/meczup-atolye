@@ -6,6 +6,7 @@ must include this exact snapshot in their existing consent preview.
 import hashlib
 import json
 import re
+import sqlite3
 import unicodedata
 
 import workspace_tools as studio
@@ -55,19 +56,23 @@ def _fts_scores(db, records, query):
     tokens = [t for t in terms(query) if not t.startswith('@') and re.fullmatch(r'[a-z0-9_]{3,}', t)]
     if not tokens or not records:
         return {}
+    # Dizin ayrı bir bellek bağlantısında kurulur: `db`ye geçici tablo yazmak bile işlem açar, araya başka bir kayıt girerse
+    # ardından gelen yazma "database is locked" ile düşerdi.
+    index = sqlite3.connect(':memory:')
     try:
-        db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.temp_memory_fts USING fts5(id UNINDEXED, body)")
-        db.execute("DELETE FROM temp.temp_memory_fts")
-        db.executemany(
-            "INSERT INTO temp.temp_memory_fts(id, body) VALUES (?,?)",
+        index.execute("CREATE VIRTUAL TABLE memory_fts USING fts5(id UNINDEXED, body)")
+        index.executemany(
+            "INSERT INTO memory_fts(id, body) VALUES (?,?)",
             [(r['id'], folded(' '.join(str(r.get(k, '')) for k in ('note', 'title', 'message', 'answer')))) for r in records])
         match_expr = ' OR '.join(f'"{t}"*' for t in tokens[:12])
-        rows = db.execute(
-            "SELECT id, bm25(temp_memory_fts) AS score FROM temp.temp_memory_fts WHERE temp_memory_fts MATCH ?",
+        rows = index.execute(
+            "SELECT id, bm25(memory_fts) AS score FROM memory_fts WHERE memory_fts MATCH ?",
             (match_expr,)).fetchall()
         return {row[0]: round(1.0 + max(0.0, -float(row[1])), 4) for row in rows}
     except Exception:
         return {}
+    finally:
+        index.close()
 
 
 def rank(records, query, *, limit=18, aliases=(), fts_scores=None):

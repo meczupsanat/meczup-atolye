@@ -18,7 +18,7 @@ async function kurguReadFile(control, json = false) {
 }
 
 function kurguSubtitleControls(work, jobs, refresh) {
-  const section = companyDetails('KURGU-02 · Zamanlanmış altyazı');
+  const section = companyDetails('Zamanlanmış altyazı');
   section.append(element('p', 'Doğruladığın döküm ses enerjisine hizalanır. Otomatik konuşma tanıma yapılmaz; kredi ve dış servis kullanılmaz. Her konuşma aralığı ayrı paragraf olmalı.'));
   section.append(element('p', 'Uzun bir WAV kaydından en çok 120 saniyelik giriş ve çıkış aralığı seçebilirsin.'));
   const approved = kurguApprovedSources(jobs);
@@ -42,7 +42,7 @@ function kurguSubtitleControls(work, jobs, refresh) {
     const signature = JSON.stringify(payload);
     if (pending?.signature !== signature) pending = {signature,request_id:newRequestId()};
     const result = await api('/api/ajan-kurgu02', {...payload,request_id:pending.request_id});
-    notify(result.report.status === 'Hazır' ? 'KURGU-02 kaydedildi; bağımsız değerlendirme bekliyor.' : result.report.error, result.report.status !== 'Hazır');
+    notify(result.report.status === 'Hazır' ? 'Altyazı kaydedildi; bağımsız değerlendirme bekliyor.' : result.report.error, result.report.status !== 'Hazır');
     await refresh();
   });
   transcriptFile.addEventListener('change', () => studioAction(form.action, async () => { transcript.value = await kurguReadFile(transcriptFile) || ''; }));
@@ -74,7 +74,7 @@ function kurguMediaResult(run, work) {
 async function kurguPreview(report,panel,sourceRun,workId) {
   const existing=panel.querySelector('.kurgu-preview');if(existing){existing.scrollIntoView();return;}
   const output=report.outputs.find(file=>file.name.endsWith('.wav'));
-  const response=await fetch(queryPath('/api/eser-indir',{id:output.asset}),{headers:{Authorization:'Bearer '+token}});
+  const response=await sunucuyaSor(queryPath('/api/eser-indir',{id:output.asset}),{headers:{Authorization:'Bearer '+token}});
   if(!response.ok)throw new Error('Kurgu sesi açılamadı.');
   const url=URL.createObjectURL(new Blob([await response.arrayBuffer()],{type:'audio/wav'}));
   const box=element('section','','kurgu-preview'),canvas=studioControl('canvas',{width:320,height:180});
@@ -91,18 +91,18 @@ async function kurguPreview(report,panel,sourceRun,workId) {
   for(const s of report.segments)buttons.append(studioButton(s.speaker+' · '+(s.output_in_ms/1000).toFixed(2)+' sn',async()=>{audio.currentTime=s.output_in_ms/1000;draw();await audio.play();}));
   audio.addEventListener('timeupdate',draw);audio.addEventListener('seeked',draw);
   box.append(element('p','320×180 konuşmacı kartları · sesli kaba kurgu'),canvas,audio,buttons,note);
-  const exportPanel=companyDetails('KURGU-04 · Yerel WebM video denemesi · gerçek ses');
+  const exportPanel=companyDetails('Yerel WebM video denemesi · gerçek ses');
   exportPanel.append(element('p',
     'Kayıt yalnız bu cihazın WebView video kodlayıcısıyla gerçekleşir. 320×180 konuşmacı kartları + onaylı WAV kaba kurgu sesi birleştirilir. '+
-    'KURGU-07 isteğe bağlı insan doğrulamalı SRT zamanlarını gerçek video karelerine yakabilir; metin/ses eşleşmesini ASR doğrulamaz. '+
+    'Doğruladığın SRT zamanları istersen gerçek video karelerine işlenir; metin/ses eşleşmesini ASR doğrulamaz. '+
     'MP4, anime, nihai film veya doğrulanmış senkron sonucu DEĞİLDİR. Dış servis, ücret, yayın ve otomatik eser teslimi YOK.'));
   const exportStatus=element('p','', 'studio-status');
   exportStatus.setAttribute('role','status');
   const downloads=element('div','','studio-record');
   let activeRecording=null;
-  const captions=companyDetails('KURGU-07 · Gerçek videoya zaman kodlu altyazı işle · isteğe bağlı');
-  captions.append(element('p','KURGU-02 yalnız seçtiğin tek WAV dosyasını zamanlar. '+
-    'Üç konuşmacılı KURGU-03 kaba kurgusuna aktarılacak metnin zamanlarını bizzat sesin son sırasına göre düzenleyip dinleyerek kontrol et. '+
+  const captions=companyDetails('Gerçek videoya zaman kodlu altyazı işle · isteğe bağlı');
+  captions.append(element('p','Zamanlanmış altyazı yalnız seçtiğin tek WAV dosyasını zamanlar. '+
+    'Üç konuşmacılı kaba kurguya aktarılacak metnin zamanlarını bizzat sesin son sırasına göre düzenleyip dinleyerek kontrol et. '+
     'SRT sahte otomatik döküm değil; video karelerine kalıcı yazılır ve ayrı kaynak SHA-256 ile kaydedilir.'));
   const captionFile=studioControl('input',{type:'file',accept:'.srt'});
   const captionUse=studioControl('input',{type:'checkbox',checked:false});
@@ -203,7 +203,7 @@ async function kurguPreview(report,panel,sourceRun,workId) {
           {type:'application/x-subrip'}):null;
         const archival=element('div','','studio-record');
         const archiveAction=studioButton('Bu gerçek WebM videoyu eserin taslaklarına kaydet',async()=>{
-          if(!workId||!sourceRun)throw new Error('KURGU-03 eseri ve kaynak kaydı gerekli.');
+          if(!workId||!sourceRun)throw new Error('Kaba kurgunun eseri ve kaynak kaydı gerekli.');
           exportStatus.textContent='Gerçek WebM dosyası aynı esere yerel olarak aktarılıyor…';
           const uploaded=await uploadWorkAsset(workId,namedWebm);
           const captionUploaded=namedSrt?await uploadWorkAsset(workId,namedSrt):null;
@@ -241,7 +241,7 @@ async function kurguPreview(report,panel,sourceRun,workId) {
             element('strong','Dosya yüklendi; kaynak bağlantısını ayrıca onayla'),
             element('p',verified.video.name+' · '+verified.video.bytes+' bayt'),
             element('p','Sunucuda doğrulanan dosya SHA-256: '+verified.video.sha256),
-            element('p','KURGU-03 ses kaynağı SHA-256: '+verified.source.wav.sha256),
+            element('p','Kaba kurgunun ses kaynağı SHA-256: '+verified.source.wav.sha256),
             element('p','A/B/C onaylı sürüm ve dosya doğrulaması: '+Object.entries(verified.source.speakers)
               .map(([speaker,source])=>speaker+' v'+source.version).join(' · ')),
             element('p',verified.caption?
@@ -304,7 +304,7 @@ async function kurguPreview(report,panel,sourceRun,workId) {
 }
 
 function kurguRoughcutControls(work, jobs, refresh, workFiles = []) {
-  const section=companyDetails('KURGU-03 · Üç konuşmacılı kaba kurgu');
+  const section=companyDetails('Üç konuşmacılı kaba kurgu');
   section.append(element('p','Tek başına Meczup kaydından (1 kişi) çok konuşmacılı sohbetlere (1–4 kişi) kadar PCM WAV kaydını seç. Enerji/konuşma zarfından konuşma sırası çıkarılır ve uzun sessizlikler otomatik kırpılır.'));
   const approved=kurguApprovedSources(jobs);
   const localWavs=(workFiles||[]).filter(f=>!f.url&&/\.wav$/i.test(f.name||''));
@@ -313,7 +313,7 @@ function kurguRoughcutControls(work, jobs, refresh, workFiles = []) {
     ...localWavs.filter(f=>!approved.some(j=>j.versions[0].asset===f.id)).map(f=>({key:'asset:'+f.id,label:'Eser dosyası · '+f.name,ref:{asset:f.id},assetId:f.id}))
   ];
   if(quickPool.length>=1){
-    const autoBox=companyDetails('⚡ Hızlı otomatik kurgu + boşluk kesme (1–4 konuşmacı · JSON gerekmez)');
+    const autoBox=companyDetails('Hızlı otomatik kurgu + boşluk kesme (1–4 konuşmacı · JSON gerekmez)');
     autoBox.append(element('p','Tek başına Meczup (1 konuşmacı) veya birden çok konuşmacı seç; Atölye konuşma dışı uzun sessizlikleri kırpar ve gerçek WAV kurgusunu üretir.'));
     const maxSpeakers=Math.min(4,quickPool.length);
     const defaultCount=quickPool.length>=3?3:quickPool.length;
@@ -355,7 +355,7 @@ function kurguRoughcutControls(work, jobs, refresh, workFiles = []) {
         if(new Set(chosen.map(c=>c.hit.assetId)).size<count)throw new Error('Her konuşmacı için farklı bir WAV dosyası seç.');
         const sources=chosen.map(c=>({speaker:c.speaker,...c.hit.ref}));
         const result=await api('/api/ajan-kurgu03',{work:work.id,sources,auto_plan:true,trim_silences:trimBox.checked,request_id:newRequestId()});
-        notify(result.report.status==='Hazır'?'Otomatik KURGU-03 ve sessizlik kırpma kaydedildi.':result.report.error,result.report.status!=='Hazır');
+        notify(result.report.status==='Hazır'?'Otomatik kaba kurgu ve sessizlik kırpma kaydedildi.':result.report.error,result.report.status!=='Hazır');
         await refresh();
       })
     );
@@ -393,7 +393,7 @@ function kurguRoughcutControls(work, jobs, refresh, workFiles = []) {
     const payload={work:work.id,sources,plan:await kurguReadFile(planFile,true)},signature=JSON.stringify(payload);
     if(pending?.signature!==signature)pending={signature,request_id:newRequestId()};
     const result=await api('/api/ajan-kurgu03',{...payload,request_id:pending.request_id});
-    notify(result.report.status==='Hazır'?'KURGU-03 kaydedildi; bağımsız değerlendirme bekliyor.':result.report.error,result.report.status!=='Hazır');await refresh();
+    notify(result.report.status==='Hazır'?'Kaba kurgu kaydedildi; bağımsız değerlendirme bekliyor.':result.report.error,result.report.status!=='Hazır');await refresh();
   });
   for(const [speaker,picker] of Object.entries(pickers))form.form.append(studioField('Konuşmacı '+speaker+' onaylı WAV',picker));
   form.form.append(studioField('Kaba kurgu planı JSON',planFile),preflight,form.action);section.append(form.form);return section;

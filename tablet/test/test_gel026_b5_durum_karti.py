@@ -60,7 +60,7 @@ class B5StatusCardTest(unittest.TestCase):
         with atolye.database() as db:
             room_files.stage_for_agent(db, root, self.work, 'Redaktör', 'Redaktör')
             self.assertTrue((room_files.pool_folder(root, 'Eşik') / 'DURUM.md').is_file())
-            self.assertTrue((root.parent / 'Odalar' / 'Yazı Atölyesi' / 'DURUM.md').is_file())
+            self.assertTrue((root.parent / 'Meczup Havuzu' / 'Odalar' / 'Yazı Atölyesi' / 'DURUM.md').is_file())
             prompt = atelier_hierarchy._specialist_prompt(
                 db, self.work, {'room': 'Redaktör', 'agent': 'Redaktör', 'title': 'Metin', 'focus': 'Tanıtım'},
                 'Tanıtım metni yaz', 0, 1, root=root)

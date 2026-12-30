@@ -11,7 +11,9 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import autonomy_policy
+import workspace_tools as studio
 import personal_runtime
 import test_workflow_operations as fixtures
 from test_gel022 import identity
@@ -59,8 +61,10 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             self.assertEqual(t2_ok['tier'], 2)
             self.assertEqual(t2_ok['decision'], 'auto')
 
-            # Tier 2 over work cap -> owner approval required!
-            t2_over = autonomy_policy.classify_action(db, 'paid_model_call', work=self.work, cost_micros=2_500_000)
+            # L5 (soru 7): eser başı tavan kalktı; yalnız aylık tavan aşılınca sahip onayı.
+            t2_work = autonomy_policy.classify_action(db, 'paid_model_call', work=self.work, cost_micros=2_500_000)
+            self.assertEqual(t2_work['tier'], 2)
+            t2_over = autonomy_policy.classify_action(db, 'paid_model_call', work=self.work, cost_micros=5_500_000)
             self.assertEqual(t2_over['tier'], 3)
             self.assertEqual(t2_over['decision'], 'owner_required')
 
@@ -75,8 +79,11 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             self.assertEqual((suno['tier'], suno['decision']), (2, 'auto'))
 
             # K4 Ek B: Routine comment -> Meczup approves; Political/Sensitive -> NEVER banned, routed to owner!
-            routine = autonomy_policy.classify_action(db, 'routine_comment_reply', text='Çok güzel olmuş, emeğinize sağlık!')
+            routine = autonomy_policy.classify_action(db, 'routine_comment_reply', text='Çok güzel olmuş, emeğinize sağlık!', din='yok')
             self.assertEqual(routine['decision'], 'meczup_approved')
+            # A8: yanıta bakılmadıysa rutin olsa da sahibe gelir.
+            self.assertEqual(autonomy_policy.classify_action(
+                db, 'routine_comment_reply', text='Çok güzel olmuş, emeğinize sağlık!')['decision'], 'owner_required')
 
             political = autonomy_policy.classify_action(db, 'routine_social_post', text='Seçim gündemi ve meclis tartışmaları üzerine notlar.')
             self.assertEqual(political['sensitivity'], 'sensitive')
@@ -103,11 +110,19 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
             self.assertIn('Doğrudan K4 Katman 1', direct['reply'])
             self.assertEqual(calls, ['gemini-4-hydrogen'])
             # Sohbette elle seçilen model (ör. Carbon değil, kataloğdaki Pro) aynen kullanılır.
+            # L5 (Ö47): Pro ücretli anahtarla çalışır; anahtar yokken sohbet ücretsiz modelle sürer (429 yerine).
             self.fx.api('/api/meczup-sohbet', {
                 'mode': 'gemini', 'model': 'gemini-3.1-pro-preview',
                 'message': 'Bu ciddi bir konu, düşünerek yanıtla.', 'include_shared': False,
                 'k4_direct': True, 'request_id': identity(),
             })
+            self.assertEqual(calls[-1], 'gemini-4-hydrogen')
+            with patch.object(atolye, 'API_KEY_PAID', 'paid-key'):
+                self.fx.api('/api/meczup-sohbet', {
+                    'mode': 'gemini', 'model': 'gemini-3.1-pro-preview',
+                    'message': 'Bu ciddi bir konu, düşünerek yanıtla.', 'include_shared': False,
+                    'k4_direct': True, 'request_id': identity(),
+                })
             self.assertEqual(calls[-1], 'gemini-3.1-pro-preview')
 
             # 2. Legacy call WITHOUT k4_direct still rejects missing consent/HMAC!
@@ -121,7 +136,13 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
 
     def test_k4_work_poem_toggle_and_k13_sealed_book_leak_guard(self):
         # 3 Aralık kitap kuralı: adı kitapla ilgili eser tam metni görür (yalnız ücretli kanal),
-        # kamuya açık metinde dize sınırı sürer.
+        # kamuya açık metinde dize sınırı sürer. A9: koruma eserin adına değil, içindeki metne bakar.
+        info = self.fx.api('/api/otonomi-kurallari?work=' + self.work)
+        self.assertFalse(info['work_permission']['paid_channel_only'])
+        with atolye.database() as db:
+            db.execute('''INSERT INTO document_versions(work,version,title,body,source,author,state,review,files,created)
+                          VALUES (?,1,'Son hal',?,'{}','Meczup','Düzenleme','','[]',?)''',
+                       (self.work, 'Gece iner pencereme ağır ağır\nEşikte bekler eski bir gölge', studio.stamp()))
         info = self.fx.api('/api/otonomi-kurallari?work=' + self.work)
         self.assertTrue(info['work_permission']['allow_full_text_ai'])
         self.assertTrue(info['work_permission']['sealed_book_shield'])
@@ -209,6 +230,10 @@ class Gel025AutonomyAndK1Tests(unittest.TestCase):
                 break
 
         # 3. K4 Ek A: Single Publish + Schedule approval in one owner decision!
+        import platform_metni
+        with atolye.database() as db:  # B7: işin metni X'e sığmıyorsa oraya yazılmış metin gider, kesilmişi değil
+            platform_metni.sakla(db, direct['id'], db.execute('SELECT revision_round FROM hierarchy_chains WHERE run=?', (direct['id'],)).fetchone()[0],
+                                 {'X': 'Tek onayla zamanlı bir söz.'}, {})
         pub_time = (datetime.now(timezone.utc) + timedelta(days=2)).replace(microsecond=0).isoformat()
         approved = self.fx.api('/api/hiyerarsi-islem', {
             'action': 'decide',

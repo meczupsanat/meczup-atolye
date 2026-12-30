@@ -16,9 +16,11 @@ import secret_store
 import workspace_tools as studio
 
 KEYS={}
+BEKLE=300  # saniye: cevap tek parça gelir; evdeki bilgisayar uzun yazıyı 60 saniyede bitiremez
 ENDPOINTS={'openai':'https://api.openai.com/v1/responses',
            'anthropic':'https://api.anthropic.com/v1/messages',
            'local_openai':'http://127.0.0.1:11434/v1/chat/completions'}
+KESIK='Model cevabı yarıda kesti (çıktı sınırı doldu).'
 DOCS={'openai':'https://developers.openai.com/api/reference/resources/responses/methods/create',
       'anthropic':'https://platform.claude.com/docs/en/api/messages/create',
       'local_openai':'https://github.com/ollama/ollama/blob/main/docs/openai.md'}
@@ -72,7 +74,7 @@ def configure(db,data,data_dir=None):
         date=datetime.fromisoformat(checked)
         if date.tzinfo is None or not datetime.now(timezone.utc)-timedelta(days=30)<=date<=datetime.now(timezone.utc)+timedelta(minutes=5):
             raise ValueError('Tarife son 30 gün içinde kontrol edilmiş ve saat dilimli olmalı.')
-    maximum=data.get('max_tokens',1600)
+    maximum=data.get('max_tokens',model_usage.OUTPUT_LIMIT)  # düşünme dahil; 1600 yazıyı yarıda kesiyordu (30)
     if type(maximum) is not int or not 32<=maximum<=8192:raise ValueError('Çıktı sınırı 32–8192 token olmalı.')
     if data.get('confirmed') is not True:raise ValueError('Model, tarife ve kaynağını onayla.')
     old=db.execute('SELECT id,version FROM text_provider_configs WHERE provider=? AND model=?',(provider,model)).fetchone()
@@ -142,9 +144,11 @@ def request(config,prompt):
         payload={'model':config['model'],'messages':[{'role':'user','content':prompt}],
                  'max_tokens':config['max_tokens']}
     target_url=(config.get('endpoint_url') or '').strip() or ENDPOINTS[provider]
+    if provider=='local_openai' and not target_url.rstrip('/').endswith('/chat/completions'):
+        target_url=target_url.rstrip('/')+'/chat/completions'  # ekranın önerdiği adres `…/v1`; tek başına 404 döner
     req=urllib.request.Request(target_url,data=json.dumps(payload).encode(),headers=headers)
     try:
-        with urllib.request.build_opener(NoRedirect()).open(req,timeout=60) as response:
+        with urllib.request.build_opener(NoRedirect()).open(req,timeout=BEKLE) as response:
             raw=response.read(4*1024*1024+1)
         if len(raw)>4*1024*1024:raise ValueError('Model yanıtı sınırı aştı.')
         return json.loads(raw)
@@ -152,16 +156,20 @@ def request(config,prompt):
         raise RuntimeError('Model yanıtı güvenle alınamadı. Aynı istek otomatik yinelenmeyecek.') from None
 
 
-def call(database,identity,prompt,*,work='',subject='',expected_version=None,requester=None,maximum_approved=None):
+def call(database,identity,prompt,*,work='',subject='',expected_version=None,requester=None,maximum_approved=None,kesik_olur=False):
+    """``kesik_olur``: sohbette sınırda kesilen cevabın eldeki kısmı gösterilir; işte ve paylaşımda bitmiş sayılmaz (30)."""
     with database() as db:
         config=configuration(db,identity)
         if expected_version is not None and config['version']!=expected_version:raise ValueError('Model ayarı değişti. Yeniden önizle.')
-        if work:
-            import autonomy_policy
-            if autonomy_policy.text_protected(db,work) and not autonomy_policy.gateway_allows_book_text(config):
+        import autonomy_policy
+        if not autonomy_policy.gateway_allows_book_text(config):
+            import kitap_metni
+            if work and autonomy_policy.text_protected(db,work):
                 raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
+            if work and kitap_metni.tasiyor(db,prompt):raise ValueError(kitap_metni.YOK_KANAL)
+            if not work:prompt=kitap_metni.gizle(db,prompt)  # C6: sohbet sürer, kitabın dizeleri istemden çıkar
         cap=model_usage.budget(db,work)
-        if config['provider']!='local_openai' and not cap:raise ValueError('Bu model çağrısı için pozitif eser/genel USD bütçesi belirle.')
+        if config['provider']!='local_openai' and cap==0:raise ValueError('Bu eserin kayıtlı model sınırı sıfır.')
         maximum=0 if config['provider']=='local_openai' else bound(config,prompt)
         if maximum_approved is not None and maximum>maximum_approved:raise ValueError('Model rezervasyonu onaylı çalışma sınırını aşıyor.')
     if config['provider']=='local_openai':
@@ -169,6 +177,7 @@ def call(database,identity,prompt,*,work='',subject='',expected_version=None,req
         choices=response.get('choices') or []
         answer=str(((choices[0].get('message') or {}).get('content','')) if choices else '')
         if not answer.strip():raise RuntimeError('Yerel model boş metin döndürdü.')
+        if not kesik_olur and choices[0].get('finish_reason')=='length':raise RuntimeError(KESIK)
         return answer[:24000]
     with model_usage.reserve(database,work,subject,'Model · '+config['provider'],
             config['provider']+':'+config['model'],maximum,required_cap=cap) as receipt:
@@ -182,4 +191,6 @@ def call(database,identity,prompt,*,work='',subject='',expected_version=None,req
             charge=(a*config['input_rate']+b*config['output_rate']+999999)//1000000
             model_usage.finish(database,receipt,charge,a,b)
         if not answer.strip():raise RuntimeError('Model boş metin döndürdü; kullanım kaydını kontrol et.')
+        if not kesik_olur and (response.get('stop_reason')=='max_tokens' or (response.get('incomplete_details') or {}).get('reason')=='max_output_tokens'):
+            raise RuntimeError(KESIK)
         return answer[:24000]

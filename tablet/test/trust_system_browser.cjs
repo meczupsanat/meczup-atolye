@@ -7,7 +7,8 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');co
 import json,signal,sys
 sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
-import atolye
+import atolye,trust_system
+trust_system.dini_sor=lambda call,texts:'yok'  # A8: güvenle gidecek yazıya bakan model (test_a8_dini_hukum)
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 def post(body,topic='21 Mart Dünya Şiir Günü'):
  return fx.api('/api/karakter-akisi',{'action':'generate','topic':topic,'platform':'x','source_kind':'ozel_gun','body':body})['post']

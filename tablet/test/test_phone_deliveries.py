@@ -47,7 +47,7 @@ class PhoneDeliveriesTest(unittest.TestCase):
         if workflow:
             first=self.api('/api/ekip-akisi',{'work':self.work,'title':'Telefon deneme akışı','stages':[
                 {'room':'Kurgu','agent':'Video Kurgucusu','title':'Kısa video','brief':'Onaylı örnek teslim','review_criteria':'Sürüm belli.'},
-                {'room':'social','agent':'Sosyal Medya Yayıncısı','title':'Yayın hazırlığı','brief':'Ayrı yayın onayına sun.'}]})['id']
+                {'room':'social','agent':'Sosyal Medya Koordinatörü','title':'Yayın hazırlığı','brief':'Ayrı yayın onayına sun.'}]})['id']
         else:first=self.api('/api/ekip',{'work':self.work,'room':'Kurgu','agent':'Video Kurgucusu',
             'title':'Telefon teslimi','brief':'Örnek metni incele.','review_criteria':'Dosya ve sürümü kontrol et.'})['id']
         asset=self.fx.asset('esik-v1.txt',b'fixture delivery version one')

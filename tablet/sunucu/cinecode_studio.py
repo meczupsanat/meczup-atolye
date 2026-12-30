@@ -21,8 +21,10 @@ import shutil
 import sys
 import wave
 
+import kelime_altyazi
 import local_studio_tools as tools
 import project_center
+import sanat
 import workspace_tools as studio
 
 MAX_WAV_BYTES = 64 * 1024 * 1024
@@ -308,7 +310,7 @@ def _validate_scenes(db, root, work, scenes):
         transition = studio.field(raw, 'transition', 24, False) or 'crossfade'
         if transition not in TRANSITIONS:
             raise ValueError('Geçiş türü crossfade, cut veya fade_black olmalı.')
-        atmosphere = studio.field(raw, 'atmosphere', 24, False) or ('none' if source_kind in FLOW_KINDS else 'amber_lamp')
+        atmosphere = studio.field(raw, 'atmosphere', 24, False) or ('none' if source_kind in FLOW_KINDS else sanat.atmosfer(db, work))
         if atmosphere not in ATMOSPHERES:
             raise ValueError('Atmosfer katmanı geçersiz.')
         item = {
@@ -327,6 +329,9 @@ def _validate_scenes(db, root, work, scenes):
             'action': studio.field(raw, 'action', 300, False),
             'show_caption': bool(raw.get('show_caption', False)),
         }
+        soz = kelime_altyazi.dogrula(raw.get('soz'), item['lyric'], duration_ms) if raw.get('soz') else None
+        if soz:  # C10b: altyazının satır aralıkları ve sahibin zaman düzeltmesi
+            item['soz'] = soz
         flow_request = raw.get('flow_request') or ''
         if flow_request:
             if not isinstance(flow_request, str) or not re.fullmatch('[a-f0-9]{32}', flow_request):
@@ -411,6 +416,10 @@ def _carry_flow_fields(board, scenes):
             continue
         old = by_request.get(raw.get('flow_request')) or by_asset.get(raw.get('asset'))
         merged = dict(raw)
+        timed = next((s for s in ([old] if old else board['scenes']) if s.get('soz') and s['lyric'] == raw.get('lyric')
+                      and (old or s.get('asset') and s['asset'] == raw.get('asset'))), None)
+        if timed and 'soz' not in merged:
+            merged['soz'] = timed['soz']  # C10b: söz değişmediyse zamanı da kalır
         if old and raw.get('source_kind') == old.get('source_kind'):
             for key in FLOW_FIELDS:
                 if key not in merged and key in old:
@@ -597,14 +606,17 @@ def storyboard_player_spec(db, root, work, storyboard_id):
             'lyric': scene['lyric'] if scene.get('show_caption') else '',
             'raw_lyric': scene.get('lyric', ''),
             'show_caption': bool(scene.get('show_caption')),
+            'altyazi': kelime_altyazi.satirlar({**board, 'beat_grid': grid}, scene),
             'depth_layers': _space_layers(db, root, work, scene),
         })
     return {
         'id': board['id'],
+        'version': board['version'],
         'work': work,
         'title': board['title'],
         'aspect': board['aspect'],
         'caption': _caption(board['aspect']),  # GEL-026-C5: 9:16 güvenli alan
+        'soz_tahmini': kelime_altyazi.tahmini(board),
         'width': dims[0],
         'height': dims[1],
         'fps': board['fps'],
@@ -655,7 +667,7 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
                 'start_ms': scene['start_ms'], 'end_ms': scene['end_ms'], 'duration_ms': scene['duration_ms'],
                 'camera': CAMERA_MOVES[scene['camera']], 'transition': scene['transition'], 'atmosphere': 'none',
                 'source_kind': 'flow_pending', 'asset_name': f"Flow’da üretilecek · Sahne {scene['index'] + 1}",
-                'lyric': scene['lyric'] if scene['show_caption'] else '', 'data_uri': '', 'layers': []})
+                'altyazi': kelime_altyazi.satirlar(board, scene), 'data_uri': '', 'layers': []})
             continue
         limit = MAX_VIDEO_BYTES if scene.get('source_kind') == 'flow_clip' else MAX_IMAGE_BYTES
         rec = project_center.asset(db, root, work, scene['asset'], limit)
@@ -682,7 +694,7 @@ def build_film_html(db, root, work, storyboard_id, *, room='Kurgu', agent='Video
             'start_ms': scene['start_ms'], 'end_ms': scene['end_ms'], 'duration_ms': scene['duration_ms'],
             'camera': move, 'transition': scene['transition'], 'atmosphere': scene['atmosphere'],
             'source_kind': scene.get('source_kind', 'painted_frame'), 'asset_name': rec['name'],
-            'lyric': scene['lyric'] if scene['show_caption'] else '', 'data_uri': data_uri,
+            'altyazi': kelime_altyazi.satirlar(board, scene), 'data_uri': data_uri,
             'clip_audio': scene.get('clip_audio', 'mute'),
             'clip_gain': flow_requests.CLIP_UNDER_SONG if board['audio_asset'] else 1.0, 'layers': layers,
         })
@@ -726,8 +738,9 @@ button{{background:#c9963b;color:#0b0f1a;border:0;padding:8px 16px;font-weight:7
 </head>
 <body>
 <canvas id="stage" width="{dims[0]}" height="{dims[1]}"></canvas>
-<div class="bar"><button id="toggle">Oynat / Duraklat</button><span id="clock">00:00.0</span></div>
+<div class="bar"><button id="toggle">Oynat / Duraklat</button><span id="clock">00:00.0</span>{'<span>Kelime zamanları tahmini</span>' if kelime_altyazi.tahmini(board) else ''}</div>
 <script>
+{(Path(__file__).parent / 'web' / 'altyazi.js').read_text(encoding='utf-8')}
 const FILM={payload_json};
 const canvas=document.getElementById('stage'),ctx=canvas.getContext('2d');
 const media=FILM.scenes.map(s=>{{
@@ -804,12 +817,7 @@ function drawScene(s,m,t,alpha,ms){{
  const vig=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.width*0.25,canvas.width/2,canvas.height/2,canvas.width*0.72);
  vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(4,7,14,'+(0.52-0.08*env).toFixed(3)+')');
  ctx.fillStyle=vig;ctx.fillRect(0,0,canvas.width,canvas.height);
- if(s.lyric){{
-  const C=FILM.caption,B=C.box;
-  ctx.fillStyle='rgba(8,12,22,0.62)';ctx.fillRect(canvas.width*B[0],canvas.height*B[1],canvas.width*(B[2]-B[0]),canvas.height*(B[3]-B[1]));
-  ctx.fillStyle='#f7ebd2';ctx.font=Math.round(canvas.height*C.size)+'px Georgia,serif';ctx.textAlign='center';
-  ctx.fillText(s.lyric,canvas.width*(B[0]+B[2])/2,canvas.height*C.baseline,canvas.width*C.max_width);
- }}
+ if(s.altyazi&&s.altyazi.length)altyaziCiz(ctx,canvas.width,canvas.height,FILM.caption,s.altyazi,ms-s.start_ms);
  ctx.restore();
 }}
 function render(ms){{
@@ -892,9 +900,13 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
             secs = scene['duration_ms'] / 1000.0
             part_clip = tmp_path / f'scene_{idx:02d}.mp4.part'
             final_clip = tmp_path / f'scene_{idx:02d}.mp4'
+            caption = kelime_altyazi.ass(board, scene, w, h) if kelime_altyazi.basilabilir() else ''  # C10b
+            if caption:
+                (tmp_path / f'soz_{idx:02d}.ass').write_text(caption, encoding='utf-8')
+            burn = f',ass=soz_{idx:02d}.ass' if caption else ''
             if scene.get('source_kind') == 'flow_clip':
                 # S26: kırparak sığdır; kısa klip sahne boyunca döngüye girer (kesilmez, sonraki sahneler kaymaz).
-                vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},format=yuv420p"
+                vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps}{burn},format=yuv420p"
                 gain = flow_requests.CLIP_UNDER_SONG if board['audio_asset'] else 1.0
                 if scene.get('clip_audio') == 'mix' and _has_audio(src):
                     sounds.append((src, scene['start_ms'], secs, gain, True, scene.get('clip_mute') or []))
@@ -903,10 +915,10 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
                     sounds.append((root / lrec['id'], scene['start_ms'] + layer['offset_ms'],
                                    max(0.1, secs - layer['offset_ms'] / 1000.0), layer['gain'], False, []))
                 tools.native([
-                    'ffmpeg', '-y', '-stream_loop', '-1', '-i', str(src), '-t', f'{secs:.3f}', '-an',
+                    'ffmpeg', '-y', '-stream_loop', '-1', '-i', str(src.resolve()), '-t', f'{secs:.3f}', '-an',
                     '-vf', vf, '-c:v', 'libx264', '-preset', 'ultrafast',
                     '-pix_fmt', 'yuv420p', '-r', str(fps), '-f', 'mp4', str(part_clip)
-                ], timeout=120)
+                ], timeout=120, cwd=tmp_path)
             else:
                 total_frames = max(1, round(secs * fps))
                 cam = CAMERA_MOVES[scene['camera']]
@@ -918,13 +930,13 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
                     f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,"
                     f"crop={w*2}:{h*2},"
                     f"zoompan=z='{z_expr}':d={total_frames}:x='{x_expr}':y='{y_expr}':s={w}x{h}:fps={fps},"
-                    f"format=yuv420p"
+                    f"{burn[1:] + ',' if burn else ''}format=yuv420p"
                 )
                 tools.native([
-                    'ffmpeg', '-y', '-loop', '1', '-i', str(src),
+                    'ffmpeg', '-y', '-loop', '1', '-i', str(src.resolve()),
                     '-t', f'{secs:.3f}', '-vf', vf, '-c:v', 'libx264', '-preset', 'ultrafast',
                     '-pix_fmt', 'yuv420p', '-r', str(fps), '-f', 'mp4', str(part_clip)
-                ], timeout=120)
+                ], timeout=120, cwd=tmp_path)
             os.replace(part_clip, final_clip)
             clips.append(final_clip)
 
@@ -981,8 +993,9 @@ def render_mp4(db, root, work, storyboard_id, *, room='Kurgu', agent='Video Kurg
         saved = project_center.save_file(
             db, root, work, f"25d-kurgu-v{board['version']}.mp4",
             final_out.read_bytes(), room=room, agent=agent)
-    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=?',
-               (saved['asset'], studio.stamp(), board['id']))
+    # L17: kurgu sürerken sahne değiştiyse eski video yeni sürümün videosu sayılmaz.
+    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=? AND version=?',
+               (saved['asset'], studio.stamp(), board['id'], board['version']))
     return {
         'storyboard': get_storyboard(db, work, board['id']),
         'video': saved,
@@ -1018,8 +1031,9 @@ def _transcode_space(db, root, work, board, w, h, fps, loud, *, room, agent):
         probed = tools.probe(final_out)
         saved = project_center.save_file(db, root, work, f"3b-kurgu-v{board['version']}.mp4",
                                          final_out.read_bytes(), room=room, agent=agent)
-    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=?',
-               (saved['asset'], studio.stamp(), board['id']))
+    # L17: kurgu sürerken sahne değiştiyse eski video yeni sürümün videosu sayılmaz.
+    db.execute('UPDATE cinecode_storyboards SET rendered_mp4_asset=?,updated=? WHERE id=? AND version=?',
+               (saved['asset'], studio.stamp(), board['id'], board['version']))
     return {'storyboard': get_storyboard(db, work, board['id']), 'video': saved, 'probe': probed,
             'loudness_target': loud, 'atomic_write': True,
             'notice': f"3B mekânlı kayıt MP4’e çevrildi ({loud['label']}). Sanatsal kabul insan incelemesi bekler."}
@@ -1032,7 +1046,8 @@ def _has_audio(path):
         return False
 
 
-def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='Kurgu', agent='Video Kurgucusu'):
+def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='Kurgu', agent='Video Kurgucusu',
+                       version=None):
     """Tablette MediaRecorder ile kaydedilen 2.5D videoyu esere ve Kurgu Teslimler'e arşivler.
 
     S8: Cihaz MP4 (H.264 + AAC) kaydedebiliyorsa MP4 gelir ve doğrudan `rendered_mp4_asset` olur.
@@ -1041,6 +1056,8 @@ def save_rendered_webm(db, root, work, storyboard_id, raw_webm_bytes, *, room='K
     """
     studio.scope(db, {'work': work, 'room': room, 'agent': agent})
     board = get_storyboard(db, work, storyboard_id)
+    if version is not None and version != board['version']:
+        raise ValueError('Kayıt sürerken sahne planı değişti; video yeni planla yeniden kaydedilecek.')
     if not board['style_frames_approved']:
         raise ValueError('Video kaydı öncesi en az 2 örnek sahne karesini onaylayın.')
     import flow_requests
@@ -1183,7 +1200,7 @@ def _fmt_tc(ms):
     return f'{m:02d}:{s:04.1f}'
 
 
-def auto_ai_jury_review(db, root, data, model_call=None):
+def auto_ai_jury_review(db, root, data, model_call=None, fallback=True):
     """Run an automated 6-question visual jury evaluation (via Gemini when active, or honest local specialist critique)."""
     work = studio.field(data, 'work', 32)
     board = get_storyboard(db, work, studio.field(data, 'storyboard', 32))
@@ -1195,10 +1212,12 @@ def auto_ai_jury_review(db, root, data, model_call=None):
     peak = scenes[peak_idx]
 
     if callable(model_call):
+        import autonomy_policy
+        hidden = {'soz', *(['lyric'] if autonomy_policy.text_protected(db, work) else [])}  # C10b: korunan eserin sözü jüriye gitmez
         prompt = (
             'Sen Meczup Atölye bağımsız 6 soruluk Görsel Jürisisin. Pohpohlama yasak; dürüst, somut zaman kodlu değerlendir.\n'
             f"Sahne planı: {board['title']} ({board['aspect']}, {board['fps']} fps, BPM={grid.get('bpm') or 'yok'})\n"
-            f"Sahneler: {json.dumps(scenes, ensure_ascii=False)}\n"
+            f"Sahneler: {json.dumps([{k: v for k, v in s.items() if k not in hidden} for s in scenes], ensure_ascii=False)}\n"
             'Yalnız şu JSON şemasıyla yanıt ver: '
             '{"score":7,"answers":{"hook":{"timecode":"00:00.5","note":"..."},"hero_moment":{"timecode":"...","note":"..."},'
             '"generic":{"timecode":"...","note":"..."},"weakest_five_seconds":{"timecode":"...","note":"..."},'
@@ -1221,6 +1240,8 @@ def auto_ai_jury_review(db, root, data, model_call=None):
         except Exception:
             pass
 
+    if not fallback:  # L17: kendiliğinden kurguda modelsiz puan uydurulmaz
+        return None
     # Deterministic specialist audit when Gemini is offline
     has_audio = bool(board['audio_asset'])
     bar_aligned = any(s.get('bar_aligned') for s in scenes)

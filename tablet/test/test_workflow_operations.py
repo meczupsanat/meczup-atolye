@@ -1,5 +1,6 @@
 """Eşik operation recovery through the real HTTP handlers, using local fixtures only."""
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -19,6 +20,9 @@ import workflow_operations as operations
 
 
 class WorkflowOperationsTest(unittest.TestCase):
+    # MECZUP_ESIK_BAGLI=1: bütün takım, sahibindeki gibi seriye bağlı Eşik'le ve ücretli anahtar varken koşar (elle yoklama).
+    seri_bagi = bool(os.environ.get('MECZUP_ESIK_BAGLI'))
+
     def setUp(self):
         # Tam koşuda önceki testin arka plan iş parçacığı (Suno, müzik odası, Flow sesi/istemi; sonlarında
         # ``voice_sync``) bu testin veritabanına yazmasın: önce bitmelerini bekle. Yalnız test yalıtımı.
@@ -42,6 +46,10 @@ class WorkflowOperationsTest(unittest.TestCase):
         network = patch('urllib.request.urlopen', side_effect=AssertionError('Dış ağ çağrıldı'))
         network.start()
         self.addCleanup(network.stop)
+        if os.environ.get('MECZUP_ESIK_BAGLI'):
+            paid = patch('autonomy_policy.paid_gemini_ready', return_value=True)
+            paid.start()
+            self.addCleanup(paid.stop)
         atolye.initialize()
         server = atolye.ThreadingHTTPServer(('127.0.0.1', 0), atolye.Handler)
         thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True)
@@ -50,6 +58,8 @@ class WorkflowOperationsTest(unittest.TestCase):
         self.address = f'http://127.0.0.1:{server.server_port}'
         self.work = self.api('/api/eser', {'title': 'Eşik', 'kind': 'Video',
                                          'rooms': ['Müzisyen', 'Kurgu', 'social']})['id']
+        if not self.seri_bagi:  # B6: başlangıç kararları "Eşik"i seriye bağlar; bu takım seriye bağlı olmayan bir eserle dener
+            self.api('/api/hafiza-katmanlari', {'action': 'series_unlink', 'work': self.work})
 
     def api(self, path, data=None, binary=None):
         headers = {'Authorization': f'Bearer {atolye.TOKEN}'}

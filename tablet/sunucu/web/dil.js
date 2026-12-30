@@ -11,6 +11,8 @@
   let lang = 'tr';
   try { lang = localStorage.getItem(KEY) === 'en' ? 'en' : 'tr'; } catch {}
   document.documentElement.lang = lang;
+  // L21 (Ö59): tarih ve sayı biçimleri seçili dilde (English kipte en-GB; Türkçe kipte tr-TR).
+  window.ekranYereli = () => (lang === 'en' ? 'en-GB' : 'tr-TR');
 
   // Modelsiz de İngilizce kalan çekirdek: index.html'deki her metin + dil seçimi.
   const CORE = {
@@ -33,7 +35,7 @@
     'Emir kipinde de önce sor':'Ask first even for commands', 'Eser':'Work', 'Eser muhasebesi':'Work accounts',
     'Eserler':'Works', 'Esin Atlası':'Inspiration Atlas', 'Ev dışından erişim (isteğe bağlı)':'Access from outside home (optional)',
     'Gelişim':'Development', 'Gemini · anahtar bekleniyor':'Gemini · waiting for key', 'Genel görev':'General task',
-    'Geçmiş işler':'Past jobs', 'Google raporları':'Google reports',
+    'Geçmiş işler':'Past jobs', 'Google raporları':'Google reports', 'Bağlantı':'Connection', 'Meczup nasıl çalışsın':'How Meczup works',
     'Göndermeden önce bağlamı ayrı önizle':'Preview the context separately before sending',
     'Görev filtresi':'Task filter', 'Görev tarihi':'Task date', 'Görevler':'Tasks',
     'Gündem ve Fırsatlar':'Agenda and Opportunities', 'Haftalık plan':'Weekly plan', 'Kaldır':'Remove',
@@ -41,9 +43,10 @@
     'Meczup sohbeti':'Meczup chat', 'Meczup çalışma alanı':'Meczup workspace',
     'Meczup\'un onaylı kişisel çalışma ilkelerini de önizleyerek ekle':'Also add Meczup’s approved personal working principles, with a preview',
     'Meczup’a gönder':'Send to Meczup', 'Meczup’a sohbet mesajı':'Chat message to Meczup',
+    'Sohbeti küçült':'Minimise chat', 'Sohbeti aç':'Open chat', 'Meczup’la konuş veya bir iş ver…':'Talk to Meczup or give a task…', 'Meczup’la konuş…':'Talk to Meczup…', 'Yaz…':'Type…',
     'Meczup’la konuş':'Talk to Meczup', 'Meczup’la konuş… Merhaba demek görev başlatmaz.':'Talk to Meczup… Saying hello starts no task.',
     'Meczup’un Hafızası':'Meczup’s Memory', 'Model durumu…':'Model status…',
-    'Model ve platform bağlantıları':'Model and platform connections', 'Ne yapılmasını istiyorsun?':'What do you want done?',
+    'Model ve platform bağlantıları':'Model and platform connections', 'Bağlantılar':'Connections', 'Ne yapılmasını istiyorsun?':'What do you want done?',
     'Notlar':'Notes',
     'Oda değerlendirmesi her teslimde ek bir model çağrısı yapar; ücretsiz katmanda 0 $. İkisi de bu cihazda saklanır.':
       'Room review makes one extra model call per delivery; $0 on the free tier. Both are stored on this device.',
@@ -143,6 +146,8 @@
   let flushTimer = 0;
   let apiFn = null;
 
+  // Yazma alanının içi (sahibin yazdığı) çevrilmez, ama ipucu ve adı arayüzün sözüdür (31).
+  const skipAttr = el => skipNode(el.tagName === 'TEXTAREA' && el.dataset.ceviri !== 'yok' ? el.parentElement : el);
   function skipNode(el) {
     for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
       const tag = node.tagName;
@@ -187,7 +192,7 @@
     const states = attrState.get(el) || {};
     if (states[name] && states[name].shown === raw) return;
     const src = raw.trim();
-    if (!wants(src) || skipNode(el)) return;
+    if (!wants(src) || skipAttr(el)) return;
     const put = dst => {
       if (el.getAttribute(name) !== raw) return;
       states[name] = {src: raw, shown: dst};
@@ -199,8 +204,9 @@
   }
   function walk(root) {
     if (root.nodeType === 3) { handleText(root); return; }
-    if (root.nodeType !== 1 || skipNode(root)) return;
+    if (root.nodeType !== 1) return;
     for (const name of ATTRS) if (root.hasAttribute(name)) handleAttr(root, name);
+    if (skipNode(root)) return;
     const it = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let node = it.nextNode(); node; node = it.nextNode()) {
       if (node.nodeType === 3) handleText(node);
@@ -273,6 +279,7 @@
       for (let n = it.nextNode(); n; n = it.nextNode()) { const st = textState.get(n); text += st && n.data === st.shown ? st.src : n.data; }
       return text;
     },
+    cevir: src => lookup(src) || src,
     _durum: () => ({pending: pending.size, cached: memory.size}),
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { if (lang === 'en') walkCore(); });

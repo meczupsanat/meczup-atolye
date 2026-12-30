@@ -17,6 +17,7 @@ import json,sys
 sys.path[:0]=['test','sunucu']
 import test_workflow_operations as fixtures
 import atolye,personal_runtime
+import atelier_hierarchy;atelier_hierarchy.TEST_STAND_IN=True  # L4: zincir mekaniği sahte modelle (üretimde kapalı)
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 print(json.dumps({'url':fx.address,'token':atolye.TOKEN,'work':fx.work}),flush=True)
 try:
@@ -68,10 +69,15 @@ finally:fx.doCleanups()
     const status = () => page.evaluate(work => api('/api/ekip?work='+work), info.work);
     assert.equal((await status()).jobs.length, 0);
     // Ctrl+tık ile iki mesaj → "2 mesaj · Derle" → düzeltilebilir taslak.
+    // Cevap gelene kadar mesajın yerinde seçilemeyen geçici kopyası durur; seçim asıl mesajda yapılır.
+    await page.waitForFunction(() => !document.querySelector('.meczup-dialogue-turn.is-pending'));
     for (const text of ['Örnek ses seçimini kaydet.', 'Görsel ekip sonraki sahne planını sonra konuşalım.']) {
       await page.locator('.meczup-dialogue-turn').getByText(text,{exact:true}).click({modifiers:['Control']});
     }
     const strip = page.getByRole('region',{name:'Seçili mesajlar'});
+    await strip.getByText('2 mesaj',{exact:true}).waitFor();
+    // Sohbet yeniden çizilse de (yeni haber, gönderim sonu) seçim durur.
+    await page.evaluate(() => showMeczupChat('', true, false));
     await strip.getByText('2 mesaj',{exact:true}).waitFor();
     await strip.getByRole('button',{name:'Derle',exact:true}).click();
     const draft = page.locator('.chat-compile textarea');

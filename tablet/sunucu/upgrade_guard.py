@@ -150,11 +150,10 @@ def record(db, info: dict) -> None:
         import chain_voice
         if info['ok']:
             text = (f"Atölye {info['from']} → {info['to']} yükseltildi. Önceki veritabanını yükseltmeden önce "
-                    f"kopyaladım ({max(1, info['copy_bytes'] // 1048576)} MB, cihazda); eser dosyalarına dokunulmadı. "
-                    'Bu gece şifreli yedek Drive\'a gider.')
+                    f"kopyaladım ({max(1, info['copy_bytes'] // 1048576)} MB, cihazda); eser dosyalarına dokunulmadı.")
         else:
             text = (f"Atölye {info['from']} → {info['to']} yükseltildi ama önceki veritabanının kopyasını alamadım "
-                    f"({info['note']}). Eser dosyaları ve kayıtlar yerinde; bu gece şifreli yedek Drive'a gider.")
+                    f"({info['note']}). Eser dosyaları ve kayıtlar yerinde.")
         if info['legacy_trial']:
             text += (' Önceki sürümün kayıtlarını deneme saydım: eserler, dosyalar ve bağlantılar duruyor; eski "Karar" '
                      'notları karara taşınmadı, oda karnesi gerçek işle sıfırdan başlıyor.')

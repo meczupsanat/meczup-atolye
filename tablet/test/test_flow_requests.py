@@ -61,6 +61,9 @@ class FlowStageParseTests(unittest.TestCase):
         self.assertTrue(ok['fits'])
         self.assertEqual(ok['fit'], 'tam')
         self.assertEqual(ok['clip_audio'], 'mix')
+        self.assertIn('Klibin sesi şarkının altına karışır.', ok['lines'])
+        alone = flow_requests.evaluate(req, {'clip_ms': 8000, 'width': 720, 'height': 1280, 'has_audio': True}, song=False)
+        self.assertNotIn('şarkı', ' '.join(alone['lines']))  # L17: şarkısı olmayan eser
         wrong = flow_requests.evaluate(req, {'clip_ms': 8000, 'width': 1280, 'height': 720, 'has_audio': True})
         self.assertFalse(wrong['fits'])
         self.assertIn('Biçim uyumsuz', wrong['lines'][0])
@@ -162,7 +165,7 @@ class FlowRequestFlowTests(unittest.TestCase):
         result = self.upload('flow.mp4', clip_bytes(720, 1280, 4), flow_request=rid)
         self.assertTrue(result['flow_placed'])
         self.assertIn('Sahne 2 sahnesine yerleşti', result['flow_notice'])
-        self.assertIn('şarkının altına', result['flow_notice'])
+        self.assertIn('Klibin kendi sesi kullanılır', result['flow_notice'])  # L17: planda şarkı yok
         with atolye.database() as db:
             placed = cinecode_studio.get_storyboard(db, self.work, board['id'])
         scene = placed['scenes'][1]

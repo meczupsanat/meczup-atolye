@@ -46,7 +46,15 @@ class TermuxUpdateTests(unittest.TestCase):
         self.out = self.tmp / 'indirilenler'
         self.out.mkdir()
 
+    def zip_of_ci(self):
+        """CI çıktısı tek ZIP; GitHub onun özetini bildirir (A17). Döner: (yol, özet)."""
+        archive = Path(shutil.make_archive(str(self.tmp / 'paket'), 'zip', self.ci))
+        return archive, hashlib.sha256(archive.read_bytes()).hexdigest()
+
     def run_script(self, *args, cert=None, **env):
+        if args == (str(self.ci),) and 'MECZUP_FROM_ATOLYE' not in env:  # doğrulanmış paket: özetini Atölye verir
+            archive, digest = self.zip_of_ci()
+            args, env = (str(archive),), {'MECZUP_EXPECTED_ZIP_SHA256': digest, **env}
         full = {**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}', 'FAKE_CERT': cert or self.cert,
                 'OPENED': str(self.tmp / 'opened.txt'), 'MECZUP_KEYSTORE_PATH': str(self.ks),
                 'MECZUP_KEYSTORE_PASSWORD': 'parola-deneme', 'MECZUP_OUT_DIR': str(self.out), 'HOME': str(self.tmp),
@@ -120,34 +128,30 @@ class TermuxUpdateTests(unittest.TestCase):
         full = {**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}', 'FAKE_CERT': self.cert,
                 'OPENED': str(self.tmp / 'opened.txt'), 'MECZUP_KEYSTORE_PATH': str(self.ks),
                 'MECZUP_KEYSTORE_PASSWORD': 'parola-deneme', 'MECZUP_OUT_DIR': str(self.out), 'HOME': str(self.tmp)}
+        archive, full['MECZUP_EXPECTED_ZIP_SHA256'] = self.zip_of_ci()
         full.pop('ANDROID_SDK_ROOT', None)  # CI'daki gerçek SDK araçları sahte APK'yı açamaz (run_script gibi)
         full.pop('ANDROID_HOME', None)
-        r = subprocess.run(['bash', str(alone / 'termux_guncelle.sh'), str(self.ci)], env=full,
+        r = subprocess.run(['bash', str(alone / 'termux_guncelle.sh'), str(archive)], env=full,
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         (self.ci / 'imzala_test_apk.sh').unlink()
-        r = subprocess.run(['bash', str(alone / 'termux_guncelle.sh'), str(self.ci)], env=full,
+        archive, full['MECZUP_EXPECTED_ZIP_SHA256'] = self.zip_of_ci()
+        r = subprocess.run(['bash', str(alone / 'termux_guncelle.sh'), str(archive)], env=full,
                            capture_output=True, text=True, timeout=60)
         self.assertIn('imzala_test_apk.sh bulunamadı', r.stderr)
 
     def test_m14_expired_artifact_reruns_the_run_then_downloads(self):
         log = self.tmp / 'gh.log'
-        ci = self.ci
-        _exe(self.bin / 'gh', f"""echo "$@" >> {log}
-case "$1 $2" in
-  "run list") echo 4242 ;;
-  "api repos/meczupsanat/meczup-atolye/actions/runs/4242/artifacts") echo true ;;
-  "run rerun"|"run watch") exit 0 ;;
-  "run download") dir=""; prev=""; for a in "$@"; do [[ $prev == --dir ]] && dir=$a; prev=$a; done; mkdir -p "$dir"; cp {ci}/* "$dir"/ ;;
-esac
-""")
+        self._gh_download(expired='true')
+        gh = (self.bin / 'gh').read_text()
+        (self.bin / 'gh').write_text(gh.replace('case "$1 $2" in', f'echo "$@" >> {log}\ncase "$1 $2" in', 1))
         _exe(self.bin / 'sleep', 'exit 0\n')
         r = self.run_script()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('saklama süresi dolmuş; koşuyu yeniden başlatıyorum', r.stderr)
         calls = log.read_text()
         self.assertIn('run rerun 4242', calls)
-        self.assertLess(calls.index('run watch 4242'), calls.index('run download 4242'))
+        self.assertLess(calls.index('run watch 4242'), calls.index('artifacts/900/zip'))
 
     def test_m14_ci_writes_sha_without_prefix_and_keeps_30_days(self):
         yml = (TABLET.parent / '.github' / 'workflows' / 'android-unsigned.yml').read_text()
@@ -160,6 +164,8 @@ esac
     def test_r11_fingerprint_formats_are_read(self):
         spaced = ' '.join(self.cert[i:i + 2].upper() for i in range(0, 64, 2))
         for line in (f'Signer (minSdkVersion=24, maxSdkVersion=2147483647) certificate SHA-256 digest: {self.cert}',
+                     f'V2 Signer: certificate SHA-256 digest: {self.cert}',
+                     f'V3.1 Signer (minSdkVersion=33): certificate SHA-256 digest: {spaced}',
                      f'Signer #1 certificate SHA-256 digest: {spaced}\r',
                      'Signer #1 certificate SHA-256 digest: ' + ':'.join(self.cert[i:i + 2] for i in range(0, 64, 2))):
             _exe(self.bin / 'apksigner', 'if [[ $1 == sign ]]; then out=""; prev=""; for a in "$@"; do [[ $prev == --out ]] && out=$a; prev=$a; done; '
@@ -192,13 +198,86 @@ esac
         key = downloads / 'Meczup_Atolye_Imza_Yedegi.p12'
         key.write_bytes(b'anahtar')
         _exe(self.bin / 'gh', 'exit 1\n')
-        r = self.run_script(MECZUP_KEYSTORE_PATH='')
+        digest = hashlib.sha256((downloads / 'meczup-unsigned-build (1).zip').read_bytes()).hexdigest()
+        r = self.run_script(MECZUP_KEYSTORE_PATH='', MECZUP_EXPECTED_ZIP_SHA256=digest)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('meczup-unsigned-build (1).zip kullanılıyor', r.stderr)
         (downloads / 'meczup-unsigned-build (1).zip').unlink()
         r = self.run_script(MECZUP_KEYSTORE_PATH='')
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('https://github.com/meczupsanat/meczup-atolye/actions/workflows/verify-atolye.yml', r.stderr)
+
+    # ---- L13 (Ö56): betik ve imzalayıcı yeni CI çıktısından yenilenir
+    def _gh_download(self, expired='false'):
+        archive, digest = self.zip_of_ci()
+        api = 'api repos/meczupsanat/meczup-atolye/actions'
+        _exe(self.bin / 'gh', f"""case "$1 $2" in
+  "run list") echo 4242 ;;
+  "{api}/runs/4242/artifacts") if [[ $* == *digest* ]]; then echo "900 sha256:{digest}"; else echo {expired}; fi ;;
+  "{api}/runs/4242") echo "push main meczupsanat/meczup-atolye .github/workflows/verify-atolye.yml success" ;;
+  "{api}/artifacts/900/zip") cat {archive} ;;
+  "run rerun"|"run watch") exit 0 ;;
+esac
+""")
+
+    def test_l13_github_output_renews_script_and_signer_and_signs_with_the_new_signer(self):
+        keep = self.tmp / 'meczup'
+        keep.mkdir()
+        (keep / 'termux_guncelle.sh').write_text('# eski betik\n')
+        (keep / 'imzala_test_apk.sh').write_text('# eski imzalayıcı\n')
+        new_main = (TABLET / 'termux_guncelle.sh').read_text() + '\n# yeni sürüm işareti\n'
+        new_signer = (TABLET / 'imzala_test_apk.sh').read_text().replace(
+            "printf 'İmza doğrulandı.", "printf 'YENI-IMZALAYICI\\n'; printf 'İmza doğrulandı.")
+        (self.ci / 'termux_guncelle.sh').write_text(new_main)
+        (self.ci / 'imzala_test_apk.sh').write_text(new_signer)
+        self._gh_download()
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('YENI-IMZALAYICI', r.stdout)  # bu koşuda yeni imzalayıcı kullanıldı
+        self.assertEqual((keep / 'termux_guncelle.sh').read_text(), new_main)
+        self.assertEqual((keep / 'imzala_test_apk.sh').read_text(), new_signer)
+        self.assertIn('Güncelleme betikleri yenilendi', r.stderr)
+        self.assertFalse(list(keep.glob('.*.yeni')))
+
+    def test_l13_broken_script_in_output_is_not_installed(self):
+        keep = self.tmp / 'meczup'
+        keep.mkdir()
+        shutil.copy(TABLET / 'termux_guncelle.sh', keep / 'termux_guncelle.sh')
+        (self.ci / 'termux_guncelle.sh').write_text('if then fi (\n')
+        self._gh_download()
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((keep / 'termux_guncelle.sh').read_text(), (TABLET / 'termux_guncelle.sh').read_text())
+
+    def test_l13_downloaded_zip_or_given_folder_does_not_replace_the_script(self):
+        """Doğrulanmayan paketin betiği hiçbir zaman yerleşmez (A17: imzaya da gelmez)."""
+        keep = self.tmp / 'meczup'
+        keep.mkdir()
+        shutil.copy(TABLET / 'termux_guncelle.sh', keep / 'termux_guncelle.sh')
+        (self.ci / 'termux_guncelle.sh').write_text('# İndirilenler’den gelen betik\n')
+        r = self.run_script(str(self.ci), MECZUP_FROM_ATOLYE='1')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual((keep / 'termux_guncelle.sh').read_text(), (TABLET / 'termux_guncelle.sh').read_text())
+        self.assertNotIn('yenilendi', r.stderr)
+
+    def test_l13_gh_without_login_says_so(self):
+        _exe(self.bin / 'gh', 'exit 1\n')
+        r = self.run_script()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("gh auth login", r.stderr)
+
+    def test_l13_vault_password_reaches_only_the_signer(self):
+        envlog = self.tmp / 'env.log'
+        self._gh_download()
+        gh = (self.bin / 'gh').read_text()
+        (self.bin / 'gh').write_text(gh.replace('case "$1 $2" in', f'env >> {envlog}\ncase "$1 $2" in', 1))
+        _exe(self.bin / 'termux-open', 'env >> "$OPENED.env"; echo "$@" > "$OPENED"\n')
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('İmza doğrulandı', r.stdout)  # imzalayıcı parolayı aldı (sormadı)
+        self.assertNotIn('parola-deneme', envlog.read_text())
+        self.assertNotIn('parola-deneme', (self.tmp / 'opened.txt.env').read_text())
+        self.assertNotIn('parola-deneme', r.stdout + r.stderr)
 
 if __name__ == '__main__':
     unittest.main()

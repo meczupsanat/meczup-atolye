@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from urllib.parse import urlencode
 
+import araclar
 import atolye
 import cinecode_studio
 import local_studio_tools as tools
@@ -54,6 +55,7 @@ class SceneTests(StationBase):
         return board, (back, sil, lamp)
 
     def test_space_scene_validation_and_player_spec(self):
+        araclar.gerek('ffmpeg')
         board, (back, sil, lamp) = self.scene_plan()
         scene = board['scenes'][0]
         self.assertEqual(scene['source_kind'], 'space_3d')
@@ -99,6 +101,7 @@ class SceneTests(StationBase):
         self.assertAlmostEqual(float(info['format']['duration']), float(source['format']['duration']), delta=0.3)
 
     def test_painted_boards_keep_scene_render_path(self):
+        araclar.gerek('ffmpeg')
         board = self.board()
         with atolye.database() as db:
             self.assertFalse(cinecode_studio.has_space(cinecode_studio.get_storyboard(db, self.work, board['id'])))

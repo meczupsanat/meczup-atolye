@@ -121,7 +121,7 @@ def create(db, data, root):
          'Kampanya brifine hedef kitle, hipotez, açılış fikri ve ölçülebilir hedefi kaydet. Organik öneriyi yaz; yararlıysa sınırlı reklam denemesi ve durdurma eşiği öner.'),
         ('Kurgu', 'Video Kurgucusu', 'Kısa video kurgusu',
          'Onaylı kampanya fikri ve sabit ses sürümüyle dikey video, altyazı ve teslim notu hazırla. Ücretli üretim için ayrı teklif/onay kullan.'),
-        ('social', 'Sosyal Medya Yayıncısı', 'Yayın hazırlığı',
+        ('social', 'Sosyal Medya Koordinatörü', 'Yayın hazırlığı',
          'Devralınan onaylı videoyu değiştirmeden başlık, açılış, açıklama ve mecra taslağı hazırla. Yayın taslağı kullanıcı onayını beklesin.'),
     ]
     title = ('Fırsat · ' + source['title'])[:120]

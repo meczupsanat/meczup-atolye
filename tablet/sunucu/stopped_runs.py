@@ -36,6 +36,26 @@ def initialize(db):
         reason TEXT NOT NULL, updated TEXT NOT NULL)""")
 
 
+WAIT_MINUTES = 30
+_MODEL_WAIT = re.compile(r'Model bağlı değil|Model bütçesi bu işe yetmiyor|Kitap metni (?:ücretsiz modele gitmez|olabilir)|Ekran açılınca çizerim')
+
+
+def model_waiting(reason):
+    """L4: model/bütçe beklenen durma: şablon yazılmadı, iş vazgeçmeden bekler."""
+    return bool(_MODEL_WAIT.search(str(reason or '')))
+
+
+def wake_model_waits(db, now=None):
+    """Model anahtarı girilince bekleyen işler yarım saat beklemeden hemen denenir."""
+    initialize(db)
+    stamp = (now or datetime.now(timezone.utc)).isoformat(timespec='microseconds')
+    for row in _blocked(db):  # az önce durdu, arka plan turu daha görmedi: o da yarım saat beklemesin
+        if model_waiting(row['error']):
+            db.execute("INSERT OR IGNORE INTO stopped_runs VALUES(?,0,?,'waiting',?,?)", (row['run'], stamp, reason_text(row['error']), stamp))
+    return db.execute("UPDATE stopped_runs SET next_try=? WHERE state='waiting' AND "
+                      "(reason LIKE 'Model bağlı değil%' OR reason LIKE 'Model bütçesi%' OR reason LIKE 'Kitap metni%')", (stamp,)).rowcount
+
+
 _PERMANENT = re.compile(r'HTTP (400|401|403|404)\b|izni yok|kullanılamıyor|kullanilamiyor|anahtar', re.IGNORECASE)
 
 
@@ -101,6 +121,22 @@ def cycle(db, now=None):
         if saved and saved['state'] == 'gave_up':
             continue
         tries = saved['tries'] if saved else 0
+        if model_waiting(row['error']):
+            # L4 (K1): model ya da bütçe yok; iş vazgeçmeden bekler, sohbete haber gitmez, yarım saatte bir bakılır.
+            if not saved or saved['state'] != 'waiting':
+                db.execute('INSERT INTO stopped_runs VALUES(?,?,?,?,?,?) ON CONFLICT(run) DO UPDATE SET '
+                           "next_try=excluded.next_try,state='waiting',reason=excluded.reason,updated=excluded.updated",
+                           (run, tries, (now + timedelta(minutes=WAIT_MINUTES)).isoformat(timespec='microseconds'),
+                            'waiting', reason, stamp))
+                out.append(('waiting', run))
+            elif saved['next_try'] <= stamp:
+                _clear_requests(db, run)  # kitap kapısı çağrıdan önce durdurur: istek gönderilmedi
+                db.execute("UPDATE personal_tool_operations SET state='pending',error='',attempt=0 WHERE run=? AND state='blocked'",
+                           (run,))
+                db.execute("UPDATE personal_runs SET state='running',error='',owner='',lease_until='' WHERE id=?", (run,))
+                db.execute("UPDATE stopped_runs SET state='resumed',updated=? WHERE run=?", (stamp, run))
+                out.append(('retried', run))
+            continue
         if retryable(db, row['error']) and tries < MAX_TRIES:
             if not saved or saved['state'] == 'resumed':
                 nxt = (now + delay(tries)).isoformat(timespec='microseconds')

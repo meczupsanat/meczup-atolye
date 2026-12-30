@@ -13,6 +13,7 @@ import json
 import unittest
 
 import atolye
+import sahte_model
 import character_engine
 import learning_loop
 import owner_actions
@@ -30,11 +31,15 @@ GOOGLE_NEWS_RSS = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><c
 
 
 def _fake_model(prompt):
+    if '"option_a"' in prompt:  # L4 (Ö22): öneri kartı yalnız modelin kendi okumasıyla açılır
+        return json.dumps({'title': 'Tek plan anlatı etüdü', 'commentary': 'Tek plan anlatıda ritmi nefes belirler.',
+                           'option_a': 'Kısa bir tek plan denemesi yaz', 'option_b': 'Beklet'}, ensure_ascii=False)
     return 'Tek plan anlatıda ritmi kamera hareketi değil oyuncunun nefesi belirler.'
 
 
 class M5Base(unittest.TestCase):
     def setUp(self):
+        sahte_model.denetim_gecer(self)
         _reset_atolye_globals()
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
@@ -53,8 +58,10 @@ class M5Base(unittest.TestCase):
 class CleanText(unittest.TestCase):
     def test_google_news_description_becomes_plain_text(self):
         items = studio_automation.parse_feed(GOOGLE_NEWS_RSS)
-        self.assertEqual(items[0]['body'], 'Kısa filmde tek plan anlatı Sinema Dergisi')
-        self.assertEqual(items[0]['title'], "Kısa filmde tek plan anlatı yeniden gündemde 'bağımsız' - Sinema Dergisi")
+        # L11 (Ö20): yayıncı başlıktan ayrılır; özetin içindeki yayıncı adı da özetten düşer.
+        self.assertEqual(items[0]['body'], 'Kısa filmde tek plan anlatı')
+        self.assertEqual(items[0]['title'], "Kısa filmde tek plan anlatı yeniden gündemde 'bağımsız'")
+        self.assertEqual(items[0]['publisher'], 'Sinema Dergisi')
         self.assertEqual(studio_automation.plain_text('<b>a</b>&nbsp;&amp; b'), 'a & b')
 
 

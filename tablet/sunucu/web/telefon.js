@@ -74,7 +74,14 @@ function phoneApprovalCard(from, title, reason, fill, className = '', key = '') 
     filled = true;
     const body = element('div', '', 'phone-approval-body');
     fill(body);
+    // L14 (Ö17): başlıkta yazan soru gövdede ikinci kez yazılmaz.
+    const same = text => String(text || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+    for (const p of body.querySelectorAll('.phone-approval-text'))
+      if (same(p.textContent) === same(title)) p.remove();
     card.append(body);
+    // Karar düğmeleri görünsün: açılan kart ekranın altında kaldıysa düğmelere kadar kaydırılır.
+    const actions = body.querySelector('.flow-card-actions') || body;
+    requestAnimationFrame(() => actions.scrollIntoView({block: 'nearest'}));
   });
   return card;
 }
@@ -149,7 +156,7 @@ function phoneApprovalItems(data) {
       if (n.work_title) body.append(element('p', 'Eser: ' + n.work_title, 'sub'));
       const row = element('div', '', 'flow-card-actions');
       row.append(...todayOwnerActions({kind: 'owner_need', id: n.id, apply_label: n.apply_label, needs_answer: n.needs_answer,
-        optional_answer: n.optional_answer},
+        optional_answer: n.optional_answer, need_kind: n.need_kind, tablet_only: n.tablet_only},
         async () => { await refreshUnifiedPhoneView(true); refresh(); }));
       body.append(row);
     }, 'is-question', 'ihtiyac:' + n.id));
@@ -186,8 +193,11 @@ function phoneApprovalItems(data) {
           {id: pub.id, action: 'approve', confirmed: true}, 'Yayın onaylandı.'));
         approve.disabled = true;
         check.addEventListener('change', () => { approve.disabled = !check.checked; });
-        body.append(label, phoneRow(approve,
-          studioButton('İptal et', () => phoneDecide('/api/yayin-karar', {id: pub.id, action: 'cancel'}, 'Yayın iptal edildi.'))));
+        // L14 (Ö17): kontrol kutusu karar düğmeleriyle aynı (ekranda kalan) satırda.
+        const decide = phoneRow(approve,
+          studioButton('İptal et', () => phoneDecide('/api/yayin-karar', {id: pub.id, action: 'cancel'}, 'Yayın iptal edildi.')));
+        decide.prepend(label);
+        body.append(decide);
       }, '', 'yayin:' + pub.id));
   }
 
@@ -205,10 +215,12 @@ function phoneApprovalItems(data) {
 
   for (const post of data.character_posts || []) {
     add(post.created, phoneApprovalCard('Sosyal Medya → Meczup',
-      'Paylaşım · ' + (SOCIAL_PROVIDER_LABELS[post.platform] || post.platform) + ' · ' + post.title,
+      'Paylaşım · ' + post.platforms.join(', ') + ' · ' + post.title,
       post.owner_reason || 'Paylaşım onayı', body => {
-        body.append(element('p', post.body, 'phone-approval-text'), phoneRow(
-          studioButton('Onayla', () => phoneDecide('/api/telefon-karar', {kind: 'character_post', id: post.id, decision: 'approve'}, 'Paylaşım onaylandı.')),
+        const metinler = paylasimMetinleri(post);
+        if (post.why) body.append(element('p', post.why, 'phone-approval-text'));
+        body.append(metinler.box, phoneRow(
+          studioButton('Onayla', () => phoneDecide('/api/telefon-karar', {kind: 'character_post', id: post.id, decision: 'approve', ...metinler.karar()}, 'Paylaşım onaylandı.')),
           studioButton('Reddet', () => phoneDecide('/api/telefon-karar', {kind: 'character_post', id: post.id, decision: 'reject'}))));
       }, '', 'paylasim:' + post.id));
   }
@@ -282,7 +294,7 @@ function paintPhoneStatus(data) {
     modelNode.textContent = model.label || '';
     modelNode.dataset.level = model.level || '';
   }
-  const total = Number(data.status?.pending_total || 0) + Number(window.phonePendingTasks || 0);
+  const total = Number(data.status?.pending_total || 0);  // L7 (K3): sunucunun tek sayısı (ajan işleri dahil)
   const count = byId('phone-count');
   if (count) count.textContent = String(total);
   const tab = document.querySelector('[data-phone-tab="approvals"]');
@@ -314,7 +326,7 @@ async function phoneBackgroundPoll() {
   if (!isPhone || !connected || !token || !document.hidden) return;
   try {
     const data = await api('/api/sahip-bekleyen');
-    phoneTitle(Number(data.count || 0) + Number(window.phonePendingTasks || 0));
+    phoneTitle(Number(data.count || 0));
     const fresh = (data.keys || []).filter(key => !phoneKnownKeys.has(key));
     for (const key of data.keys || []) phoneKnownKeys.add(key);
     if (!fresh.length || !phoneCanNotify() || Notification.permission !== 'granted') return;

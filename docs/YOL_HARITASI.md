@@ -1,6 +1,18 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90) — güncel
+## 29 Aralık 2026 · 0.87-test.3 geliştiriliyor — güncel
+
+Güncel sürüm **0.87-test.3** (kod 93, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.3.md). Dal `fix/tablet-denemesi-20261229`, `fix/kurulum-oncesi-20261216` dalının (0.87-test.2, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56)) üstünden açıldı; 30 Aralık'ta sahibin onayıyla [PR #65](https://github.com/meczupsanat/meczup-atolye/pull/65) ile `main`e alındı. Tablette **0.87-test.2** kurulu (kod 92). Tablet denemesinde çıkanlar yedi turda kapanıyor: 1 çalışmayanlar · 2 Meczup'un sesi ve gündem · 3 ekran · 4 Android · 5 küçükler · 6 görünüş ve düzen · 7 kodu bölmek. Tur 1 ([ADR-051](KARAR_GUNLUGU.md)), Tur 2 ([ADR-052](KARAR_GUNLUGU.md)), Tur 3 ([ADR-053](KARAR_GUNLUGU.md)), Tur 4 ([ADR-054, ADR-055](KARAR_GUNLUGU.md)) Tur 5 ([ADR-056](KARAR_GUNLUGU.md)), Tur 5b (tabletin hata kaydından çıkanlar, [ADR-057](KARAR_GUNLUGU.md)) Tur 6 (görünüş ve düzen, [ADR-058](KARAR_GUNLUGU.md)) ve Tur 7 (tıkanan modelin yedeği ve 0.87-test.2'den geçiş testi, [ADR-059](KARAR_GUNLUGU.md)) kodda; kod bölünmedi. Yedi tur bitti; sıradaki: `main` koşusu yeşil olunca sahibin tabletten “Güncelle” dokunuşuyla imza ve tek sefer kurulum, ardından kabul (S29). Sayılar [project-state.json](../project-state.json) `current.tests` içinde.
+
+## 25 Aralık 2026 · 0.87-test.2 (tablette kurulu, PR #56)
+
+Güncel sürüm **0.87-test.2** (kod 92, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.2.md). Dal `fix/kurulum-oncesi-20261216`, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56); `main`e alınmadı. 0.87-test.1'in düzeltme listesini (L1–L21, L23) ve [22 Aralık incelemesinin](incelemeler/2026-12-22-butun-ve-eksikler.md) bütün eksiklerini (A, B, C, D) taşır. `main` ve tablet 0.86-test.2'de (kod 90); o sürümün verisiyle geçiş CI'da sınanır. Sayılar [project-state.json](../project-state.json) `current.tests` içinde. Sıradaki: CI yeşil → sahibin onayıyla Termux'ta imza ve tek sefer kurulum ([KURULUM](KURULUM.md#android-tablet)) → kabul (S29). L22 (kod sağlığı) kurulumdan sonra.
+
+## 22 Aralık 2026 · 0.87-test.1 (kurulmadan geçildi)
+
+Güncel sürüm **0.87-test.1** (kod 91, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.1.md). Dal `fix/kurulum-oncesi-20261216`, [PR #56](https://github.com/meczupsanat/meczup-atolye/pull/56); `main`e alınmadı. Kurulum öncesi son incelemenin düzeltme listesini (L1–L21 ve L23) taşır. `main` ve tablet 0.86-test.2'de (kod 90). Test, ekran ve tablo sayıları [project-state.json](../project-state.json) `current.tests` içinde. Eksikler kapanınca: MatePad'de Termux ile imza ve tek sefer kurulum (sahip) → kabul sihirbazı (S29). L22 (kod sağlığı) kurulumdan sonra. Sahibin elle yapacakları: [KURULUM](KURULUM.md#android-tablet). **23 Aralık:** Kurulum bekletiliyor: 22–23 Aralık denemelerinde çıkan eksikler aynı dalda sırayla kapanıyor ([ADR-030](KARAR_GUNLUGU.md), [liste ve sıra](incelemeler/2026-12-22-butun-ve-eksikler.md)); sonraki aday 0.87-test.2.
+
+## 15 Aralık 2026 · 0.86-test.2 `main`de (kod 90)
 
 Sahibin "Uygula" kararıyla (15 Aralık) #49, depo düzeni dalı (#52) ve #50 merge commit ile `main`e alındı; `main` ucu `40f2d2a`, 1580 Python testi geçti. Eski dallar silindi: depoda `main` ve korunan 4 dal kaldı; boş taslak sürüm sayfası silindi, `v0.86-test.2` etiketi ve sürüm sayfası CI'dan açıldı ([ADR-026](KARAR_GUNLUGU.md)). Sırada: depoyu Private yapmak ve GitHub anahtarı (sahip) → her şey bitince tek sefer kurulum ve S29 kabulü → yol haritasının kalanı ([2026-12-13 yol haritası](incelemeler/2026-12-13-yol-haritasi.md)).
 

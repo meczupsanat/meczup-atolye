@@ -34,7 +34,7 @@ finally:stop.set();thread.join(2);fx.doCleanups()
   const section=page.locator('[data-episode]');await section.locator(':scope > summary').click();
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('workflow');
   await section.getByLabel('Dil ve altyazı hazırlığı · Yazı Atölyesi',{exact:true}).check();
-  await section.getByLabel('Platform paylaşım taslakları · Sosyal Medya Odası',{exact:true}).check();
+  await section.getByLabel('Platform paylaşım taslakları · Sosyal Medya',{exact:true}).check();
   await section.getByLabel('Hazırlık modeli',{exact:true}).selectOption('gemini|gemini-3.8-flash');
   await section.getByLabel('Bölümün kaynak metni ve zamanlama SRT’si seçilen modele gitsin',{exact:true}).check();
   // M3b-4: eser metni gidiyor ve model tarifeli → önizleme (tutar + kapsam) kalır.

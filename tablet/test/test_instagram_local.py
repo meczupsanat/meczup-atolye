@@ -6,6 +6,7 @@ from datetime import datetime,timedelta,timezone
 from unittest.mock import patch
 from urllib.parse import parse_qs
 
+import araclar
 import atolye
 import local_studio_tools as tools
 import social_posts
@@ -15,6 +16,7 @@ from test_gel022 import identity
 
 class InstagramLocalTests(unittest.TestCase):
     def setUp(self):
+        araclar.gerek('ffmpeg')
         self.episode=fixtures.EpisodePackageTests();self.episode.setUp();self.addCleanup(self.episode.doCleanups)
         self.fx=self.episode.fx;self.work=self.episode.work;self.created=[];self.uploads=[];self.published=[]
         self.lost=False;self.reject=False;self.change_on_check=False;self.cancel_on_check=False

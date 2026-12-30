@@ -87,7 +87,8 @@ class SelfBlockTests(unittest.TestCase):
     def test_character_base_then_device_summary(self):
         with self.database() as db:
             empty = meczup_self.character(db)
-            self.assertIn('Henüz yok', empty['dayanaklardan_özet'])
+            self.assertNotIn('dayanaklardan_özet', empty)  # C9: karakter kodda, cihazdaki özet isteğe bağlı
+            self.assertIn('Adın Meczup', empty['nasıl_konuşursun'])
             self.assertTrue(any('gölge' in line and '[Başlangıç hafızası 1]' in line for line in empty['taban']))
             with self.assertRaises(ValueError):
                 meczup_self.save_character(db, 'Kısa konuşur.', [])

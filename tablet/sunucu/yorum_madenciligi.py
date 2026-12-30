@@ -13,6 +13,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
+import owner_waiting
 import workspace_tools as studio
 
 MIN_PEOPLE = 3
@@ -146,10 +147,14 @@ def cycle(database, now=None, force=False):
             key = 'yorum:' + cl['kind'] + ':' + '-'.join(sorted(cl['stems'][:2]))
             sample = ' | '.join(quote(i['body'], 120) for i in cl['items'][:3])
             old = db.execute('SELECT pitch FROM yorum_kumeleri WHERE key=?', (key,)).fetchone()
-            pitch = old['pitch'] if old else _pitch(db, cl, key)
-            new += 0 if old else 1
+            pitch = old['pitch'] if old else ''
+            if not pitch and owner_waiting.oneri_dursun(db):  # B1: yarım iş birikmiş; masa boşalınca önerilir
+                owner_waiting.bekleyeni_hatirlat(db)
+            elif not pitch:
+                pitch = _pitch(db, cl, key)
+                new += 1
             db.execute('INSERT INTO yorum_kumeleri VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET '
-                       'people=excluded.people,sample=excluded.sample,updated=excluded.updated',
+                       'people=excluded.people,sample=excluded.sample,updated=excluded.updated,pitch=excluded.pitch',
                        (key, cl['kind'], cl['people'], json.dumps(cl['stems'], ensure_ascii=False), sample, pitch,
                         now.isoformat()))
     return new

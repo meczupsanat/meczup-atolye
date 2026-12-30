@@ -10,6 +10,7 @@ import unittest
 import wave
 from PIL import Image
 
+import araclar
 import atolye
 import cinecode_studio
 import mcp_tools
@@ -70,6 +71,7 @@ class CinecodeAndMcpProductionTests(unittest.TestCase):
         self.assertEqual(grid['lyrics'][0]['text'], 'Eşikte kalıyorum')
 
     def test_painted_frame_25d_requires_two_frame_approval_builds_html_and_atomic_mp4(self):
+        araclar.gerek('ffmpeg')
         board = self.fx.api('/api/cinecode-islem', {
             'action': 'create', 'work': self.work, 'title': 'Eşik 2.5D Deneme',
             'aspect': '16:9', 'fps': 24, 'audio_asset': self.wav, 'snap_to_bars': True,

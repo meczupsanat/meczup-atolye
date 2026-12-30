@@ -130,6 +130,8 @@ class CreativePreferencesTests(unittest.TestCase):
         self.fx=fixtures.WorkflowOperationsTest()
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)
+        with atolye.database() as db:
+            self.base=db.execute('SELECT COALESCE(MAX(version),0) FROM project_profile_versions WHERE work=?',(self.fx.work,)).fetchone()[0]
         self.note='Kaynak master korunacak. Vokal orta bölgede, sakin ve anlaşılır; fısıltı yok. Altyazı öncelikli, dublaj ayrıca seçilecek.'
         self.profile(self.note)
 
@@ -160,7 +162,7 @@ class CreativePreferencesTests(unittest.TestCase):
         with atolye.database() as db:
             context=work_context.build(db,work=self.fx.work,room='Kurgu',agent='Video Kurgucusu',query='Dosyaları denetle.')
             self.assertEqual(context['creative_preferences']['preferences'],self.note)
-            self.assertEqual(context['creative_preferences']['version'],1)
+            self.assertEqual(context['creative_preferences']['version'],self.base+1)
         delivery=self.deliver()
         with atolye.database() as db:
             row=company_ops.latest_delivery(db,delivery['job'])
@@ -200,7 +202,7 @@ class CreativePreferencesTests(unittest.TestCase):
         runtime.cycle(atolye.database,atolye.asset_root())
         data={'id':delivery['run'],'position':0,'request_id':identity(),'operations':[{'tool':'inventory','args':{}}]}
         shown=self.fx.api('/api/kisisel-calisma',{**data,'action':'revision_preview'})
-        self.assertEqual(shown['creative_preferences']['version'],2)
+        self.assertEqual(shown['creative_preferences']['version'],self.base+2)
         self.fx.api('/api/kisisel-calisma',{**data,'action':'revise','approval':shown['approval'],'confirmed':True})
         for _ in range(6):
             result=runtime.cycle(atolye.database,atolye.asset_root())

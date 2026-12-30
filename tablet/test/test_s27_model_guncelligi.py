@@ -120,7 +120,9 @@ class RuntimeTest(unittest.TestCase):
         with atolye.database() as db:
             rows = [dict(r) for r in db.execute('SELECT model,state,micros,purpose FROM model_usage ORDER BY rowid')]
             notice = db.execute("SELECT * FROM model_notices WHERE kind='gone'").fetchone()
-        self.assertEqual([r['model'] for r in rows], ['gemini-4-neon'])  # 404'te rezervasyon açılmadı
+        # L5: ayrı token sayımı yok; 404 alan Pro "İşlenmedi" (0 $) yazılır, Neon tamamlanır.
+        self.assertEqual([(r['model'], r['state'], r['micros']) for r in rows][0], ('gemini-3.1-pro-preview', 'İşlenmedi', 0))
+        self.assertEqual([r['model'] for r in rows], ['gemini-3.1-pro-preview', 'gemini-4-neon'])
         self.assertIn('gemini-3.1-pro-preview yok → gemini-4-neon', rows[-1]['purpose'])
         self.assertEqual((notice['model'], notice['replacement']), ('gemini-3.1-pro-preview', 'gemini-4-neon'))
 
@@ -153,7 +155,8 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(meczup_final_read.owner_model(run_row), 'gemini-4-carbon')
         self.assertEqual(meczup_final_read.owner_model({'contract': '{}'}), '')
 
-    def test_hydrogen_paid_only_after_flash_price_parity(self):
+    def test_paid_fallback_is_cheapest_suitable_model(self):
+        # L5 (K14): kota bitince en ucuz uygun ücretli model; fiyat tarihe değil tarifeye bakılarak seçilir.
         class Before(datetime):
             @classmethod
             def now(cls, tz=None):
@@ -163,20 +166,22 @@ class RuntimeTest(unittest.TestCase):
             @classmethod
             def now(cls, tz=None):
                 return datetime(2027, 1, 2, tzinfo=timezone.utc)
+        flash = atolye.hydrogen_fallback_model()
         with patch.object(model_usage, 'datetime', Before):
-            self.assertFalse(atolye.hydrogen_paid_ok())
+            self.assertEqual(atolye.paid_fallback_model(HYD), flash)  # 3.8 Flash'ın tanıtım fiyatı
         with patch.object(model_usage, 'datetime', After):
-            self.assertTrue(atolye.hydrogen_paid_ok())
+            self.assertEqual(atolye.paid_fallback_model(HYD), HYD)  # fiyat eşit: Gemini 4 Hydrogen
             calls = []
 
             def request(model, action, payload, key):
-                calls.append((model, key))
-                if key == 'free-key' and action == 'generateContent':
+                calls.append((model, action, key))
+                if key == 'free-key':
                     raise atolye.GeminiHTTPError(429, 'kota')
-                return {'totalTokens': 1000} if action == 'countTokens' else answer('Ücretli H')
-            with patch.object(atolye, 'gemini_request', side_effect=request):
+                return answer('Ücretli H')
+            with patch.object(atolye, 'gemini_request', side_effect=request), atolye.paid_scope('room'):
                 self.assertEqual(atolye.ask_gemini(HYD, 'İstem', self.work), 'Ücretli H')
-        self.assertEqual(calls[-1], (HYD, 'paid-key'))
+        self.assertEqual(calls, [(HYD, 'generateContent', 'free-key'), (flash, 'generateContent', 'free-key'),
+                                 (HYD, 'generateContent', 'paid-key')])
 
 
 class TtsTest(unittest.TestCase):

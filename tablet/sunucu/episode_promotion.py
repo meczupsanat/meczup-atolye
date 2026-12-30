@@ -171,7 +171,7 @@ def handoff(db, root, scope, event, evidence, room, agent, title, created):
     studio.scope(db, {'work': scope['work'], 'room': room, 'agent': agent})
     job = company.make_job(db, {'work': scope['work'], 'room': room, 'agent': agent, 'title': title,
         'brief': NOTICE, 'due': datetime.now(ZoneInfo(contract['timezone'])).date().isoformat(), 'route': 'meczup', 'explicit_room': True,
-        'origin': 'GEL-023 · bölüm olayı', 'review_criteria': 'Gerçek kaynak, hedef diller, olay ve takvim önerilerini karşılaştır. Taslak yayın veya uzman kalite kabulü değildir.'})
+        'origin': 'Bölüm olayı', 'review_criteria': 'Gerçek kaynak, hedef diller, olay ve takvim önerilerini karşılaştır. Taslak yayın veya uzman kalite kabulü değildir.'})
     package = episodes.require_package(db, root, scope['work'], contract['package'])
     outputs = [context_artifact(item) for item in package['artifacts']
                if item['content']['kind'] in ('metadata', 'social', 'promotion', 'cut', 'subtitle')]

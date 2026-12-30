@@ -242,10 +242,18 @@ def local_conflicts(items, prompts):
     return found
 
 
+def _bolumun(item, goal):
+    """Tek bölüme verilmiş karar ("Bölüm 1 final: vokalsiz") yalnız o bölümün işinde ölçüdür."""
+    own = re.findall(r'\bbolum\s*(\d+)', _folded(item['madde']).split('.')[0])
+    return not own or bool(set(own) & set(re.findall(r'\bbolum\s*(\d+)', _folded(goal)) + re.findall(r'\b(\d+)\s*\.?\s*bolum', _folded(goal))))
+
+
 def constitution_check(db, run_row):
     items = checklist(db, run_row)
     prompts = production_prompts(db, run_row) if items else []
-    return {'items': items, 'prompts': prompts, 'local': local_conflicts(items, prompts) if prompts else []}
+    goal = json.loads(run_row['contract'] or '{}').get('goal', '')
+    own = [i for i in items if _bolumun(i, goal)]
+    return {'items': items, 'prompts': prompts, 'local': local_conflicts(own, prompts) if prompts else []}
 
 
 def parse_constitution(text, check):
@@ -390,9 +398,10 @@ def process(database, root, *, model_call=None, model='', room_names=None, limit
             prompt = build_prompt(db, root, run_row, chain_row, room_names=room_names, check=check)
             work = run_row['work']
             chosen = (model_for(run_row) if callable(model_for) else '') or model
+            own = not db.execute("SELECT 1 FROM personal_tool_operations WHERE run=? AND tool NOT IN ('oda_kaydi','cizim')", (item['run'],)).fetchone()
         state, verdict, text, note = 'rules', '', '', RULES_ONLY
         offered = {}
-        if callable(model_call) and model:
+        if callable(model_call) and model and not own:  # B8: odanın kaydı olduğu gibi gider, okunacak yazı yok
             # Sahip (5 Aralık 2026): Pro'ya ulaşılamazsa iş modeli zincirinin sıradakiyle (ücretsiz dahil)
             # okunur ve bu söylenir; hiçbirine ulaşılamazsa kural denetimi kalır.
             name = label if callable(label) else (lambda m: 'Pro' if m == model else m)

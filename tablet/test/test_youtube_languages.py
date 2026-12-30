@@ -6,6 +6,7 @@ from datetime import datetime,timedelta,timezone
 from unittest.mock import patch
 from urllib.parse import parse_qs,urlsplit
 
+import araclar
 import atolye
 import backup_archive
 import local_studio_tools as tools
@@ -21,6 +22,7 @@ VIDEO='aBcdEFgh123'
 
 class YouTubeLanguagesTests(unittest.TestCase):
     def setUp(self):
+        araclar.gerek('ffmpeg')
         self.episode=fixtures.EpisodePackageTests();self.episode.setUp();self.addCleanup(self.episode.doCleanups)
         self.fx=self.episode.fx;self.work=self.episode.work
         path=self.fx.base/'fixture.mp4'

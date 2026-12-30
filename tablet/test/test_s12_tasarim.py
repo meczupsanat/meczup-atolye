@@ -21,13 +21,13 @@ class IntentTests(unittest.TestCase):
         for text in ('Eşik için klip girişi hazırla', 'Tecrit için kapak hazırlayın',
                      'Eşik videosunu kurgulayın', 'Eşik bölüm 2 için altyazıları çıkar lütfen',
                      'Eşik için bir metin yaz.', 'Eşik için şunu yap',
-                     'Eşik için klip girişi hazırla. Sade olsun.'):
+                     'Eşik için klip girişi hazırla. Sade olsun.', 'Eşik metnini Redaktör yazsın'):  # sonuncusu: ajana söylenen emir (ADR-038)
             self.assertEqual(self.kind(text), 'instruction', text)
         self.assertEqual(meczup_intent.classify('Tecrit için kapak hazırlayın', WORKS)['work'], 'b')
 
     def test_hortative_third_person_polite_and_suggestions_are_asked_not_started(self):
         # Sıkılaştırılmış kural (3 Aralık): bunlar iş başlatmaz, Meczup "İş olarak başlatayım mı?" diye sorar.
-        for text in ('Tecrit için kapak hazırlayalım', 'Eşik için kapak tasarlayalım', 'Eşik metnini Redaktör yazsın',
+        for text in ('Tecrit için kapak hazırlayalım', 'Eşik için kapak tasarlayalım', 'Eşik metnini biri yazsın',
                      'Bir şarkı yazabilir misin?', 'Eşik için kapak hazırlar mısın', 'Eşik için yeni kapak lazım',
                      'Eşik için bunu yazmak gerek', 'Eşik için şöyle yapsak iyi olur', 'Eşik kapağı böyle güzel olur',
                      'Eşik için klip girişi hazırla. Ne dersin?'):
@@ -129,7 +129,7 @@ class ChatLaunchTests(unittest.TestCase):
         self.assertEqual(self.runs(), before + 1)
         listed = {t['id']: t.get('launch') for t in self.fx.api('/api/meczup-sohbet')['turns']}
         self.assertEqual(listed[offered['id']]['state'], 'accepted')
-        self.say('Eşik metnini Redaktör yazsın')
+        self.say('Eşik metnini biri yazsın')
         self.say('Merhaba, nasılsın?')
         self.say('Bugün hava güzel.')
         late = self.say('evet')

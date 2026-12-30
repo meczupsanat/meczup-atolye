@@ -61,6 +61,10 @@ class FakeDrive:
         path = url.split('?')[0].rsplit('/', 1)[1]
         if method == 'GET' and path == 'files':
             from urllib.parse import unquote
+            if "q=name='" in unquote(url):  # L2: var olan yedek klasörünü ara
+                wanted = unquote(url).split("'")[1]
+                found = [{'id': k} for k, v in self.files.items() if v.get('folder') and v['name'] == wanted]
+                return 200, {}, json.dumps({'files': found}).encode()
             folder = unquote(url).split("'")[1]
             items = [{'id': k, 'name': v['name'], 'size': str(len(v['data']))}
                      for k, v in self.files.items() if folder in v['parents'] and not v['trashed']]
@@ -213,10 +217,7 @@ class NightlyBackupTest(unittest.TestCase):
             self.assertIn('Gece yedeği henüz alınmadı', ' '.join(desk_overview.daily_brief(db)['lines']))
         nb.set_password(atolye.database, self.data, PASSWORD)
         self.assertEqual(secret_store.get_secret(self.data, nb.SECRET_NAMESPACE, key='password'), PASSWORD)
-        # Varsayılan hedef Drive; Google hesabı yoksa tek satır, hata.
-        res = cycle(now=T0, local_hour=2)
-        self.assertEqual(res['kind'], 'error')
-        self.assertIn('Google', res['error'])
+        # L2: Google yokken Drive hedefi tablet içine geçici yedek alır (ayrı test: test_l2_*).
         nb.set_target(atolye.database, 'tablet')
         # Hücresel veride ya da şarjda değilken yüklemez.
         res = cycle(now=T0, local_hour=2, cond={'wifi': False, 'charging': True})
@@ -290,11 +291,20 @@ class NightlyBackupTest(unittest.TestCase):
         with atolye.database() as db:
             self.assertEqual(nb.status(db, self.data)['level'], 'waiting')
         nb.set_target(atolye.database, 'drive')
-        self.assertEqual(nb.cycle(atolye.database, self.data, conditions={'wifi': True, 'charging': True},
-                                  now=T0 + timedelta(hours=2), local_hour=14)['kind'], 'error')
-        self.assertIn('Ayarlar → Kurallar ve kurulum → Gece yedeği', brief_line())
+        # L2: Google bağlı değilken yedeksiz kalınmaz; tablet içine geçici alınır, Bugün tek satır söyler.
+        with patch.object(nb, 'tablet_folder', return_value=self.store_dir):
+            done = nb.cycle(atolye.database, self.data, conditions={'wifi': True, 'charging': True},
+                            now=T0 + timedelta(hours=2), local_hour=14)
+        self.assertEqual(done['kind'], 'done')
+        self.assertTrue(done['fallback'])
         with atolye.database() as db:
-            self.assertEqual(nb.status(db, self.data)['level'], 'action')
+            fresh = ' '.join(desk_overview.daily_brief(db, now=T0 + timedelta(hours=3))['lines'])
+        self.assertIn('şimdilik tablet içinde', fresh)
+        self.assertNotIn('Ayarlar', fresh)
+        with atolye.database() as db:
+            st = nb.status(db, self.data)
+        self.assertTrue(st['fallback'])
+        self.assertIn('Tablet içi (geçici)', st['line'])
 
     def test_api_and_manual_snapshot_parity(self):
         with patch.object(nb, 'tablet_folder', return_value=self.store_dir):
@@ -306,7 +316,8 @@ class NightlyBackupTest(unittest.TestCase):
             snaps = atolye.gece_yedegi_islem({'action': 'snapshots'})['snapshots']
             self.assertEqual(len(snaps), 1)
             file = atolye.gece_yedegi_islem({'action': 'restore', 'snapshot': snaps[0]['id']})
-            self.assertEqual(file['name'], 'Meczup-gece-yedegi.zip')
+            # L2 (Ö51/Ö52): indirilen gece şifreli (.meczup), yedek parolasıyla açılır.
+            self.assertEqual(file['name'], 'Meczup-gece-yedegi.meczup')
         with self.assertRaises(ValueError):
             atolye.gece_yedegi_islem({'action': 'target', 'target': 'pc'})
         with self.assertRaises(ValueError):

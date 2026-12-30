@@ -1,6 +1,7 @@
 """S1 + S2 + S18: güven birimi (tür × platform), her zaman onay listesi, otomatik geri çekme,
 SON_HAL 5a yorum sınıflaması ve oda karnesi."""
 import unittest
+from unittest.mock import patch
 
 import atolye
 import community_sync
@@ -14,6 +15,10 @@ class TrustFixture(unittest.TestCase):
         self.fx = fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution')
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)
+        # A8: güvenle gidecek yazıya bir model bakar (test_a8_dini_hukum); burada "dinî hüküm yok" demiş sayılır.
+        look = patch.object(trust_system, 'dini_sor', return_value='yok')
+        self.looked = look.start()
+        self.addCleanup(look.stop)
 
     def post(self, body, platform='x', source_kind='ozel_gun', topic='21 Mart Dünya Şiir Günü'):
         return self.fx.api('/api/karakter-akisi', {
@@ -93,6 +98,10 @@ class TrustLifecycleTests(TrustFixture):
         with atolye.database() as db:
             pub = db.execute('SELECT status FROM publication WHERE id=?', (auto['publication_id'],)).fetchone()
             self.assertEqual(pub['status'], 'Planlandı')
+        # A8: bakan "yok" demediyse (model yok, cevap yok) güven olsa da sahibe gelir.
+        self.looked.return_value = ''
+        self.assertEqual(self.post('Dünya Şiir Günü kutlu olsun 8')['state'], 'pending_approval')
+        self.looked.return_value = 'yok'
         # Another platform is not covered.
         self.assertEqual(self.post('Şiir Günü', platform='instagram')['state'], 'pending_approval')
         # S2 still reaches the owner under trust.
@@ -206,7 +215,7 @@ class CommentRuleTests(TrustFixture):
                 {'id': 'c2', 'author': 'Can', 'body': 'Kolay gelsin'},
                 {'id': 'c3', 'author': 'Ece', 'body': 'Sesin bana çocukluğumu hatırlattı ama kayıt kalitesi düşük.'},
                 {'id': 'c4', 'author': 'Fer', 'body': 'Konser için iş birliği teklifimiz var.'},
-            ])
+            ], model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.')
             added = {r['remote_comment_id']: r for r in res['added']}
             self.assertEqual(added['c1']['approved_by'], 'Meczup + Sosyal Medya Koordinatörü (denetim)')
             self.assertEqual(added['c2']['state'], 'meczup_approved')
@@ -221,13 +230,13 @@ class CommentRuleTests(TrustFixture):
             res = community_sync.ingest_comments(db, atolye.DB.parent, platform='YouTube', account_id='yt', items=[
                 {'id': 'c5', 'parent_post_id': 'yt-reply-1', 'body': 'Bu ne saçma bir cevap, ayıp.'},
                 {'id': 'c6', 'body': 'Çok güzel, teşekkürler!'},
-            ])
+            ], model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.')
             self.assertEqual(res['trust_revoked'][0]['label'], 'YouTube · Rutin yorum yanıtı')
             later = {r['remote_comment_id']: r for r in res['added']}
             self.assertEqual(later['c6']['state'], 'pending_approval')
             # Other platforms keep the routine rule.
             res = community_sync.ingest_comments(db, atolye.DB.parent, platform='X', account_id='x', items=[
-                {'id': 'c7', 'body': 'Çok güzel, teşekkürler!'}])
+                {'id': 'c7', 'body': 'Çok güzel, teşekkürler!'}], model_call=lambda p: 'YOK' if 'dinî' in p else 'Sağ ol, eksik olma.')
             self.assertEqual(res['added'][0]['state'], 'meczup_approved')
             # Undo of a queued (not yet sent) auto reply returns it to the owner.
             undone = community_sync.decide_comment(db, atolye.DB.parent, {'id': res['added'][0]['id'], 'decision': 'undo'})

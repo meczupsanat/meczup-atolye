@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import desk_overview
 import meczup_intent
 import meczup_routing
@@ -74,7 +75,8 @@ class StoppedWorkIsVisible(unittest.TestCase):
         self.assertEqual(status['stopped'], 1)
         self.assertNotIn('iş çalışıyor', desk_overview.live_label(status))
         self.assertIn('1 iş durdu', desk_overview.live_label(status))
-        self.assertTrue(line.startswith('Takıldı · Gemini HTTP 429') and line.endswith('kendim yeniden deniyorum'))
+        # L4 (Ö15): kota satırı teknik kod taşımaz, tek tutum.
+        self.assertEqual(line, meczup_intent.QUOTA_LINE)
         # Vakti gelmeden denenmez; vakti gelince iş sürer ve biter.
         self.assertEqual(self.sweep(), [])
         later = datetime.now(timezone.utc) + timedelta(minutes=11)
@@ -87,6 +89,26 @@ class StoppedWorkIsVisible(unittest.TestCase):
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT state FROM hierarchy_chains WHERE run=?', (run,)).fetchone()[0],
                              'awaiting_owner_approval')
+
+    def test_kota_ikinci_denemede_de_kapaliysa_oda_elindekini_getirir(self):
+        import oda_verisi  # B10
+        with atolye.database() as db:
+            import work_reporting
+            work_reporting.payment_action(db, {'action': 'create', 'work': self.fx.work, 'kind': 'Tahsilat', 'currency': 'TRY',
+                                               'amount': '500', 'due': '2099-01-01', 'title': 'Reklam', 'counterparty': 'Kuzey'})
+        run = self.launch()
+        self.sweep()
+        self.assertEqual(oda_verisi.ara_haber(atolye.database, atolye.asset_root()), 0)  # 10 dakikalık bekleyiş haber değil
+        later = datetime.now(timezone.utc) + timedelta(minutes=11)
+        self.assertEqual(self.sweep(later), [('retried', run)])
+        for _ in range(4):
+            personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='w', model_call=self.model)
+        self.sweep(later)
+        self.assertEqual(oda_verisi.ara_haber(atolye.database, atolye.asset_root()), 1)
+        self.assertEqual(oda_verisi.ara_haber(atolye.database, atolye.asset_root()), 0)  # bir kez
+        told = [n for n in self.chat() if GOAL in n]
+        self.assertEqual(len(told), 1)
+        self.assertIn(meczup_intent.QUOTA_LINE, told[0])
 
     def test_timeout_with_paid_key_is_not_retried_by_itself_owner_retries(self):
         # Ücretli anahtar varken zaman aşımında istek işlenmiş olabilir (çift ücret): karar sahibin.

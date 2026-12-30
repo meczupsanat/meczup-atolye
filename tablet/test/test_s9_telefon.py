@@ -77,7 +77,6 @@ class PhoneChatAccessTests(PhoneBase):
         for path, data in (
                 ('/api/hiyerarsi-islem', {'action': 'seed_load'}),
                 ('/api/hiyerarsi-islem', {'action': 'launch', 'work': self.work, 'goal': 'x'}),
-                ('/api/suno', {'action': 'monthly', 'value': 10000}),
                 ('/api/suno', {'action': 'dismiss_studio'}),
                 ('/api/flow-ses', {'action': 'eleven_connect', 'api_key': 'sk-test'}),
                 ('/api/muzik-odasi', {'action': 'run'})):

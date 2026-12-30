@@ -36,15 +36,19 @@ finally:fx.doCleanups()
   assert.doesNotMatch(await page.locator('#atelier-live-status').textContent(),/iş çalışıyor/);
   // Sohbet satırı: Durdu + neden + Yeniden dene + Geri al.
   const chat=page.getByRole('dialog',{name:'Meczup sohbeti',exact:true});
+  await page.evaluate(()=>chatWorkspace.meczupWindow(true));  // L20: sohbet haritanın üstünde açılan pencere
   const launch=chat.locator('.is-blocked').first();
   await launch.waitFor();
   assert.match(await launch.textContent(),/Durdu · Gemini HTTP 403\. Anahtarın bu modele izni yok/);
-  assert.deepEqual(await launch.locator('button').evaluateAll(b=>b.map(x=>x.textContent.trim())),['Yeniden dene','Geri al']);
-  // Bugün: İşlem gerekiyor altında neden + Yeniden dene.
-  await page.locator('#open-today').click();
+  // L6 (K4): konusu tek eserle (Eşik) ortak olmayan iş yeni esere gider; adı Atölye verdiği için "Adını değiştir".
+  assert.deepEqual(await launch.locator('button').evaluateAll(b=>b.map(x=>x.textContent.trim())),['Yeniden dene','Geri al','Adını değiştir']);
+  // L7 (Ö1): "Sakin" ile "durdu" birlikte yazılmaz; hapa dokununca duran iş açılır
+  // (Bugün → İşlem gerekiyor: neden + Yeniden dene).
+  assert.doesNotMatch(await page.locator('#atelier-live-status').textContent(),/Sakin/);
+  await page.locator('#atelier-live-status').click();
   const lane=page.locator('#today-grid [data-today-lane="blocked"]');
   await lane.waitFor();
-  await lane.locator('summary').click();
+  assert.equal(await lane.evaluate(node=>node.open),true);
   const row=lane.locator('li',{hasText:'antropoloji üzerine kısa bir yazı yaz'});
   assert.match(await row.textContent(),/Durdu · Gemini HTTP 403\. Anahtarın bu modele izni yok/);
   await row.getByRole('button',{name:'Yeniden dene',exact:true}).click();

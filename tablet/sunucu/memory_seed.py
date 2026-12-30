@@ -1,9 +1,9 @@
 """S6 starting memory: owner-approved channel/series decisions (docs/BASLANGIC_HAFIZASI.md).
 
-Nothing is loaded silently. On first open the owner sees the list and loads it
-(optionally excluding items) with explicit confirmation, or declines. Each
-decision is stored with its own scope so it never leaks into another work,
-room or project. Every loaded decision can be revoked with one tap.
+The owner approved the list on 3 December 2026; the first open loads it on its
+own, without asking again (B6). Each decision is stored with its own scope so it
+never leaks into another work, room or project, and can be revoked with one tap
+or in chat.
 
 Book texts, drafts and notes are deliberately *not* part of this list: they
 are uploaded only to the device's Atölye and never enter the repository.
@@ -14,6 +14,7 @@ import workspace_tools as studio
 import memory_layers
 
 SEED_VERSION = 1
+APPROVED = '2026-12-03T00:00:{:02d}.000000+00:00'  # docs/BASLANGIC_HAFIZASI.md; saniye karar sırasıdır: eserin kararı kanalınkinden önce gelir
 SEED = (
     (1, 'channel', '', ['yayin', 'kredi', 'gorsel'], 'Meczup kimliği',
      'Meczup: kanalın adı, karakter ve mahlas; yüzü hiç görünmeyen gölge siluet.',
@@ -75,43 +76,36 @@ def items():
 
 def state(db):
     if not memory_layers._ready(db):
-        return {'state': 'unavailable', 'items': []}
+        return {'state': 'unavailable'}
     row = db.execute("SELECT * FROM memory_seed_state WHERE key='start'").fetchone()
     loaded = {r[0] for r in db.execute('SELECT seed_no FROM memory_decisions WHERE seed_no IS NOT NULL')}
     return {'state': row['state'] if row else 'pending', 'decided': row['decided'] if row else '',
-            'version': SEED_VERSION, 'loaded': sorted(loaded),
-            'items': items() if not row else [],
-            'notice': 'Başka sohbetlerde verdiğin kararlar. Onaylarsan her biri kendi kapsamıyla geçerli karar '
-                      'olarak yüklenir ve tek dokunuşla geri alınabilir. Kitap metinleri bu listede yok.'}
+            'version': SEED_VERSION, 'loaded': sorted(loaded)}
 
 
-def load(db, data):
-    if data.get('confirmed') is not True:
-        raise ValueError('Başlangıç hafızasını yüklemek için açık onay gerekli.')
-    if db.execute("SELECT 1 FROM memory_seed_state WHERE key='start'").fetchone():
-        raise ValueError('Başlangıç hafızası zaten sonuçlandı.')
-    exclude = data.get('exclude', [])
-    if not isinstance(exclude, list) or any(type(x) is not int for x in exclude):
-        raise ValueError('Hariç tutulacak kararları numarayla seç.')
-    loaded = []
+def load(db):
+    """B6: ilk açılışta kendiliğinden, bir kez. Sahibin daha önce verdiği cevap (yükledi ya da reddetti) geçerli kalır.
+
+    Kararlar onaylandıkları günün tarihini taşır: sahibin sonradan söylediği söz hep önce gelir. Tersini söylediği karar
+    geri alınmış olarak yazılır; istenirse Hafıza'dan açılır. Döner: geçerli yazılan karar sayısı."""
+    if not memory_layers._ready(db) or db.execute("SELECT 1 FROM memory_seed_state WHERE key='start'").fetchone():
+        return 0
+    own = [memory_layers._decision_row(r, db) for r in db.execute("SELECT * FROM memory_decisions WHERE state='active' AND seed_no IS NULL")]
+    count, skipped = 0, []
     for item in items():
-        if item['seed_no'] in exclude:
-            continue
         if db.execute('SELECT 1 FROM memory_decisions WHERE seed_no=?', (item['seed_no'],)).fetchone():
             continue
-        identity = memory_layers._insert_decision(db, item, state='active', origin='seed',
+        near = [d for d in own if d['scope_kind'] == item['scope_kind'] and d['scope_key'].casefold() == item['scope_key'].casefold()]
+        later = [d for d, _ in memory_layers.celisen(near, item['note'])]
+        identity = memory_layers._insert_decision(db, item, state='revoked' if later else 'active', origin='seed',
                                                   proposer='Başlangıç hafızası', seed_no=item['seed_no'])
-        memory_layers._event(db, identity, 'approved', 'Başlangıç hafızası sahip onayıyla yüklendi.')
-        loaded.append(identity)
-    db.execute('INSERT INTO memory_seed_state VALUES(?,?,?,?)',
-               ('start', 'loaded', memory_layers.stamp(),
-                json.dumps({'version': SEED_VERSION, 'excluded': sorted(exclude)})))
-    return {**state(db), 'loaded_now': len(loaded)}
-
-
-def decline(db):
-    if db.execute("SELECT 1 FROM memory_seed_state WHERE key='start'").fetchone():
-        raise ValueError('Başlangıç hafızası zaten sonuçlandı.')
-    db.execute('INSERT INTO memory_seed_state VALUES(?,?,?,?)',
-               ('start', 'declined', memory_layers.stamp(), '{}'))
-    return state(db)
+        day = APPROVED.format(item['seed_no'])
+        db.execute('UPDATE memory_decisions SET created=?,approved=?,revoked=? WHERE id=?',
+                   (day, day, memory_layers.stamp() if later else '', identity))
+        memory_layers._event(db, identity, 'revoked' if later else 'approved', 'Sonradan söylediğin söz geçerli: ' + later[0]['note'][:200] if later
+                             else 'Sahibin 3 Aralık 2026’da onayladığı karar; ilk açılışta kendiliğinden yüklendi.')
+        count += not later
+        skipped += [item['seed_no']] if later else []
+    db.execute('INSERT INTO memory_seed_state VALUES(?,?,?,?)', ('start', 'loaded', memory_layers.stamp(),
+                                                                 json.dumps({'version': SEED_VERSION, 'excluded': skipped})))
+    return count

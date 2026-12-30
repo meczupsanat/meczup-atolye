@@ -31,7 +31,7 @@ class B6LibraryTest(suno_tests.SunoBase):
             db.execute('INSERT INTO works VALUES(?,?,?,?,?)', (self.other, 'O Tek Virane', 'Şarkı',
                                                                json.dumps(list(studio.ROOMS)), studio.stamp()))
             for w in (self.work, self.other):
-                db.execute("INSERT INTO project_profiles VALUES(?,NULL,'Eşik Serisi','Şarkı','{}')", (w,))
+                db.execute("INSERT OR REPLACE INTO project_profiles VALUES(?,NULL,'Eşik Serisi','Şarkı','{}')", (w,))
 
     def save(self, work, name, room='Müzisyen', agent='Müzisyen', raw=MP3):
         with atolye.database() as db:

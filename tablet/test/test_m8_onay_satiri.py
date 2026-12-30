@@ -39,7 +39,7 @@ class NoBrowserDialogTests(unittest.TestCase):
         atolye = (WEB / 'atolye.js').read_text(encoding='utf-8')
         self.assertIn('function askInline(question, anchor', atolye)
         self.assertIn("memory_ack: true", atolye)
-        for name, phrase in (('atolye.js', 'Bilerek devam et'), ('hafiza.js', 'Boş başla'), ('masa.js', "'Sil', 'Vazgeç'"),
+        for name, phrase in (('atolye.js', 'Bilerek devam et'), ('masa.js', "'Sil', 'Vazgeç'"),
                              ('kabul.js', "'Baştan başla', 'Vazgeç'")):
             self.assertIn('askInline(', (WEB / name).read_text(encoding='utf-8'), name)
             self.assertIn(phrase, (WEB / name).read_text(encoding='utf-8'), name)

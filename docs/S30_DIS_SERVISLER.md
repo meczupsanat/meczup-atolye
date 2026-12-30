@@ -49,8 +49,8 @@ Kural (K17): her bağlantı bir kez kurulur, kalıcıdır, gizli kasada durur; g
 | 1 Gmail | **Kodlandı** — taslak Gmail'de, gönderim yalnız sahibin "Gönder"iyle (K4 kaydı) | `dis_servisler.py` · Bağlantılar → Dış servisler |
 | 2 Drive/Docs | **Kodlandı** — ara + esere al; metni olmayan eserde ilk metin sürümü | aynı panel |
 | 3 Takvim | **Kodlandı** — daha dar izin: `calendar.app.created` + `calendar.events.readonly`; "Meczup" takvimi + günlük özet satırı | yayın işçisi, saatte bir |
-| 4 Facebook Sayfası | **Kodlandı** — Instagram'a onaylanan paylaşım aynı kararla Sayfa'ya | `pages_manage_posts` |
-| 5 Threads | **Kodlandı** — ayrı OAuth; X'e onaylanan metin aynı kararla; 500 karakter üstü gitmez | `social_accounts` + `dis_servisler` |
+| 4 Facebook Sayfası | **Kodlandı** — ayrı platform, kendi metni ve kendi yayın kaydı (24 Aralık, ADR-039; önceden Instagram'ın kopyasıydı) | `pages_manage_posts` |
+| 5 Threads | **Kodlandı** — ayrı OAuth; ayrı platform, kendi metni (24 Aralık, ADR-039; önceden X'in kopyasıydı); 500 karakter üstü gitmez | `social_accounts` + `dis_servisler` |
 | 6 TCMB EVDS | **Kodlandı** — BIST 100; anahtar `key` başlığında, kaydetmeden önce bir kez denenir | `finance_desk` |
 | 7 Dağıtım | **Gerekçeli elle** — Atölye paketi hazırlar (ses, kapak, künye, söz), yükleme sahipte | Müzisyen odası çıktısı |
 | 8 Flow | **Elle kalır** (API yok) | S26 |

@@ -132,12 +132,15 @@ function renderErrorLogSection() {
   const host = element('div', '', 'studio-list');
   wrap.append(host);
   const load = async () => {
-    const data = await api('/api/hata-kaydi');
+    const data = await api('/api/hata-kaydi?all=1');
     const github = await api('/api/github-taslak').catch(() => ({connected:false}));
     if (!wrap.isConnected) return;
     wrap.querySelector('summary').textContent = 'Hata kaydı' + (data.open ? ' · ' + data.open + ' yeni' : '');
+    // Liste yeniden çizilince sahibin açtığı taslak kapanmaz.
+    const opened = new Set([...host.querySelectorAll('details[data-draft][open]')].map(box => box.dataset.draft));
     host.replaceChildren(element('p', data.note, 'sub'));
-    if (!data.items.length) host.append(element('p', 'Kayıtlı hata yok.', 'sub'));
+    if (data.items.every(item => item.state === 'ignored')) host.append(element('p', 'Kayıtlı hata yok.', 'sub'));
+    const ignored = data.ignored ? companyDetails('Yoksayılanlar · ' + data.ignored) : null;  // yanlışlıkla yoksayılan buradan geri açılır
     for (const item of data.items) {
       const card = element('article', '', 'studio-record');
       card.append(element('strong', item.message),
@@ -152,21 +155,26 @@ function renderErrorLogSection() {
           .then(draft => draftBox.append(element('pre', '# ' + draft.title + '\n\n' + draft.body)))
           .catch(err => draftBox.append(element('p', err.message, 'studio-error')));
       });
+      draftBox.dataset.draft = item.id;
+      draftBox.open = opened.has(String(item.id));
       card.append(draftBox);
       // D14(f): GitHub bağlıysa taslak tek dokunuşla Issues'a (bu dokunuş sahibin onayı).
-      if (github.connected) actions.append(studioButton('GitHub’a gönder', async () => {
+      if (item.issue_url) card.append(element('p', item.issue_url, 'sub'));
+      else if (github.connected && item.state !== 'ignored') actions.append(studioButton('GitHub’a gönder', async () => {
         const sent = await api('/api/github-taslak', {action: 'send', kind: 'hata', id: item.id});
         notify('GitHub’a gönderildi: #' + sent.number);
-        card.append(element('p', sent.url, 'sub'));
+        await load();
       }));
       actions.append(studioButton(item.state === 'ignored' ? 'Yeniden aç' : 'Yoksay', async () => {
         await api('/api/hata-kaydi-karar', {action: item.state === 'ignored' ? 'reopen' : 'ignore', id: item.id});
         await load();
       }));
       card.append(actions);
-      host.append(card);
+      (item.state === 'ignored' ? ignored : host).append(card);
     }
-    host.append(githubConnection(github, load));
+    if (ignored) host.append(ignored);
+    // L19 (Ö42): GitHub bağlantısı Bağlantılar'da.
+    if (!github.connected) host.append(element('p', 'GitHub bağlanırsa taslak tek dokunuşla iş olarak gider (Ayarlar → Bağlantılar).', 'sub'));
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});
@@ -174,10 +182,9 @@ function renderErrorLogSection() {
 }
 
 
-// D14(f): sınırlı GitHub belirteci (yalnız bu depoda Issues yazma) — bir kez bağla, kalıcı (K17).
+// D14(f): sınırlı GitHub belirteci (yalnız bu depoda Issues yazma) — bir kez bağla, kalıcı (K17). L19: Bağlantılar'da.
 function githubConnection(github, reload) {
-  const box = companyDetails('GitHub bağlantısı' + (github.connected ? ' · ' + github.repo : ''));
-  box.append(element('p', github.note || '', 'sub'));
+  const box = element('div', '', 'studio-list');
   if (github.connected) {
     box.append(studioButton('Bağlantıyı kaldır', async () => { await api('/api/github-taslak', {action: 'forget'}); await reload(); }));
     return box;
@@ -189,7 +196,8 @@ function githubConnection(github, reload) {
     token.value = '';
     await reload();
   });
-  form.form.append(studioField('Depo (sahip/ad)', repo), studioField('İnce ayarlı belirteç (github_pat_…)', token), form.action);
+  form.form.append(element('p', 'GitHub’da bu depo için ince ayarlı bir belirteç aç: Issues yazma; depo gizliyse Actions ve Contents okuma da. Atölye kod, dal ya da PR’a dokunmaz.', 'sub'),
+    studioField('Depo (sahip/ad)', repo), studioField('GitHub belirteci (github_pat_…)', token), form.action);
   box.append(form.form);
   return box;
 }

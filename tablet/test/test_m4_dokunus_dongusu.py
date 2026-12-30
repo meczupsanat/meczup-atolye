@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 import atelier_hierarchy
 import atolye
+from sahte_model import setUpModule, tearDownModule  # noqa: F401 · L4: zincir mekaniği sahte modelle
 import autonomy_policy
 import desk_overview
 import owner_actions

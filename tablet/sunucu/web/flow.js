@@ -5,14 +5,12 @@ async function flowUploadClip(request, file) {
   if (!file || !file.size || file.size > 128 * 1024 * 1024) {
     throw new Error('Flow klibi 1 bayt ile 128 MB arasında olmalı.');
   }
-  const response = await fetch(queryPath('/api/eser-dosya', {work:request.work, name:file.name, flow_request:request.id,
+  const response = await sunucuyaSor(queryPath('/api/eser-dosya', {work:request.work, name:file.name, flow_request:request.id,
     request_id:newRequestId()}), {
     method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/octet-stream',
       ...(isPhone ? {'X-Meczup-Device':'phone'} : {})}, body:file
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Klip yüklenemedi.');
-  return result;
+  return cevapOku(response, true, 'Klip yüklenemedi.');
 }
 
 async function flowCopy(text) {
@@ -25,6 +23,34 @@ async function flowCopy(text) {
     area.select();
     try { document.execCommand('copy'); } finally { area.remove(); }
   }
+}
+
+// C10a: aynı kişinin önceki sahnedeki karesi. Yeni düğme yok: kare, istem kopyalanınca bir kez cihaza iner.
+const flowKareIndi = new Set();
+function flowExamples(request) {
+  const box = element('div', '', 'flow-card-examples');
+  for (const one of request.ornekler) {
+    const from = one.sahne ? one.sahne + ' klibinden' : 'senin görselinden';
+    const note = element('span', `${one.ad}: ${from}. Bu kareyi Flow’a istemle birlikte ekle.`);
+    const img = element('img');
+    img.alt = `${one.ad} örnek kare`;
+    workThumb(one.asset).then(url => {
+      if (url) { img.src = url; box.append(img, note); return; }
+      note.textContent = `${one.ad}: örnek karesi tablette, bu kartta.`;  // telefon eser dosyasını indiremez
+      box.append(note);
+    });
+  }
+  return box;
+}
+
+async function flowTakeExamples(request) {
+  if (typeof isPhone !== 'undefined' && isPhone) return false;
+  const fresh = (request.ornekler || []).filter(one => !flowKareIndi.has(one.asset));
+  for (const one of fresh) {
+    await downloadWorkAsset(one.asset, `ornek-${one.ad}.jpg`.replace(/[^\p{L}\p{N}.-]+/gu, '-'));
+    flowKareIndi.add(one.asset);
+  }
+  return fresh.length > 0;
 }
 
 function flowRequestCard(request, refresh, {showWork = false} = {}) {
@@ -79,8 +105,14 @@ function flowRequestCard(request, refresh, {showWork = false} = {}) {
     }
     await refresh();
   });
-  card.append(prompt, file,
-    studioButton('İstemi kopyala', async () => { await flowCopy(request.prompt); notify('İstem kopyalandı; Flow’a yapıştır.'); }),
+  card.append(prompt, file);
+  if (request.ornekler?.length) card.append(flowExamples(request));
+  card.append(
+    studioButton('İstemi kopyala', async () => {
+      await flowCopy(request.prompt);
+      const took = await flowTakeExamples(request);
+      notify('İstem kopyalandı; Flow’a yapıştır.' + (took ? ' Örnek kare de indi, istemle birlikte ekle.' : ''));
+    }),
     studioButton('Klibi getir', () => file.click()),
     studioButton('Gerek yok', async () => {
       await api('/api/flow-istek', {action:'cancel', id:request.id});

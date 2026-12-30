@@ -37,8 +37,9 @@ class MemoryFixture(unittest.TestCase):
         db.execute('INSERT INTO works VALUES (?,?,?,?,?)', (identity, title, 'Video', rooms, studio.stamp()))
         return identity
 
-    def _seed(self, db, exclude=()):
-        return memory_seed.load(db, {'confirmed': True, 'exclude': list(exclude)})
+    @staticmethod
+    def _own(rows):
+        return [r for r in rows if r['origin'] != 'seed']  # 17 başlangıç kararı her kurulumda yüklü
 
     def _titles(self, found):
         return {d['title'] for d in found['decisions']}
@@ -46,37 +47,20 @@ class MemoryFixture(unittest.TestCase):
 
 class MemoryLayersTests(MemoryFixture):
     # ------------------------------------------------------------- S6 seed
-    def test_seed_requires_confirmation_and_loads_with_scopes(self):
-        with atolye.database() as db:
-            state = memory_seed.state(db)
-            self.assertEqual(state['state'], 'pending')
-            self.assertEqual(len(state['items']), 17)
-            with self.assertRaises(ValueError):
-                memory_seed.load(db, {})
-            self.assertEqual(memory_layers.list_decisions(db), [])
-            result = self._seed(db, exclude=[17])
-            self.assertEqual(result['loaded_now'], 16)
-            self.assertEqual(result['state'], 'loaded')
-            with self.assertRaises(ValueError):
-                self._seed(db)
+    def test_seed_loads_by_itself_with_scopes(self):
+        with atolye.database() as db:  # B6: onay sorulmaz, bir kez yüklenir
+            self.assertEqual(memory_seed.state(db)['state'], 'loaded')
+            self.assertEqual(memory_seed.load(db), 0)
             rows = memory_layers.list_decisions(db)
+            self.assertEqual(len(rows), 17)
             self.assertTrue(all(r['state'] == 'active' and r['origin'] == 'seed' for r in rows))
             kinds = {r['seed_no']: (r['scope_kind'], r['scope_key']) for r in rows}
             self.assertEqual(kinds[7], ('series', 'Ses ve Yankı'))
             self.assertEqual(kinds[12], ('work', 'Eşik'))
             self.assertEqual(kinds[16], ('book', 'Kitap'))
-            self.assertNotIn(17, kinds)
-
-    def test_seed_decline_is_final_and_loads_nothing(self):
-        with atolye.database() as db:
-            self.assertEqual(memory_seed.decline(db)['state'], 'declined')
-            self.assertEqual(memory_layers.list_decisions(db), [])
-            with self.assertRaises(ValueError):
-                self._seed(db)
 
     def test_work_decision_never_leaks_to_another_work_or_series(self):
         with atolye.database() as db:
-            self._seed(db)
             esik = memory_layers.recall(db, work=self.esik, room='Kurgu', agent='Video Kurgucusu',
                                         query='Bölüm 1 kapanış kartı')
             tecrit = memory_layers.recall(db, work=self.tecrit, room='Kurgu', agent='Video Kurgucusu',
@@ -93,7 +77,6 @@ class MemoryLayersTests(MemoryFixture):
 
     def test_channel_decisions_only_for_their_topics_and_never_in_finance(self):
         with atolye.database() as db:
-            self._seed(db)
             music = memory_layers.recall(db, work=self.esik, room='Müzisyen', agent='Aranjör',
                                          query='Piyano düzenlemesi hazırla')
             subtitles = memory_layers.recall(db, work=self.esik, room='Redaktör', agent='Editör',
@@ -115,7 +98,7 @@ class MemoryLayersTests(MemoryFixture):
                 'note': 'Ses hedefi -14 LUFS.', 'supersedes': first['id']})
             self.assertEqual(proposal['state'], 'proposed')
             before = memory_layers.recall(db, work=self.esik, room='Müzisyen', agent='Ses Prodüktörü', query='LUFS ses hedefi')
-            self.assertEqual([d['id'] for d in before['decisions']], [first['id']])
+            self.assertEqual([d['id'] for d in self._own(before['decisions'])], [first['id']])
             with self.assertRaises(ValueError):
                 memory_layers.decide(db, {'id': proposal['id'], 'decision': 'approve'})
             memory_layers.decide(db, {'id': proposal['id'], 'decision': 'approve', 'confirmed': True})
@@ -123,13 +106,12 @@ class MemoryLayersTests(MemoryFixture):
             self.assertEqual(old['state'], 'superseded')
             self.assertEqual(old['superseded_by'], proposal['id'])
             after = memory_layers.recall(db, work=self.esik, room='Müzisyen', agent='Ses Prodüktörü', query='LUFS ses hedefi')
-        self.assertEqual([d['id'] for d in after['decisions']], [proposal['id']])
+        self.assertEqual([d['id'] for d in self._own(after['decisions'])], [proposal['id']])
         self.assertEqual(after['superseded_hits'][0]['id'], first['id'])
         self.assertEqual(after['superseded_hits'][0]['replaced_by'], proposal['id'])
 
     def test_revoke_is_one_tap_and_reversible(self):
         with atolye.database() as db:
-            self._seed(db)
             target = next(d for d in memory_layers.list_decisions(db) if d['seed_no'] == 7)
             memory_layers.revoke(db, {'id': target['id']})
             gone = memory_layers.recall(db, work=self.esik, room='Müzisyen', agent='Aranjör', query='vokal')
@@ -161,11 +143,10 @@ class MemoryLayersTests(MemoryFixture):
         with atolye.database() as db:
             found = memory_layers.recall(db, query='Trompet için ne karar vermiştik?')
         self.assertTrue(found['missing'])
-        self.assertEqual(found['decisions'], [])
+        self.assertFalse(any('trompet' in d['note'].lower() for d in found['decisions']))
 
     def test_all_three_prompt_paths_share_the_same_recall(self):
         with atolye.database() as db:
-            self._seed(db)
             built = work_context.build(db, work=self.esik, room='Müzisyen', agent='Aranjör',
                                        query='vokal düzenlemesi', include_personal=False)
             self.assertIn('Vokal ve müzik rengi', {d['başlık'] for d in built['memory_layers']['kararlar']})
@@ -182,7 +163,6 @@ class MemoryLayersTests(MemoryFixture):
         base = {'work': self.esik, 'room': 'Müzisyen', 'agent': 'Aranjör', 'title': 'Vokal denemesi',
                 'brief': 'Nakaratta fısıltı ile söylenen bir vokal katmanı dene.'}
         with atolye.database() as db:
-            self._seed(db)
             with self.assertRaises(ValueError) as caught:
                 company_ops.make_job(db, dict(base), interactive=True)
             self.assertIn('Hafıza uyarısı', str(caught.exception))
@@ -198,7 +178,6 @@ class MemoryLayersTests(MemoryFixture):
 
     def test_negated_mention_and_unrelated_work_do_not_conflict(self):
         with atolye.database() as db:
-            self._seed(db)
             job = company_ops.make_job(db, {'work': self.esik, 'room': 'Müzisyen', 'agent': 'Aranjör',
                                             'title': 'Vokal', 'brief': 'Sıcak orta bölge vokal, fısıltı yok.'})
             other = company_ops.make_job(db, {'work': self.iz, 'room': 'Müzisyen', 'agent': 'Aranjör',
@@ -239,8 +218,6 @@ class MemoryLayersTests(MemoryFixture):
                 memory_layers.add_agenda(db, {'title': 'x', 'days': 365})
 
     def test_weekly_digest_runs_once_a_week_and_survives_model_failure(self):
-        with atolye.database() as db:
-            self._seed(db)
         prompts = []
         def lite(prompt):
             prompts.append(prompt)
@@ -258,20 +235,20 @@ class MemoryLayersTests(MemoryFixture):
         self.assertEqual(later['local']['active_decisions'], 17)
 
     def test_digest_shows_todays_decision_count_not_the_stale_snapshot(self):
-        # Yol haritası 9: özet kararlar aktarılmadan yazıldıysa "0 geçerli karar" Hafıza'daki 17 ile çelişiyordu.
+        # Yol haritası 9: özet yazıldıktan sonra eklenen karar sayıda görünür.
         first = memory_layers.weekly_cycle(atolye.database)
-        self.assertEqual(first['local']['active_decisions'], 0)
+        self.assertEqual(first['local']['active_decisions'], 17)
         with atolye.database() as db:
-            self._seed(db)
+            memory_layers.add_decision(db, {'confirmed': True, 'scope_kind': 'work', 'scope_key': 'Eşik',
+                                            'title': 'Yeni', 'note': 'Kapanışta tek mum yanar.'})
             latest = memory_layers.latest_digest(db)
             guide = __import__('guide_workspace').listing(db)
-        self.assertEqual(latest['local']['active_decisions'], 17)
-        self.assertEqual(guide['summary']['decision_count'], 17)
+        self.assertEqual(latest['local']['active_decisions'], 18)
+        self.assertEqual(guide['summary']['decision_count'], 18)
 
     def test_api_round_trip(self):
         overview = self.fx.api('/api/hafiza-katmanlari')
-        self.assertEqual(overview['seed']['state'], 'pending')
-        self.fx.api('/api/hafiza-katmanlari', {'action': 'seed_load', 'confirmed': True, 'exclude': []})
+        self.assertEqual(overview['seed']['state'], 'loaded')
         listed = self.fx.api('/api/hafiza-katmanlari')['decisions']
         self.assertEqual(len(listed), 17)
         revoked = self.fx.api('/api/hafiza-katmanlari', {'action': 'revoke', 'id': listed[0]['id']})
@@ -349,7 +326,7 @@ class SingleDecisionAndSeriesLinkTests(MemoryFixture):
             studio.save_memory(db, {'work': self.esik, 'room': 'Kurgu', 'agent': '', 'kind': 'Karar',
                                     'note': 'Kapanış kartı krem.', 'supersedes': old})
             memory_unify.auto_run(db)
-            self.assertEqual([d['note'] for d in memory_layers.list_decisions(db)], ['Kapanış kartı krem.'])
+            self.assertEqual([d['note'] for d in self._own(memory_layers.list_decisions(db))], ['Kapanış kartı krem.'])
 
     def test_room_chat_saves_a_scoped_decision_in_one_tap(self):
         with atolye.database() as db:
@@ -365,7 +342,6 @@ class SingleDecisionAndSeriesLinkTests(MemoryFixture):
 
     def test_meczup_without_a_work_sees_every_decision_when_asked_about_decisions(self):
         with atolye.database() as db:
-            self._seed(db)
             memory_unify.save_from_chat(db, {'work': self.tecrit, 'room': 'Kurgu',
                                              'note': 'Atölye çapında ortak karar: özgün eser kullan.'})
             found = memory_layers.recall(db, query='Hangi ortak kararımız var?')
@@ -384,8 +360,6 @@ class SingleDecisionAndSeriesLinkTests(MemoryFixture):
             cokus = self._work(db, 'İç Çöküş', rooms)
             loose = self._work(db, 'Rastgele deneme', rooms)
             project_center.profile(db, {'work': cokus, 'kind': 'Video', 'preferences': 'Yavaş tempo.'})
-            self.assertEqual(memory_unify.auto_run(db)['linked'], [])  # no series decision yet
-            self._seed(db)
             before = memory_layers.recall(db, work=cokus, room='Müzisyen', query='vokal rengi')
             self.assertNotIn('Vokal ve müzik rengi', self._titles(before))
             linked = memory_unify.auto_run(db)['linked']
@@ -396,7 +370,7 @@ class SingleDecisionAndSeriesLinkTests(MemoryFixture):
             after = memory_layers.recall(db, work=cokus, room='Müzisyen', query='vokal rengi')
             self.assertIn('Vokal ve müzik rengi', self._titles(after))
             overview = memory_unify.series_overview(db)
-            self.assertEqual(overview['linked'], [{'work': cokus, 'title': 'İç Çöküş', 'series': 'Ses ve Yankı',
+            self.assertEqual([l for l in overview['linked'] if l['work'] != self.esik], [{'work': cokus, 'title': 'İç Çöküş', 'series': 'Ses ve Yankı',
                                                    'automatic': True}])
             self.assertEqual({w['work'] for w in overview['unlinked']}, {loose})
             self.assertTrue(overview['warning'])
@@ -404,17 +378,16 @@ class SingleDecisionAndSeriesLinkTests(MemoryFixture):
             memory_unify.unlink_series(db, {'work': cokus})
             self.assertEqual(memory_unify.auto_run(db)['linked'], [])
             overview = memory_unify.series_overview(db)
-            self.assertEqual(overview['linked'], [])
+            self.assertNotIn(cokus, {l['work'] for l in overview['linked']})
             self.assertIn(cokus, {w['work'] for w in overview['unlinked']})
             self.assertEqual(db.execute('SELECT preferences FROM project_profiles WHERE work=?', (cokus,)).fetchone()[0],
                              'Yavaş tempo.')
             with self.assertRaises(ValueError):
-                memory_unify.unlink_series(db, {'work': self.esik})  # linked elsewhere, not here
+                memory_unify.unlink_series(db, {'work': self.tecrit})  # linked elsewhere, not here
 
     def test_ambiguous_match_stays_a_suggestion(self):
         with atolye.database() as db:
             final = self._work(db, 'Final', json.dumps(list(studio.ROOMS)))
-            self._seed(db)
             self.assertEqual(memory_unify.auto_run(db)['linked'], [])
             suggestions = memory_unify.series_overview(db)['suggestions']
             self.assertEqual([(s['work'], s['series']) for s in suggestions], [(final, 'Ses ve Yankı')])
@@ -425,13 +398,12 @@ class SingleDecisionAndSeriesLinkTests(MemoryFixture):
             memory_unify.link_series(db, {'work': final, 'series': 'ses ve yankı', 'confirmed': True})
             overview = memory_unify.series_overview(db)
             self.assertEqual(overview['suggestions'], [])
-            self.assertFalse(overview['linked'][0]['automatic'])
+            self.assertEqual([l['automatic'] for l in overview['linked'] if l['work'] == final], [False])
 
     def test_api_round_trip_runs_the_automatic_pass(self):
         with atolye.database() as db:
             self._legacy(db, self.esik, 'Altyazı sarı olmaz.')
             cokus = self._work(db, 'İç Çöküş', json.dumps(list(studio.ROOMS)))
-        self.fx.api('/api/hafiza-katmanlari', {'action': 'seed_load', 'confirmed': True, 'exclude': []})
         overview = self.fx.api('/api/hafiza-katmanlari')
         self.assertEqual(overview['automatic']['moved'], 1)
         self.assertEqual([l['work'] for l in overview['automatic']['linked']], [cokus])

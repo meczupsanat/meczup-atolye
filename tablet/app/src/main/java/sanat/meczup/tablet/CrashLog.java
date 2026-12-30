@@ -40,7 +40,25 @@ final class CrashLog {
         });
     }
 
+    /**
+     * L15 (Ö52): yakalanan ama sahibe genel bir cümleyle gösterilen hata (ör. ZIP dışa/içe aktarım)
+     * da hata kaydına gider. Uygulama kapanmaz; blok bir sonraki açılışta okunur. Kayıt hiçbir zaman
+     * çağıranı düşürmez.
+     */
+    static void caught(File dataDir, String where, Throwable error) {
+        if (dataDir == null || error == null) return;
+        try {
+            write(dataDir, where, error);
+        } catch (Throwable ignored) {
+            // Kayıt yardımcıdır.
+        }
+    }
+
     static void write(File dataDir, Thread thread, Throwable error) throws Exception {
+        write(dataDir, thread == null ? "?" : thread.getName(), error);
+    }
+
+    private static void write(File dataDir, String label, Throwable error) throws Exception {
         if (!dataDir.isDirectory() && !dataDir.mkdirs()) return;
         File target = new File(dataDir, FILE);
         if (target.length() > MAX_BYTES) return;
@@ -49,7 +67,7 @@ final class CrashLog {
         StringBuilder block = new StringBuilder();
         if (target.length() > 0) block.append("\n---\n");
         block.append(format.format(new Date())).append('\n');
-        block.append(thread == null ? "?" : thread.getName()).append('\n');
+        block.append(label == null || label.isEmpty() ? "?" : label.replace('\n', ' ')).append('\n');
         Throwable root = error;
         String message = root.getMessage();
         block.append(root.getClass().getName()).append(": ")

@@ -125,7 +125,7 @@ class RootCause(Fixture):
         self.sweep()
         self.assertEqual(self.state(run), ('awaiting_owner_approval', 'awaiting_review'))
         reply = self.say('Teşekkürler')
-        self.assertEqual(reply['reply'], 'Rica ederim.')
+        self.assertEqual(reply['reply'], 'Rica ederim. “Eşik” işini kapattım.')
         self.assertEqual(self.state(run), ('approved', 'completed'))
         self.assertFalse([n for n in self.notices() if 'onaylandı' in n])  # cevap o turda; ayrıca haber yok
 
@@ -188,7 +188,7 @@ class NaturalReplies(Fixture):
         run = self.launch()
         with patch.object(atolye, 'API_KEY', 'k'):  # cihazdaki gibi Gemini bağlı: düzeltme turu da modelle
             reply = self.say('Biraz daha kısa olsun, girişi değiştir')
-        self.assertEqual(reply['reply'], 'Tamam, düzeltiyorum.')
+        self.assertEqual(reply['reply'], 'Tamam, “Eşik” işini düzeltiyorum.')
         with atolye.database() as db:
             chain = db.execute('SELECT state,revision_round,last_feedback FROM hierarchy_chains WHERE run=?', (run,)).fetchone()
         self.assertEqual((chain['state'], chain['revision_round']), ('running', 2))
@@ -202,7 +202,7 @@ class NaturalReplies(Fixture):
     def test_share_is_approval_and_starts_publication(self):
         run = self.launch()
         reply = self.say("X'te paylaş")
-        self.assertEqual(reply['reply'], 'Paylaşıma verdim: X.')
+        self.assertEqual(reply['reply'], '“Eşik” işini paylaşıma verdim: X.')
         self.assertEqual(self.state(run)[0], 'approved')
         with atolye.database() as db:
             pubs = db.execute('SELECT platform,status FROM publication WHERE work=?', (self.fx.work,)).fetchall()
@@ -211,12 +211,12 @@ class NaturalReplies(Fixture):
     def test_delete_removes_new_work_and_undo_brings_it_back(self):
         work = self.launch_new_work()
         run = self.run_of(work)
-        self.assertEqual(self.say('sil')['reply'], 'Sildim. İstersen “geri al” de.')
+        self.assertEqual(self.say('sil')['reply'], '“Antropoloji” işini sildim. İstersen “geri al” de.')
         self.assertEqual(self.state(run), ('removed', 'cancelled'))
         with atolye.database() as db:
             self.assertIsNone(db.execute('SELECT 1 FROM works WHERE id=?', (work,)).fetchone())
             self.assertEqual(meczup_intent.progress(db, run)['phase'], 'stopped')
-        self.assertEqual(self.say('geri al')['reply'], 'Geri getirdim.')
+        self.assertEqual(self.say('geri al')['reply'], '“Antropoloji” işini geri getirdim.')
         self.assertEqual(self.state(run), ('awaiting_owner_approval', 'awaiting_review'))
         with atolye.database() as db:
             self.assertTrue(db.execute('SELECT 1 FROM works WHERE id=?', (work,)).fetchone())

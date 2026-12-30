@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+import araclar
 import atolye
 import backup_archive
 import company_ops
@@ -110,6 +111,7 @@ class AnalyticsTransportTests(unittest.TestCase):
                 analytics.collect(self.session, self.transport, fixtures.CHANNEL, fixtures.VIDEO, '2026-11-22', '2026-11-22', NOW)
 
     def test_timezone_fallback_without_system_database_and_dst_window(self):
+        araclar.gerek('modul:tzdata')
         env = {**os.environ, 'PYTHONTZPATH': ''}
         check = subprocess.run([sys.executable, '-c', "from zoneinfo import ZoneInfo; from datetime import datetime; assert datetime(2026,1,1,tzinfo=ZoneInfo('Europe/Istanbul')).utcoffset().total_seconds()==10800; assert datetime(2026,7,1,tzinfo=ZoneInfo('America/Los_Angeles')).utcoffset().total_seconds()==-25200"], env=env, capture_output=True, text=True)
         self.assertEqual(check.returncode, 0, check.stderr)

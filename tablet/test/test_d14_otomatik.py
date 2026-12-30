@@ -327,8 +327,10 @@ class GithubDraftTests(unittest.TestCase):
         raw = (Path(atolye.DB)).read_bytes()
         self.assertNotIn(token.encode(), raw, 'belirteç veritabanına girmez')
         self.fx.api('/api/github-taslak', {'action': 'forget'})
+        with atolye.database() as db:  # aynı hata ikinci kez gitmez (Tur 5b); bağlı değilken yeni hata denenir
+            other = atolye.error_log.record(db, origin='web', message='Başka hata', stack='b.js:2')
         with self.assertRaisesRegex(ValueError, 'GitHub bağlı değil'):
-            atolye.github_send({'action': 'send', 'kind': 'hata', 'id': identity}, requester=requester)
+            atolye.github_send({'action': 'send', 'kind': 'hata', 'id': other}, requester=requester)
 
     def test_bad_answer_is_reported(self):
         import github_issues

@@ -5,7 +5,7 @@ listesinden **en yeni kararlı** model sürüm numarasına göre seçilir; öniz
 kararlısı yoksa. Sabit liste (``FALLBACK``) yalnız katalog yüklenemezse yedektir. Bir model
 "yok" (HTTP 404) dönerse aynı rolün sıradaki modeline geçilir (``chain``).
 
-Adı rol söylemeyen aileler (Gemini 4: Hydrogen, Argon, Carbon, Neon) ``ELEMENT_ROLES``
+Adı rol söylemeyen aileler (Gemini 4: Helium, Hydrogen, Argon, Carbon, Neon) ``ELEMENT_ROLES``
 tablosundan; tabloda olmayan yeni ad hiçbir role kendiliğinden atanmaz, Bugün'de
 "rolü belirsiz" satırıyla görünür (yanlış role sessizce pahalı model atamamak için).
 
@@ -23,12 +23,21 @@ ROLES = ('pro', 'flash', 'lite', 'tts', 'tts_lite')
 ROLE_LABELS = {'pro': 'Meczup (iş anları)', 'flash': 'Odalar (Flash)', 'lite': 'Ucuz (Flash-Lite)',
                'tts': 'Ses (TTS)', 'tts_lite': 'Ses (Flash-Lite TTS)', 'advisor': 'Danışman',
                'free_agent': 'Ücretsiz ajan'}
+HELIUM = 'gemini-helium'
 # Resmî konumlandırmadan (ai.google.dev, 4 Aralık 2026). Hydrogen ücretsiz katmanlı ajan modeli
 # (6q-H); Neon Meczup'un iş anlarında Pro'nun yedeği (kullanıcı kararı 4 Aralık 2026: 3.1 Pro → Neon →
 # Hydrogen); Argon/Carbon öncü akıl yürütme (Danışman). Rol içinde sürüm numarası sıralar: ileride
-# kararlı bir ``gemini-3.2-pro`` çıkarsa kendiliğinden öne geçer.
-ELEMENT_ROLES = {'hydrogen': 'free_agent', 'neon': 'pro_backup', 'argon': 'advisor', 'carbon': 'advisor'}
+# kararlı bir ``gemini-3.2-pro`` çıkarsa kendiliğinden öne geçer. Helium (18 Aralık 2026, ücretsiz katmanı var) Hydrogen'in
+# halefidir: ücretsiz işlerin ilk adayı, Hydrogen yedeği. Kimliği ``gemini-helium``dur (sürüm sayısı yok).
+ELEMENT_ROLES = {'helium': 'free_agent', 'hydrogen': 'free_agent', 'neon': 'pro_backup', 'argon': 'advisor', 'carbon': 'advisor'}
 ADVISOR_ORDER = ('argon', 'carbon')
+FREE_ORDER = ('helium', 'hydrogen')
+SAYISIZ_SURUM = (4, 0)  # kimliğinde sürüm yazmayan bilinen aile (``gemini-helium``), Google'ın Gemini 4 kuşağında
+# Düşünme seviyeleri (Google Cloud Helium kılavuzu, 23 Aralık 2026; ai.google.dev düşünme sayfası). Desteklenmeyen seviye
+# gönderilmez; burada olmayan modele hiç gönderilmez, kendi varsayılanıyla çalışır.
+_DORT = ('MINIMAL', 'LOW', 'MEDIUM', 'HIGH')
+DUSUNME = {'helium': _DORT, 'hydrogen': _DORT[1:], 'neon': _DORT[1:], 'argon': _DORT[1:],
+           'gemini-3.8-flash': _DORT[1:], 'gemini-3.6-flash': _DORT, 'gemini-3.5-flash-lite': _DORT, 'gemini-3.1-pro-preview': _DORT[1:]}
 # Ücretsiz katmanı olmayan roller: yalnız ücretli anahtarla çağrılır.
 PAID_ONLY_ROLES = ('pro', 'pro_backup', 'advisor')
 # Katalog yüklenemezse (anahtar yok, ağ yok). 4 Aralık 2026'da resmî listeden doğrulandı.
@@ -44,7 +53,7 @@ FALLBACK = {
 FALLBACK_CHECKED = '2026-12-04'
 # Sohbet/TTS rolü olmayan türevler: rol seçimine girmez.
 EXCLUDED = {'image', 'live', 'embedding', 'robotics', 'computer', 'audio', 'transcribe', 'omni',
-            'customtools', 'native', 'translate', 'banana', 'nano', 'research', 'antigravity', 'aqa'}
+            'customtools', 'cyber', 'native', 'translate', 'banana', 'nano', 'research', 'antigravity', 'aqa'}
 PREVIEW = {'preview', 'exp', 'experimental'}
 _ID = re.compile(r'gemini-(\d{1,2}(?:\.\d{1,2})?)-([a-z0-9][a-z0-9.\-]{0,80})')
 
@@ -76,6 +85,9 @@ def parse(model):
         tokens = bare.group(1).split('-') if bare else []
         if not bare or 'latest' in tokens or EXCLUDED.intersection(tokens) or 'tts' in tokens:
             return None
+        if tokens[0] in ELEMENT_ROLES:
+            return {'id': model, 'version': SAYISIZ_SURUM, 'role': ELEMENT_ROLES[tokens[0]], 'element': tokens[0],
+                    'stable': not PREVIEW.intersection(tokens) and not any(re.fullmatch(r'\d{2}', t) for t in tokens)}
         return {'id': model, 'version': (0, 0), 'role': 'unknown',
                 'stable': not PREVIEW.intersection(tokens), 'element': None}
     version = tuple(int(p) for p in match.group(1).split('.'))
@@ -99,6 +111,19 @@ def parse(model):
     return {'id': model, 'version': version, 'role': role, 'stable': not preview, 'element': element}
 
 
+def ayni(model):
+    """Aynı modelin iki yazılışı tek modeldir: ``gemini-4-helium`` → ``gemini-helium``. Google'a giden kimlik değişmez; yalnız
+    fiyat, sıra ve sayım için."""
+    return HELIUM if re.fullmatch(r'gemini-4(?:\.0)?-helium', str(model or '').strip().lower()) else model
+
+
+def dusunme(model, seviye):
+    """İstenen düşünme seviyesi bu modelde varsa kendisi, yoksa '' (gönderilmez)."""
+    parsed = parse(model) or {}
+    levels = DUSUNME.get(parsed.get('element') or str(model or '').lower(), ())
+    return seviye if seviye in levels else ''
+
+
 def _split(models, role):
     """Rolün modelleri: en yeni kuşağın (ana sürüm) kararlıları sürüm numarasıyla, sonra önizlemeler,
     sonra eski kuşağın kararlıları. Kararlı bir model yalnız bir ana sürüm geride kalmışsa (ör. 2.5 Pro
@@ -118,6 +143,11 @@ def _split(models, role):
     if role == 'advisor':
         rank = {name: i for i, name in enumerate(ADVISOR_ORDER)}
         stable.sort(key=lambda p: (-p['version'][0], rank.get(p['element'], 99)))
+    if role == 'free_agent':
+        rank = {name: i for i, name in enumerate(FREE_ORDER)}
+        stable.sort(key=lambda p: (-p['version'][0], rank.get(p['element'], 99)))
+        seen = set()
+        stable = [p for p in stable if ayni(p['id']) not in seen and not seen.add(ayni(p['id']))]
     return [p['id'] for p in stable + preview], [p['id'] for p in older]
 
 
@@ -147,10 +177,10 @@ def chain(role, models=GLOBAL):
 def _chain_from(role, models):
     parts = {r: _split(models, r) for r in ('pro', 'pro_backup', 'flash', 'lite', 'tts', 'tts_lite', 'advisor')}
     cur = {r: p[0] for r, p in parts.items()}
-    hydrogen = [HYDROGEN] if HYDROGEN in models else []
+    ucretsiz = _ordered(models, 'free_agent')
     order = {
-        # Kullanıcı kararı (4 Aralık 2026): Meczup'un iş anları Pro → Neon → Gemini 4 Hydrogen.
-        'pro': (['pro', 'pro_backup'], hydrogen, ['flash']),
+        # Kullanıcı kararı (4 Aralık 2026): Meczup'un iş anları Pro → Neon → ücretsiz model (Helium, Hydrogen).
+        'pro': (['pro', 'pro_backup'], ucretsiz, ['flash']),
         'flash': (['flash', 'lite'], [], []),
         'lite': (['lite', 'flash'], [], []),
         'tts': (['tts', 'tts_lite'], [], []),
@@ -158,7 +188,7 @@ def _chain_from(role, models):
         'advisor': (['advisor', 'pro'], [], []),
     }
     if role == 'free_agent':
-        return hydrogen
+        return ucretsiz
     if role not in order:
         return []
     first, extra, tail = order[role]

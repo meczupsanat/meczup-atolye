@@ -40,6 +40,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.webkit.JavaScriptReplyProxy;
@@ -78,6 +79,10 @@ public final class TabletActivity extends ComponentActivity {
     private String adminCode;
     /** Yol haritası 26: "Paylaş → Meczup Atölye" ile gelen dosyalar (sunucu hazır olunca Meczup sohbetine gider). */
     private final ArrayList<Uri> pendingShares = new ArrayList<>();
+    /** L21 (Ö39): paylaşılan metin ya da bağlantı (dosya değil); Meczup sohbetine tek tur olarak gider. */
+    private String pendingText = null;
+    private String pendingSubject = "";
+    private static final int SHARE_TEXT_MAX = 4000;
     private static final int SHARE_LIMIT = 20;
     private boolean openChatAfterShare;
     private static final long SHARE_MAX_BYTES = 128L * 1024 * 1024;
@@ -85,6 +90,7 @@ public final class TabletActivity extends ComponentActivity {
     private ValueCallback<Uri[]> pendingFiles;
     private Messenger server;
     private boolean bound;
+    private boolean front;
     private boolean exporting;
     private boolean backupPickerOpen;
     private boolean stopRequested;
@@ -98,7 +104,7 @@ public final class TabletActivity extends ComponentActivity {
     private final ActivityResultLauncher<String[]> backupPicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), this::importBackup);
     private final ActivityResultLauncher<String> backupSavePicker = registerForActivityResult(
-            new ActivityResultContracts.CreateDocument("application/zip"), this::exportBackup);
+            new ActivityResultContracts.CreateDocument("application/octet-stream"), this::exportBackup);
     private final ActivityResultLauncher<Intent> savePicker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 SaveRequest request = pendingSave;
@@ -132,10 +138,12 @@ public final class TabletActivity extends ComponentActivity {
     private JavaScriptReplyProxy micReply;
     // Yol haritası 24: "Güncelle" dokunuşu Termux'ta mevcut güncelleme betiğini başlatır. Atölye imzalamaz;
     // betik CI çıktısını indirir, denetler, özgün anahtarla imzalar ve Android'in kurulum ekranını açar.
-    private static final String TERMUX = "com.termux";
-    private static final String TERMUX_RUN = "com.termux.permission.RUN_COMMAND";
-    private static final Pattern UPDATE_VERSION = Pattern.compile("[0-9A-Za-z][0-9A-Za-z.\\-]{0,31}");
+    // L13: komutu hizmet başlatır (imza parolası kasadan orada okunur; bu sürece girmez) — TermuxUpdate.
+    private static final String TERMUX = TermuxUpdate.TERMUX;
+    private static final String TERMUX_RUN = TermuxUpdate.TERMUX_RUN;
+    private static final Pattern UPDATE_VERSION = TermuxUpdate.UPDATE_VERSION;
     private JavaScriptReplyProxy updateReply;
+    private JavaScriptReplyProxy runningUpdate;
     private String updateVersion;
     private final ActivityResultLauncher<String> termuxPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
@@ -165,6 +173,7 @@ public final class TabletActivity extends ComponentActivity {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             server = new Messenger(binder);
             observe(WorkshopService.OBSERVE);
+            tellFront();
         }
 
         @Override public void onServiceDisconnected(ComponentName name) {
@@ -204,6 +213,7 @@ public final class TabletActivity extends ComponentActivity {
         importButton.setText("Atölye yedeğini içe aktar");
         importButton.setOnClickListener(view -> backupPicker.launch(new String[]{"application/zip", "application/octet-stream"}));
         panel = new WebView(this);
+        panel.setBackgroundColor(Color.rgb(16, 24, 33));  // sayfa çizilene kadar beyaz görünmesin
         WebSettings settings = panel.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -311,9 +321,26 @@ public final class TabletActivity extends ComponentActivity {
         root.addView(importButton, btnParams);
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBack();
+            }
+        });
         showWaiting("Meczup Atölye · Sunucu hazır olduğunda çalışma ekranı açılır.");
         takeOpenRequest(getIntent());
         takeShare(getIntent());
+    }
+
+    /** 19: geri hareketi önce sayfada en üstte açık olanı kapatır; yoksa uygulama kapanmaz, arkaya gider. */
+    private void goBack() {
+        if (localPage == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        panel.evaluateJavascript("!!(window.atolyeBack && window.atolyeBack())", closed -> {
+            if (!"true".equals(closed)) moveTaskToBack(true);
+        });
     }
 
     @Override
@@ -329,12 +356,14 @@ public final class TabletActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        WorkshopService.panelVisible = true;
+        front = true;
+        tellFront();
     }
 
     @Override
     protected void onPause() {
-        WorkshopService.panelVisible = false;
+        front = false;
+        tellFront();
         super.onPause();
     }
 
@@ -351,9 +380,18 @@ public final class TabletActivity extends ComponentActivity {
         if (intent == null) return;
         String action = intent.getAction();
         ArrayList<Uri> found = new ArrayList<>();
+        String sharedText = null;
+        String sharedSubject = "";
         if (Intent.ACTION_SEND.equals(action)) {
             Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             if (one != null) found.add(one);
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (one == null && text != null && text.toString().trim().length() > 0) {
+                sharedText = text.toString().trim();
+                if (sharedText.length() > SHARE_TEXT_MAX) sharedText = sharedText.substring(0, SHARE_TEXT_MAX);
+                CharSequence subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+                if (subject != null) sharedSubject = subject.toString().trim();
+            }
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (many != null) for (Uri uri : many) if (uri != null) found.add(uri);
@@ -362,8 +400,15 @@ public final class TabletActivity extends ComponentActivity {
         }
         intent.setAction(Intent.ACTION_MAIN);
         intent.removeExtra(Intent.EXTRA_STREAM);
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        if (sharedText != null) {
+            pendingText = sharedText;
+            pendingSubject = sharedSubject;
+            if (localPage == null) Toast.makeText(this, "Atölye açılınca Meczup sohbetine gelecek.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (found.isEmpty()) {
-            Toast.makeText(this, "Meczup Atölye'ye yalnız dosya paylaşılabilir.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Paylaşılan şey okunamadı.", Toast.LENGTH_LONG).show();
             return;
         }
         for (Uri uri : found) {
@@ -375,6 +420,7 @@ public final class TabletActivity extends ComponentActivity {
 
     /** Paylaşılan dosyalar yerel sunucuya sohbet eki olarak gider; eseri sunucu bulur ya da Meczup sorar. */
     private void deliverShares() {
+        deliverSharedText();
         if (pendingShares.isEmpty() || localPage == null || adminCode == null) return;
         ArrayList<Uri> uris = new ArrayList<>(pendingShares);
         pendingShares.clear();
@@ -401,10 +447,64 @@ public final class TabletActivity extends ComponentActivity {
         }, "atolye-share").start();
     }
 
+    /** L21 (Ö39): paylaşılan metin/bağlantı yerel sunucuya; Meczup ne olduğunu söyleyip ne yapılacağını sorar. */
+    private void deliverSharedText() {
+        if (pendingText == null || localPage == null || adminCode == null) return;
+        String text = pendingText;
+        String subject = pendingSubject;
+        pendingText = null;
+        pendingSubject = "";
+        Uri base = localPage;
+        String code = adminCode;
+        new Thread(() -> {
+            boolean ok = postSharedText(base, code, text, subject);
+            runOnUiThread(() -> {
+                if (ok) {
+                    openChatAfterShare = true;
+                    deliverChatOpen();
+                } else {
+                    Toast.makeText(this, "Paylaşılan metin alınamadı.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "atolye-share-text").start();
+    }
+
+    private boolean postSharedText(Uri base, String code, String text, String subject) {
+        HttpURLConnection connection = null;
+        try {
+            byte[] random = new byte[16];
+            new SecureRandom().nextBytes(random);
+            StringBuilder request = new StringBuilder();
+            for (byte b : random) request.append(String.format(Locale.ROOT, "%02x", b));
+            JSONObject body = new JSONObject();
+            body.put("text", text);
+            body.put("subject", subject);
+            body.put("request_id", request.toString());
+            byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
+            connection = (HttpURLConnection) new URL(base + "api/paylasim-metin").openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(30000);
+            connection.setDoOutput(true);
+            connection.setRequestMethod("POST");
+            connection.setFixedLengthStreamingMode(data.length);
+            connection.setRequestProperty("Authorization", "Bearer " + code);
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(data);
+            }
+            return connection.getResponseCode() == 200;
+        } catch (IOException | JSONException | SecurityException | IllegalArgumentException failure) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     /** Sayfa hazırsa Meczup sohbetini açar; değilse sayfa yüklenince yeniden denenir. */
     private void deliverChatOpen() {
         if (!openChatAfterShare || localPage == null) return;
-        panel.evaluateJavascript("(function(){if(!window.atolyeOpen)return false;window.atolyeOpen('meczup','');return true;})()",
+        panel.evaluateJavascript("(function(){if(!window.atolyeOpen||!window.atolyeHazir)return false;window.atolyeOpen('meczup','');return true;})()",
                 value -> { if ("true".equals(value)) openChatAfterShare = false; });
     }
 
@@ -467,8 +567,9 @@ public final class TabletActivity extends ComponentActivity {
     private void deliverOpenRequest() {
         if (pendingOpen == null || localPage == null) return;
         String key = pendingOpen;
-        pendingOpen = null;
-        panel.evaluateJavascript("window.atolyeOpen && window.atolyeOpen('onay'," + JSONObject.quote(key) + ")", null);
+        // 20: istek, sayfa "açtım" diyene kadar durur. Sayfa hazır olunca "hazir" der ve yeniden yollanır.
+        panel.evaluateJavascript("(function(){if(!window.atolyeOpen||!window.atolyeHazir)return false;window.atolyeOpen('onay'," + JSONObject.quote(key) + ");return true;})()",
+                value -> { if ("true".equals(value) && key.equals(pendingOpen)) pendingOpen = null; });
     }
 
     @Override
@@ -486,9 +587,18 @@ public final class TabletActivity extends ComponentActivity {
         super.onStop();
     }
 
+    /** C18: hizmet ayrı süreçte; uygulamanın önde olup olmadığı ona iletiyle söylenir (bağlanınca ve her değişimde). */
+    private void tellFront() {
+        observe(WorkshopService.PANEL, front ? 1 : 0);
+    }
+
     private void observe(int action) {
+        observe(action, 0);
+    }
+
+    private void observe(int action, int value) {
         if (server == null) return;
-        Message message = Message.obtain(null, action);
+        Message message = Message.obtain(null, action, value, 0);
         message.replyTo = inbox;
         try {
             server.send(message);
@@ -513,9 +623,9 @@ public final class TabletActivity extends ComponentActivity {
         if (uri == null) return;
         android.widget.EditText password = new android.widget.EditText(this);
         password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setHint("Normal ZIP için boş bırak");
+        password.setHint("Yedek parolası (eski şifresiz ZIP için boş bırak)");
         new AlertDialog.Builder(this).setTitle("Özel yedeği geri yükle")
-                .setMessage("Şifreli .meczup yedeğin parolasını gir. Yalnız boş hedefe aktarılır; mevcut eserler değiştirilmez.")
+                .setMessage("Gece yedeği parolasını gir. Yalnız boş Atölye’ye aktarılır; mevcut eserler değiştirilmez. Atölye açıkken Ayarlar → Gece yedeği’nden de geri getirebilirsin.")
                 .setView(password).setNegativeButton("Vazgeç", (dialog, which) -> password.setText(""))
                 .setPositiveButton("Geri yükle", (dialog, which) -> {
                     String value = password.getText().toString();
@@ -554,18 +664,29 @@ public final class TabletActivity extends ComponentActivity {
         }
     }
 
+    private String exportReason = "";
+
     private void showExportState(String exportState) {
         exporting = "exporting".equals(exportState);
         switch (exportState) {
             case "exporting": exportMessage = "Atölye yedeği hazırlanıyor…"; break;
             case "exported": exportMessage = "Atölye yedeği kaydedildi."; break;
-            case "export_error": exportMessage = "Yedek kaydedilemedi. Boş alanı ve seçtiğin konumu kontrol edip tekrar dene."; break;
+            case "export_error": exportMessage = exportReason.isEmpty()
+                    ? "Yedek kaydedilemedi. Boş alanı ve seçtiğin konumu kontrol edip tekrar dene."
+                    : "Yedek kaydedilemedi: " + exportReason; break;
             default: exportMessage = "";
         }
         renderDeviceControls();
     }
 
     private boolean receive(Message message) {
+        if (message.what == WorkshopService.UPDATE_RESULT) {
+            JavaScriptReplyProxy reply = runningUpdate;
+            runningUpdate = null;
+            if (reply != null) replyUpdate(reply, message.getData().getBoolean("started", false),
+                    message.getData().getString("reason", ""));
+            return true;
+        }
         if (message.what != WorkshopService.STATE) return false;
         Bundle values = message.getData();
         String state = values.getString("state", "");
@@ -587,6 +708,7 @@ public final class TabletActivity extends ComponentActivity {
             start.setVisibility(View.GONE);
             requestBatteryExemptionOnce();
             deliverShares();
+            exportReason = values.getString("exportError", "");
             showExportState(values.getString("export", ""));
             importButton.setVisibility(View.GONE);
             panel.setVisibility(View.VISIBLE);
@@ -691,6 +813,11 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void requestDeviceAction(String action) {
+        if ("hazir".equals(action)) {  // sayfa Atölye'ye bağlandı: açılırken bekleyen istekler şimdi yollanır
+            deliverOpenRequest();
+            deliverChatOpen();
+            return;
+        }
         if (localPage == null || exporting || backupPickerOpen || stopRequested || action == null) return;
         if ("backup".equals(action)) {
             try {
@@ -698,7 +825,7 @@ public final class TabletActivity extends ComponentActivity {
                 exportMessage = "";
                 renderDeviceControls();
                 String date = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
-                backupSavePicker.launch("Meczup_Atolye_" + date + ".zip");
+                backupSavePicker.launch("Meczup_Atolye_" + date + ".meczup");
             } catch (ActivityNotFoundException | IllegalStateException failure) {
                 backupPickerOpen = false;
                 exportMessage = "Dosya kaydetme ekranı açılamadı.";
@@ -814,23 +941,24 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void runTermuxUpdate(JavaScriptReplyProxy reply, String version) {
-        // Sürüm yukarıda sıkı biçimde denetlendi; kabuğa başka hiçbir değer girmez.
-        String script = "if [ -f ~/meczup/termux_guncelle.sh ]; then MECZUP_EXPECTED_VERSION=" + version
-                + " bash ~/meczup/termux_guncelle.sh; else echo 'Güncelleme betiği yok: ~/meczup/termux_guncelle.sh'; fi;"
-                + " echo; read -r -p 'Kapatmak için Enter.' _";
-        Intent intent = new Intent("com.termux.RUN_COMMAND")
-                .setClassName(TERMUX, "com.termux.app.RunCommandService")
-                .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
-                .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", new String[]{"-lc", script})
-                .putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
-                .putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
-                .putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0");
+        // Sürüm yukarıda sıkı biçimde denetlendi (hizmet yeniden denetler); kabuğa başka hiçbir değer girmez.
+        // L13: Termux'u hizmet başlatır; imza parolasını kasadan o okur (TermuxUpdate.intent). Cevap receive()'de.
+        if (server == null) {
+            replyUpdate(reply, false, "Atölye hizmetine ulaşılamadı.");
+            return;
+        }
+        if (runningUpdate != null) return;
+        Bundle values = new Bundle();
+        values.putString("version", version);
+        Message message = Message.obtain(null, WorkshopService.RUN_UPDATE);
+        message.setData(values);
+        message.replyTo = inbox;
+        runningUpdate = reply;
         try {
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
-            else startService(intent);
-            replyUpdate(reply, true, "");
-        } catch (SecurityException | IllegalStateException failure) {
-            replyUpdate(reply, false, "Termux komutu kabul etmedi.");
+            server.send(message);
+        } catch (RemoteException failure) {
+            runningUpdate = null;
+            replyUpdate(reply, false, "Atölye hizmetine ulaşılamadı.");
         }
     }
 
@@ -867,23 +995,26 @@ public final class TabletActivity extends ComponentActivity {
     }
 
     private void requestSave(String data) {
-        if (pendingSave != null || data == null || data.length() > 1000000 || localPage == null) return;
+        if (data == null || localPage == null) return;
         try {
             JSONObject payload = new JSONObject(data);
             String id = payload.optString("asset");
             String text = payload.optString("text");
-            if (!id.isEmpty() && !id.matches("[a-f0-9]{32}")) return;
+            String refusal = SaveGate.refusal(pendingSave != null, text.length(), id);
+            if (!refusal.isEmpty()) {
+                Toast.makeText(this, refusal, Toast.LENGTH_LONG).show();
+                return;
+            }
             String name = payload.optString("name", "atolye-dosyasi").replaceAll("[/\\\\\\p{Cntrl}]", "_").trim();
             if (name.isEmpty() || ".".equals(name) || "..".equals(name)) name = "atolye-dosyasi";
-            boolean csv = id.isEmpty() && "meczup-eser-muhasebesi.csv".equals(name);
-            if (id.isEmpty() && !csv && text.length() > 3500) return;
             pendingSave = new SaveRequest(localPage, adminCode, id, text);
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(csv ? "text/csv" : id.isEmpty() ? "text/plain" : "application/octet-stream")
+                    .setType(SaveGate.type(id, name))
                     .putExtra(Intent.EXTRA_TITLE, name);
             savePicker.launch(intent);
         } catch (JSONException | ActivityNotFoundException ignored) {
             pendingSave = null;
+            Toast.makeText(this, "Kaydetme ekranı açılamadı.", Toast.LENGTH_LONG).show();
         }
     }
 

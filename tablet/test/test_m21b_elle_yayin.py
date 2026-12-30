@@ -77,10 +77,11 @@ class M21bElleYayinTest(unittest.TestCase):
         with atolye.database() as db:
             self.assertEqual(db.execute('SELECT video,enabled FROM youtube_tracking').fetchall()[0][:], ('abcdefghijk', 1))
 
-    def test_form_is_only_under_manual(self):
+    def test_no_separate_link_form(self):
+        # L20 (Ö38): kart başına "elle yap" formu kalktı; bağlantı tek satırda yazılır ya da Meczup'un sorusuna cevaplanır.
         source = (atolye.Path(atolye.__file__).parent / 'web' / 'calisma.js').read_text(encoding='utf-8')
-        self.assertIn("elleSecenekler(record.form)", source)
-        self.assertNotIn('actions.append(record.form)', source)
+        self.assertNotIn('Yayın bağlantısını kaydet', source)
+        self.assertIn("act('record', link.value.trim())", source)
 
 
 if __name__ == '__main__':

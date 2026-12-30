@@ -46,7 +46,7 @@ const leftovers=page=>page.evaluate(()=>{
   assert.equal(await desk.evaluate(()=>document.documentElement.lang),'en');
   // Çekirdek sözlük (modelsiz de): Ayarlar ve gezinme.
   assert.equal((await desk.locator('#desk-settings h2').textContent()).trim(),'Settings');
-  assert.equal(await desk.locator('#quick-brief').getAttribute('placeholder'),'Talk to Meczup… Saying hello starts no task.');
+  assert.equal(await desk.locator('#meczup-close').getAttribute('aria-label'),'Minimise chat');
   const settle=async()=>{await desk.waitForTimeout(400);await desk.waitForFunction(()=>MeczupDil._durum().pending===0);await desk.waitForTimeout(500);};
   const findings=[];
   const collect=async where=>{

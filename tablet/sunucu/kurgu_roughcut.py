@@ -20,7 +20,7 @@ def preview(audio,timeline):
     payload=json.dumps(timeline,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     html='''<!doctype html><html lang="tr"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>KURGU-03 sesli önizleme</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaba kurgu · sesli önizleme</title>
 <style>body{background:#111921;color:#eee;font:14px sans-serif;margin:8px}canvas{max-width:100%}audio{width:100%}button{margin:5px;padding:8px}</style>
 <p>320×180 konuşmacı kartları · sesli kaba kurgu</p><canvas id="screen" width="320" height="180"></canvas>
 <audio id="audio" controls preload="metadata" src="data:audio/wav;base64,AUDIO"></audio><div id="jump"></div>

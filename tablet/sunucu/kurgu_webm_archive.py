@@ -16,7 +16,7 @@ import workspace_tools as studio
 
 MAX_VIDEO = 128 * 1024 * 1024
 CHUNK = 1024 * 1024
-NOTICE = ('Yalnız yerel eserin dosyası ve KURGU-03 kaynak kanıtı bağlanır. '
+NOTICE = ('Yalnız yerel eserin dosyası ve kaba kurgunun kaynak kanıtı bağlanır. '
           'WebM akış başlıkları kontrol edilir; ses/video oynatılarak veya '
           'sanatsal açıdan denetlenmiş sayılmaz. Bu işlem oda teslimini '
           'onaylamaz, yayın açmaz, model çalıştırmaz, para harcamaz.')
@@ -72,20 +72,20 @@ def source(db,root,work,run):
       JOIN agent_evaluation_cases c ON c.id=r.case_id
       WHERE e.run_id=? AND c.work=?""",(run,work)).fetchone()
     if not row or row['room']!='Kurgu' or row['agent']!='Video Kurgucusu':
-        raise ValueError('Bu eserin KURGU-03 kaydı bulunamadı.')
+        raise ValueError('Bu eserin kaba kurgu kaydı bulunamadı.')
     report=json.loads(row['report'])
     if report.get('task')!='KURGU-03' or report.get('status')!='Hazır':
-        raise ValueError('Sadece kaynakları doğrulanmış, Hazır KURGU-03 çıktısı bağlanabilir.')
+        raise ValueError('Sadece kaynakları doğrulanmış, Hazır kaba kurgu çıktısı bağlanabilir.')
     outputs=report.get('outputs',[])
     wav=next((entry for entry in outputs if entry.get('name')=='KURGU-03-kaba-kurgu.wav'),None)
-    if not wav:raise ValueError('KURGU-03 gerçek WAV kaynağı bulunamadı.')
+    if not wav:raise ValueError('Kaba kurgunun gerçek WAV kaynağı bulunamadı.')
     existing=db.execute('SELECT id,size,url FROM assets WHERE id=? AND work=?',
                         (wav['asset'],work)).fetchone()
     if not existing or existing['url']:
         raise ValueError('Kaynak WAV bu esere ait yerel dosya değil.')
     size,digest=_hash_file(root/wav['asset'],64*1024*1024)
     if (size,digest)!=(wav['bytes'],wav['sha256']) or size!=existing['size']:
-        raise ValueError('KURGU-03 WAV dosyasının kayıtlı SHA-256 özeti değişmiş.')
+        raise ValueError('Kaba kurgunun WAV dosyasının kayıtlı SHA-256 özeti değişmiş.')
     sources=report.get('sources',{})
     if not isinstance(sources,dict) or not 1<=len(sources)<=8:
         raise ValueError('Konuşmacı kaynak kanıtı eksik.')
@@ -255,7 +255,7 @@ def integrity(db,root,query):
         raise ValueError('Kayıtlı WebM taslağı değişmiş. Önce dosya bütünlüğünü onar.')
     current_source=source(db,root,work,stored['source_run'])
     if current_source!=manifest['source']:
-        raise ValueError('KURGU-03 kaynağı veya onaylı konuşmacı sürümü değişmiş.')
+        raise ValueError('Kaba kurgunun kaynağı veya onaylı konuşmacı sürümü değişmiş.')
     caption=manifest.get('caption')
     if caption:
         current_caption=_caption(db,root,work,caption['asset'],caption['sha256'],
@@ -266,7 +266,7 @@ def integrity(db,root,query):
             'video':current_video,'source':current_source,'caption':caption,
             'archive_created':stored['created'],
             'verified_now':studio.stamp(),'can_review':True,
-            'limitation':('Sunucu WebM dosyasının ve KURGU-03 onaylı ses kaynaklarının '
+            'limitation':('Sunucu WebM dosyasının ve kaba kurgudaki onaylı ses kaynaklarının '
                           'SHA-256 özünü yeniden okudu. İçerikte gerçek video oynatma, '
                           'görüntü/ses senkronu ve sanatsal kalite yalnız insan tarafından '
                           'WebView oynatıcısında ayrıca kontrol edilir.')}

@@ -1,6 +1,8 @@
 # Meczup Atölye Tablet · Android kaynak paketi
 
-## Toplu geliştirme adayı 0.63-test.1
+**Güncel sürüm ve test sayıları:** [project-state.json](../project-state.json). **Kurulum:** [KURULUM](../docs/KURULUM.md).
+
+## Toplu geliştirme adayı 0.63-test.1 (tarihsel)
 
 Paket `sanat.meczup.atolye`, versionCode **63**. Güncel kaynak ve test kanıtları
 [durum raporunda](../docs/arsiv/DURUM_RAPORU.md), günlük kullanım ve taşıma adımları
@@ -30,12 +32,14 @@ Arşivde bulunan v13 APK’sının v2 imza bloğundan okunan sertifika özeti:
 3. Tablet ekranını kilitleyin. Telefon bağlantısını ve zamanı gelen deneme işini kontrol edin.
 4. Atölye’yi hem uygulama içinden hem Android bildiriminden durdurup yeniden başlatın. Kayıtların açıldığını, telefonun yeniden bağlandığını ve sıradaki deneme görevinin devam ettiğini kontrol edin.
 5. Dosya seçimini, eser indirmeyi ve Suno briefi indirmeyi cihazda sınayın. Eser dosyası ve Suno briefi için Android dosya kaydetme ekranı açılmalı. Bu akış güncel bir Android System WebView gerektirir.
-6. Bir deneme eseri ve sohbet kaydı oluşturun. Sunucu çalışırken **ZIP yedeği al** ile dosyayı kaydedin. Dosya seçimini iptal etmeyi ve geçerli ZIP’i boş bir test kurulumunda içe aktarmayı da sınayın. Kayıtların ve eser dosyasının açıldığını kontrol edin.
+6. Bir deneme eseri ve sohbet kaydı oluşturun. Sunucu çalışırken **ZIP yedeği al** ile dosyayı kaydedin; dosya gece yedeğinin parolasıyla şifreli (`.meczup`) gelir. Dosya seçimini iptal etmeyi ve yedeği boş bir test kurulumunda içe aktarmayı da sınayın. Kayıtların ve eser dosyasının açıldığını kontrol edin.
 
 
 [Chaquopy Gradle kılavuzu](https://chaquo.com/chaquopy/doc/current/android.html) · [Android hizmet başlatma kılavuzu](https://developer.android.com/develop/background-work/services/fgs/launch)
 
-## Termux kayıtlarını aktarma
+## Termux kayıtlarını aktarma (eski Termux kurulumundan geçiş)
+
+Tablet uygulamasını kullanan için gerekmez: gece yedeği yeni tablette aynı parolayla kendiliğinden bulunur ve yerinde açılır.
 
 1. Bu kaynak paketini ayrı bir dizine çıkarın. Termux’ta mevcut sunucuyu **Ctrl+C** ile durdurun.
 2. Kaynak paketinin çıkarıldığı dizinden şu komutu çalıştırın. Farklı Atölye veri dizini kullanıyorsanız ilk yolu ona göre değiştirin.
@@ -49,7 +53,7 @@ Arşivde bulunan v13 APK’sının v2 imza bloğundan okunan sertifika özeti:
 
 ZIP, SQLite anlık görüntüsünü ve kayıtlı eser dosyalarını içerir. Platform belirteç dosyaları ve telefon eşleştirmesi aktarılmaz. Uygulamanın veri dizini varsa üzerine yazılmaz. Aktarım mevcut yayın takvimini de taşır. Zamanı gelen denemeleri kontrollü yapmak için hesabı bağlamadan önce takvimi inceleyin.
 
-Tablet uygulaması çalışırken **Ayarlar → Sunucu ve yedekleme → ZIP yedeği al** düğmesi aynı biçimde yeni bir yedek hazırlar. Android dosya seçicisinden kaydetme konumunu seçin. Yedek şifrelenmemiş eser ve sohbet kayıtları içerir. Özel çalışmalar için cihazdaki yerel bir konumu seçin. Yedekleme için uygulama ek bir çevrimiçi servis kullanmaz.
+Tablet uygulaması çalışırken **Ayarlar → Sunucu ve yedekleme → ZIP yedeği al** düğmesi gece yedeğinin parolasıyla şifrelenmiş bir yedek (`.meczup`) hazırlar; şifresiz yedek yoktur. Android dosya seçicisinden kaydetme konumunu seçin. Yedekleme için uygulama ek bir çevrimiçi servis kullanmaz.
 
 Masaüstü doğrulaması için `python -m unittest discover -s test -v` çalıştırılabilir.
 
@@ -64,7 +68,7 @@ değişiklikleri için paket yeniden derlenmeli; mevcut v55 APK aynı kalır.
 
 Windows'ta Python 3.10 veya üstüyle `baslat.cmd` çalıştır. Linux ve macOS'ta `./baslat.sh` kullan. Terminalde gösterilen yerel adresi açıp bağlantı kodunu gir. Veriler başlatıcıların yanındaki `veri` klasöründe tutulur. Telefon panelini aynı ağda açmak için başlatıcıya `--lan` ekle.
 
-Android ZIP yedeğini masaüstüne almak için Atölye kapalıyken Python ile `sunucu/backup_archive.py` modülündeki `import_archive` işlevini kullan. Örneğin paket klasöründen:
+Eski, şifresiz bir Android ZIP yedeğini masaüstüne almak için Atölye kapalıyken Python ile `sunucu/backup_archive.py` modülündeki `import_archive` işlevini kullan. Örneğin paket klasöründen:
 
 ```sh
 python -c "import sys; sys.path.insert(0, 'sunucu'); from backup_archive import import_archive; import_archive('Meczup_Yedek.zip', 'veri')"

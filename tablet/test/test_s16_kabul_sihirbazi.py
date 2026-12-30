@@ -71,12 +71,10 @@ class WizardTests(unittest.TestCase):
         self.call(action='pause')
         with atolye.database() as db:
             card = wizard.brief(db)
-            self.assertEqual((card['state'], card['total']), ('paused', len(kabul_adimlari.STEPS)))
-            # S29: Atölye doğrulayabildiğini kendisi doğruladı; kalanları izliyor, sahibe yalnız yargı kalıyor.
+            # S29, C5: Atölye doğrulayabildiğini kendisi doğruladı; kalanları izliyor, sahibe üç adım kalıyor.
+            self.assertEqual((card['state'], card['done'], card['total'], card['ask']), ('paused', 0, 3, 3))
             self.assertGreaterEqual(card['auto'], 5)
-            self.assertEqual(card['done'], card['auto'])
             self.assertGreater(card['watching'], 0)
-            self.assertGreater(card['ask'], 0)
         self.call(action='start')
         with atolye.database() as db:
             self.assertIsNone(wizard.brief(db))
@@ -88,7 +86,6 @@ class WizardTests(unittest.TestCase):
         self.assertEqual(state['session']['version'], build_info.VERSION)
         self.assertIn('Android 12', state['session']['device'])
         self.assertIn('1280×800', state['session']['device'])
-        auto_done = state['progress']['done']
         state = self.call(action='answer', step=first, answer='yes', note='Şerit tamam')
         second = state['current']['id']
         self.assertNotEqual(second, first)
@@ -97,7 +94,7 @@ class WizardTests(unittest.TestCase):
         # Yeniden açılış: aynı oturum, aynı adım (yarım oturum kaldığı yerden sürer).
         again = self.fx.api('/api/kabul')
         self.assertEqual(again['current']['id'], second)
-        self.assertEqual(again['progress']['done'], auto_done + 1)
+        self.assertEqual(again['progress']['done'], 1)
         resumed = self.call(action='start')
         self.assertEqual(resumed['session']['id'], state['session']['id'])
         with atolye.database() as db:
@@ -113,7 +110,7 @@ class WizardTests(unittest.TestCase):
         self.assertTrue(self.call(action='back').get('at_start'))
         self.assertEqual(self.fx.api('/api/kabul')['current']['id'], first)
         visited = [first]
-        for _ in range(4):
+        for _ in range(2):
             state = self.call(action='answer', step=state['current']['id'], answer='skip')
             visited.append(state['current']['id'])
         order = [s['id'] for s in kabul_adimlari.STEPS]
@@ -137,15 +134,9 @@ class WizardTests(unittest.TestCase):
             state = self.call(action='answer', step=sid, answer='skip')
         self.assertEqual(state['current']['id'], later)  # sonraya bırakılan sonda yeniden geldi
         state = self.call(action='answer', step=later, answer='yes')
-        # S29: sahibe soracak adım kalmadı ama izlenenler var: oturum bitmez, Atölye izler.
-        self.assertTrue(state.get('watching_only'))
-        self.assertIsNone(state['current'])
-        self.assertTrue(state['watching'])
-        for w in list(state['watching']):
-            self.call(action='goto', step=w['id'])
-            done = self.call(action='answer', step=w['id'], answer='skip')
-        self.assertTrue(done['finished'])
-        self.assertIsNone(done['session'])
+        # C5: sahibin adımları bitince kabul biter; Atölye kendi denetimini arkada sürdürür (test_c5_kabul).
+        self.assertTrue(state['finished'])
+        self.assertIsNone(state['session'])
         with atolye.database() as db:
             self.assertIsNone(wizard.brief(db))  # bu sürüm kabul edildi: kart yok
 
@@ -162,18 +153,17 @@ class WizardTests(unittest.TestCase):
         with atolye.database() as db:
             n = db.execute("SELECT COUNT(*) FROM acceptance_answers WHERE note LIKE 'Ekran bakışıyla%'").fetchone()[0]
             self.assertEqual(n, len(kabul_kendisi.SCREENS))
-            # gerçek işte olay: Meczup odaları seçti → sahibe "iyi miydi?" + Meczup sohbetinde bir kez
+            # gerçek işte olay: Meczup odaları seçti → kanıtıyla kendiliğinden işaretlenir (C5); L8: sohbete ara rapor düşmez
             db.execute("INSERT INTO hierarchy_events VALUES('e1','run1','w','1','Meczup','Kurgu','meczup',"
                        "'room_selection','Kurgu + Müzisyen',?)", (studio.stamp(),))
             wizard.sweep_open(db, atolye.acceptance_context())
             wizard.sweep_open(db, atolye.acceptance_context())
             posts = db.execute("SELECT answer FROM meczup_conversation WHERE answer LIKE 'Kabul:%'").fetchall()
-        self.assertEqual(len(posts), 1)
-        self.assertIn('Meczup odaları seçti', posts[0][0])
+        self.assertEqual(posts, [])
         self.call(action='goto', step='s25-oda')
         view = self.fx.api('/api/kabul')['current']
         self.assertTrue(view['do'].startswith('Gerçek işte oldu: Meczup odaları seçti'))
-        self.assertTrue(view['see'].startswith('İyi miydi?'))
+        self.assertEqual((view['answer'], view['mode']), ('yes', 'event'))  # sorulmaz; listeden açılıp "Hayır" denebilir
         # yeni sürümün açılışında oturum kendisi açılır; ilk bakıştan önce bir hata düşerse s20 sahibe sorun olarak
         # gelir (geçen denetim sonradan yeniden açılmaz; M7: oturumdan önceki — eski sürümün — hatası sayılmaz)
         with atolye.database() as db:

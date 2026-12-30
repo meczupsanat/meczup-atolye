@@ -49,6 +49,13 @@ class DubbingSettingTests(unittest.TestCase):
             self.assertEqual(data['recommended']['strategy'], strategy)
         self.assertIn('Ses ve Yankı / Eşik', self.fx.api('/api/dublaj?work=' + esik)['setting']['reason'])
 
+    def test_default_looks_at_whole_words_not_substrings(self):
+        for title, series in (('Kesik', False), ('Desiklik', False), ('Eşik Bölüm 2', True), ('Eşik’in sesi', True)):
+            reason = self.fx.api('/api/dublaj?work=' + self.work(title))['setting']['reason']
+            self.assertEqual('Ses ve Yankı / Eşik' in reason, series, title)
+        self.assertFalse(self.fx.api('/api/dublaj?work=' + self.work('Deniz ve Gölge'))['setting']['enabled'])
+        self.assertTrue(self.fx.api('/api/dublaj?work=' + self.work('Kısa · İz ve Gölge 4'))['setting']['enabled'])
+
     def test_series_profile_turns_on_default(self):
         work = self.work('Bölüm 3')
         with atolye.database() as db:
@@ -69,11 +76,12 @@ class DubbingSettingTests(unittest.TestCase):
         self.assertIn('Dublaj ayarını', self.fx.rejected('/api/dublaj', {'action': 'setting', 'work': esik, 'enabled': 'evet'}))
 
     def test_generation_blocked_when_off_and_ledgered_when_on(self):
-        esik = self.work('Eşik')
-        with patch.object(atolye, 'API_KEY', 'AIza-test'), \
-             patch.object(dubbing_studio, '_gemini_tts_request', side_effect=AssertionError('kapalıyken çağrılmamalı')):
-            error = self.fx.rejected('/api/dublaj', {'work': esik, 'language': 'en', 'text': 'Hello'})
-        self.assertIn('Bu eserde dublaj kapalı', error)
+        # Ses ve Yankı eseri kitabın şiirini taşır: ücretsiz anahtarla sesi de üretilmez; dublajı kapalı sıradan eser ayrı durur.
+        for title, reason in (('Eşik', 'Bu eser kitap metni taşıyor'), ('Kısa belgesel sohbeti', 'Bu eserde dublaj kapalı')):
+            with patch.object(atolye, 'API_KEY', 'AIza-test'), \
+                 patch.object(dubbing_studio, '_gemini_tts_request', side_effect=AssertionError('kapalıyken çağrılmamalı')):
+                error = self.fx.rejected('/api/dublaj', {'work': self.work(title), 'language': 'en', 'text': 'Hello'})
+            self.assertIn(reason, error)
         iz = self.work('İz ve Gölge · Bölüm 1')
         calls = []
 
@@ -108,7 +116,7 @@ class DubbingSettingTests(unittest.TestCase):
         self.assertIn('Model bütçesi sıfır', error)
 
     def test_flow_tts_goes_to_ledger_with_work(self):
-        work = self.work('Eşik')  # Flow insan sesi dublaj değildir: dublaj kapalı eserde de üretilir
+        work = self.work('Kısa belgesel sohbeti')  # Flow insan sesi dublaj değildir: dublaj kapalı eserde de üretilir
         with patch.object(atolye, 'API_KEY', 'AIza-test'), \
              patch.object(dubbing_studio, '_gemini_tts_request', return_value=(tiny_wav(500), 500)):
             wav = atolye.flow_tts('<breath> Hı.', 'fısıltı', work=work)

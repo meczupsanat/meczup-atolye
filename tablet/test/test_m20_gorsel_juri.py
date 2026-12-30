@@ -80,8 +80,7 @@ class GorselJuriUcretsizKatmanda(unittest.TestCase):
             return JURY
         with atolye.GEMINI_CATALOG_LOCK:
             atolye.API_KEY = 'ucretsiz-anahtar'
-        with patch.object(atolye, '_ask_gemini_once', side_effect=once), \
-                patch.object(atolye, 'hydrogen_paid_ok', return_value=False):
+        with patch.object(atolye, '_ask_gemini_once', side_effect=once):
             text = atolye._ask_gemini_routed(atolye.jury_review_model(), 'istem', purpose='6 Soruluk Görsel Jüri')
         self.assertEqual(text, JURY)
         self.assertEqual(calls[0], model_usage.HYDROGEN)

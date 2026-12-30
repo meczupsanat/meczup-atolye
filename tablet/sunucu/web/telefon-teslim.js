@@ -113,11 +113,11 @@ async function showPhoneTeamDelivery(job, version) {
       element('p',file.size + ' bayt · SHA-256 ' + file.digest));
     const open = studioButton('Dosyayı incele · ' + file.name,async () => {
       if (view.stale) return;
-      const response = await fetch(queryPath('/api/telefon-teslim-dosya',{
+      const response = await sunucuyaSor(queryPath('/api/telefon-teslim-dosya',{
         job:detail.job,version:detail.version,review:detail.review,asset:file.asset
       }),{headers:{Authorization:'Bearer ' + token,'X-Meczup-Device':'phone'}});
       if (!response.ok) {
-        const error = await response.json();
+        const error = await cevapOku(response, false);
         if (response.status === 401 || response.status === 403) clearPhoneTeamView(true);
         else stalePhoneTeamView(error.error || 'Dosya değişti; yeniden incele.');
         throw new Error(error.error || 'Dosya alınamadı.');

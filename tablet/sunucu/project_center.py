@@ -369,7 +369,7 @@ def comment(db,data,root):
 
 
 def hub(db,work,root):
-    import work_reporting
+    import work_reporting, bilgi_kasasi
     record=dict(studio.work_row(db,work));files=studio.rows(db.execute('SELECT a.*,l.role,l.rights,l.notes FROM assets a LEFT JOIN file_labels l ON l.asset=a.id WHERE a.work=? ORDER BY a.created DESC',(work,)))
     origins = {}
     for origin in studio.rows(db.execute('''SELECT p.* FROM package_file_origins p
@@ -377,6 +377,7 @@ def hub(db,work,root):
         origins.setdefault(origin.pop('asset'), []).append(origin)
     for f in files:
         f['package_origins'] = origins.get(f['id'], [])
+        f['internal']=bool(bilgi_kasasi._INTERNAL.match(f['name'] or ''))  # L20 (Ö36): sahibin listesinde görünmez
         f['versions']=studio.rows(db.execute('SELECT job,version,digest FROM company_deliveries WHERE asset=?',(f['id'],)))
         try:f['sha256']=(f['versions'][0]['digest'] if f['versions'] else asset(db,root,work,f['id'])['sha256'] if f['size']<=8*1024*1024 else None) if not f['url'] else None
         except (OSError,ValueError):f['sha256']=None;f['error']='Yerel dosya eksik/değişmiş; kaynaktan geri al veya yedekle karşılaştır.'
@@ -391,7 +392,7 @@ def hub(db,work,root):
             'jobs':jobs,'profile':dict(db.execute('SELECT * FROM project_profiles WHERE work=?',(work,)).fetchone() or {}),
             'sharing':studio.rows(db.execute('SELECT id,purpose,expires,revoked FROM sharing_receipts WHERE work=?',(work,))),
             'usage':studio.rows(db.execute('SELECT * FROM usage_records WHERE work=? ORDER BY created DESC',(work,))),
-            'next':{'action':'Kararı incele' if pending and pending['state']=='Onay bekliyor' else 'Göreve devam et' if pending else 'Dosya ekle veya üretime başla','job':pending['id'] if pending else None}}
+            'next':{'action':'Kararını bekliyor' if pending and pending['state']=='Onay bekliyor' else 'Yürüyor' if pending else 'Meczup’a bu eser için ne istediğini yaz.','job':pending['id'] if pending else None}}
 
 
 def package(db,data,root):
