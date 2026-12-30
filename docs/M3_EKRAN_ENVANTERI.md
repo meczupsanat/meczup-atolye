@@ -6,7 +6,7 @@ Toplam **603** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten
 
 Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608** → C5 kabul üç adım, üst çubukta **605** → ADR-041 (haber başına tek paylaşım kartı) **603**.
 
-Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form → 0.87-test.2 **46** pencere, **94** form → 0.87-test.3 **46** pencere, **94** form → 0.87-test.4 **46** pencere, **94** form → 0.87-test.5 **46** pencere, **94** form.
+Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form → 0.87-test.2 **46** pencere, **94** form → 0.87-test.3 **46** pencere, **94** form → 0.87-test.4 **46** pencere, **94** form → 0.87-test.5 **46** pencere, **94** form → 0.87-test.6 **46** pencere, **94** form.
 
 | Karar | Sayı | Anlamı |
 |---|---|---|

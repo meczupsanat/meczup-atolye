@@ -5,10 +5,10 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 import atolye
+import ayiklama
 import sahte_model
 import character_engine
 import deneme_duzeni
-import platform_gundem
 import social_accounts
 import test_workflow_operations as fixtures
 import trust_system
@@ -311,8 +311,13 @@ class Kart(KartDuzeni):
 
         def dolu(_):
             raise RuntimeError('Gemini HTTP 429')
-        character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=lambda _u: b'<rss/>', free_model_call=dolu, now=NOW, root=atolye.asset_root())
-        self.assertEqual([i['title'] for i in platform_gundem.items_for_radar(atolye.database, NOW)], ['Sahaf Festivali'])
+
+        def getir(url):  # etiketin ne olduğu haberde yazıyor
+            return ('<rss><channel><item><title>Sahaf Festivali açıldı</title><link>https://example.org/s</link></item></channel></rss>'
+                    if 'bing.com' in url else '<rss/>').encode()
+        character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=getir, free_model_call=dolu, now=NOW, root=atolye.asset_root())
+        with atolye.database() as db:
+            self.assertEqual([i['title'] for i in ayiklama.bekleyenler(db)], ['Sahaf Festivali'])
 
 
 if __name__ == '__main__':

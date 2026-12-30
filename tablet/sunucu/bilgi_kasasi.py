@@ -6,14 +6,16 @@ kayıtlarıydı (``work_context`` her sorguda geçici bir dizin kurar, dosyalar�
 
 * sahibin dosyaları (metin, Word, PDF, altyazı, tablo) ve eserin kayıtlı metni;
 * sahibin onayladığı iş sonuçları (ara taslaklar ve oda denetimleri değil);
-* Meczup'un "işine yarar" dediği haberler, okunmuş kaynaklar ve açık veri kartları (``acik_veri``).
+* Meczup'un "işine yarar" dediği haberler (neden seçildiği ve odanın yorumuyla), Esin Atlası'ndaki fikirler, okunmuş kaynaklar ve
+  açık veri kartları (``acik_veri``).
 
 **Odalar işe başlarken önce buraya bakar** (``ise_basla``): ağ da, dosya okuma da işi başlatan isteğin içinde değil,
 odanın kendi yürütücüsünde yapılır. Kapsam: eserin kendisi, aynı seri ya da iş sınıfının eserleri, odanın kendi
 klasöründeki dosyalar ve herkese açık kaynaklar. Metni korunan eser (kitap) başka eserin işine hiç çıkmaz.
 
 **Dayanak ve geçerlilik.** Kaynağı olmayan bilgi "doğrulanmalı" etiketiyle, zamana bağlı bilgi son geçerlilik
-tarihiyle durur; tarihi geçen haber hiç gelmez, ötekiler "yeniden doğrulanmalı" diye gelir.
+tarihiyle durur; tarihi geçen "yeniden doğrulanmalı" diye gelir. Yalnız Meczup'un seçmediği, bir iş aranırken geçerken görülen haber
+(``CANLI``) eskiyince gelmez ve silinir.
 
 **Refleks.** Odaya verilen her kaynağın teslimde gerçekten kullanılıp kullanılmadığı ölçülür (``olc``);
 ``acik_veri`` hangi odanın hangi kaynağa bakacağını bununla kendisi ayarlar.
@@ -42,7 +44,9 @@ NEWS_HOURS = 6            # aynı konuda haber bu süre içinde yeniden aranmaz
 
 LABELS = {'belge': 'dosya', 'metin': 'eserin kayıtlı metni', 'sonuc': 'onaylı iş sonucu', 'haber': 'haber',
           'okuma': 'okunmuş kaynak', 'wikipedia': 'Vikipedi', 'wikidata': 'Wikidata', 'openalex': 'OpenAlex',
-          'crossref': 'Crossref', 'arxiv': 'arXiv', 'cevap': 'Meczup’un önceki cevabı'}
+          'crossref': 'Crossref', 'arxiv': 'arXiv', 'cevap': 'Meczup’un önceki cevabı',
+          'esin': 'Esin Atlası'}
+CANLI = 'haber:canli-'
 CEVAP = 'cevap'  # GEL-027 §4.2, 4. kanal: modelin genel bilgi sorusuna verdiği cevabın özü (``modelsiz.ogren``)
 # Ağ yalnız Atölye gerçekten çalışırken (araştırma işçisi ayaktayken) kullanılır; işçi kurar ve kaldırır.
 AG = threading.Event()
@@ -212,9 +216,9 @@ def son_gecerlilik(tur, text, created):
     return (base + timedelta(days=days)).date().isoformat() if days else ''
 
 
-def dayanaksiz(tur, text):
-    """Atölye'nin kendi yazdığı, kaynak bağlantısı taşımayan bilgi: "doğrulanmalı"."""
-    return tur in ('sonuc', CEVAP) and not _LINK.search(text or '')
+def dayanaksiz(tur, text, yer=''):
+    """Atölye'nin kendi yazdığı, kaynak bağlantısı taşımayan bilgi: "doğrulanmalı". Haberin ve esinin yanındaki not da öyledir."""
+    return (tur in ('sonuc', CEVAP) or tur in ('haber', 'esin') and bool(yer)) and not _LINK.search(text or '')
 
 
 # ------------------------------------------------------------------ yazma
@@ -266,7 +270,7 @@ def yaz(db, ref, tur, pages, *, work='', room='', ad='', url='', konu='', imza='
         until = son_gecerlilik(tur, text, created)
         dates.append(until)
         row = db.execute('INSERT INTO kasa_parca(ref,sira,yer,metin,dogrula,gecerli) VALUES(?,?,?,?,?,?)',
-                         (ref, order, place, text, int(dayanaksiz(tur, text)), until)).lastrowid
+                         (ref, order, place, text, int(dayanaksiz(tur, text, place)), until)).lastrowid
         if fts:
             db.execute('INSERT INTO kasa_fts(rowid,metin) VALUES(?,?)',
                        (row, work_context.folded(' '.join((ad, konu, text)))))
@@ -347,14 +351,23 @@ def _pending_records(db, limit):
             out.append(dict(ref='sonuc:' + r['run'], tur='sonuc', pages=[('', r['content'] or r['text'])],
                             work=r['work'], ad=r['title'], imza=f"t{r['round']}", created=r['updated']))
     if _has(db, 'source_events') and _has(db, 'source_event_reads'):
-        # Yalnız Meczup'un okuyup "işine yarar" dedikleri; geçerliliği dolmuş eski haber hiç girmez.
-        since = (_now() - timedelta(days=SHELF_DAYS['haber'])).isoformat()
-        for r in db.execute('SELECT e.id,e.title,e.url,e.body,e.published,e.updated FROM source_events e '
-                            "JOIN source_event_reads s ON s.event=e.id AND s.keep=1 LEFT JOIN kasa_kaynak k "
-                            "ON k.ref='haber:'||e.id WHERE k.ref IS NULL AND e.updated>=? LIMIT ?", (since, limit)):
-            out.append(dict(ref='haber:' + r['id'], tur='haber', pages=[('', (r['title'] + '\n' + r['body']).strip())],
-                            ad=r['title'], url=r['url'], imza='1',
+        # Yalnız Meczup'un okuyup "işine yarar" dedikleri; neden seçtiği ve odanın yorumuyla. Yorum sonradan yazılırsa kayıt yenilenir.
+        route = _has(db, 'research_routes')
+        deep = "COALESCE(y.deep,'')" if route else "''"
+        imza = f"'n'||length(s.note)||'d'||length({deep})"
+        for r in db.execute(f'SELECT e.id,e.title,e.url,e.body,e.published,e.updated,s.note,{deep} AS deep,{imza} AS imza FROM source_events e '
+                            'JOIN source_event_reads s ON s.event=e.id AND s.keep=1 ' + ('LEFT JOIN research_routes y ON y.event=e.id ' if route else '')
+                            + f"LEFT JOIN kasa_kaynak k ON k.ref='haber:'||e.id WHERE k.ref IS NULL OR k.imza!={imza} LIMIT ?", (limit,)):
+            out.append(dict(ref='haber:' + r['id'], tur='haber', pages=[('', (r['title'] + '\n' + r['body']).strip()), ('Meczup’un notu', r['note']),
+                                                                        ('odanın notu', r['deep'])],
+                            ad=r['title'], url=r['url'], imza=r['imza'],
                             created=r['published'] if _date(r['published']) else r['updated']))
+    if _has(db, 'inspiration_atoms') and _has(db, 'inspiration_sources'):
+        for r in db.execute('SELECT a.id,a.work,a.observation,a.idea,a.created,s.title,s.url FROM inspiration_atoms a JOIN inspiration_sources s '
+                            "ON s.id=a.source JOIN works w ON w.id=a.work LEFT JOIN kasa_kaynak k ON k.ref='esin:'||a.id "
+                            "WHERE a.state!='rejected' AND k.ref IS NULL LIMIT ?", (limit,)):
+            out.append(dict(ref='esin:' + r['id'], tur='esin', pages=[('', r['observation']), ('esin notu', r['idea'])], work=r['work'],
+                            ad=r['title'], url=r['url'], imza='1', created=r['created']))
     if _has(db, 'research_snapshots'):
         for r in db.execute('SELECT s.id,s.work,s.url,s.content,s.read_at FROM research_snapshots s '
                             "LEFT JOIN kasa_kaynak k ON k.ref='okuma:'||s.id WHERE k.ref IS NULL LIMIT ?", (limit,)):
@@ -398,11 +411,14 @@ def temizle(db):
     if _has(db, 'hierarchy_chains'):
         checks.append(("k.tur='sonuc'", "SELECT 1 FROM hierarchy_chains c JOIN works w ON w.id=c.work "
                                         "WHERE c.run=substr(k.ref,7) AND c.state='approved'"))
+    if _has(db, 'inspiration_atoms'):
+        checks.append(("k.tur='esin'", "SELECT 1 FROM inspiration_atoms a JOIN works w ON w.id=a.work WHERE a.id=substr(k.ref,6) "
+                                       "AND a.state!='rejected'"))
     gone = [r[0] for kind, alive in checks for r in db.execute(
         f'SELECT k.ref FROM kasa_kaynak k WHERE {kind} AND NOT EXISTS({alive})')]
-    # Tarihi geçmiş haber bir daha gelmez; dizinde de yer tutmaz.
-    gone += [r[0] for r in db.execute("SELECT ref FROM kasa_kaynak WHERE tur='haber' AND gecerli!='' AND gecerli<?",
-                                      ((_now() - timedelta(days=30)).date().isoformat(),))]
+    # Seçilmemiş haber eskiyince bir daha gelmez; dizinde de yer tutmaz.
+    gone += [r[0] for r in db.execute("SELECT ref FROM kasa_kaynak WHERE tur='haber' AND ref LIKE ? AND gecerli!='' AND gecerli<?",
+                                      (CANLI + '%', (_now() - timedelta(days=30)).date().isoformat()))]
     for ref in gone:
         sil(db, ref)
     return len(gone)
@@ -461,7 +477,7 @@ def ara(db, soru, *, work='', room='', limit=HITS, now=None, hepsi=False):
     found, allowed = [], {}
     for order, r in enumerate(rows):
         own = r['eser'] in mine
-        if r['tur'] == 'haber' and r['gecerli'] and r['gecerli'] < today:
+        if r['ref'].startswith(CANLI) and r['gecerli'] and r['gecerli'] < today:
             continue
         words = re.findall(r'[a-z0-9_]+', work_context.folded(' '.join((r['ad'], r['konu'], r['metin']))))
         hit = sum(any(w.startswith(s) for w in words) for s in stems)
@@ -538,7 +554,7 @@ def _news(database, room, agent, goal, focus, words):
                  if not studio_automation.is_rejected(db, {'url': b['kaynak_url'], 'title': b['baslik']})]
         for b in brief:
             if b['kaynak_url']:
-                yaz(db, 'haber:canli-' + hashlib.sha256(b['kaynak_url'].encode()).hexdigest()[:32], 'haber',
+                yaz(db, CANLI + hashlib.sha256(b['kaynak_url'].encode()).hexdigest()[:32], 'haber',
                     [('', (b['baslik'] + '\n' + b['ozet']).strip())], ad=b['baslik'], url=b['kaynak_url'],
                     konu=' '.join(words), imza='1')
         if character_engine.wants_live_research(room, goal, focus):

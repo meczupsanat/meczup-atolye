@@ -169,13 +169,13 @@ class SourceAndShelfLifeTests(KasaFixture):
         self.assertEqual(kasa.son_gecerlilik('belge', 'Zeytin ağacı üzerine notlar.', day), '')
         self.assertEqual(kasa.son_gecerlilik('metin', 'Bu yıl 3 kez güncel kaldı.', day), '')  # eserin metni eskimez
         with atolye.database() as db:
-            kasa.yaz(db, 'haber:1', 'haber', [('', 'Zeytinyağı ihracat kotası haberi')], ad='Haber', created=day)
+            kasa.yaz(db, kasa.CANLI + '1', 'haber', [('', 'Zeytinyağı ihracat kotası haberi')], ad='Haber', created=day)
             kasa.yaz(db, 'sonuc:1', 'sonuc', [('', 'Zeytinyağı ihracat tarifesi 40 dolar (https://kaynak.example)')],
                      work=self.work, ad='Tarife', created=day)
         found = {h['ad']: h['durum'] for h in self.search('zeytinyağı ihracat', work=self.work, now=now)}
         self.assertEqual(found, {'Haber': 'kaynaklı', 'Tarife': 'kaynaklı'})
         later = {h['ad']: h['durum'] for h in self.search('zeytinyağı ihracat', work=self.work, now=now + timedelta(days=120))}
-        self.assertEqual(later, {'Tarife': 'yeniden doğrulanmalı'})  # eski haber hiç gelmez
+        self.assertEqual(later, {'Tarife': 'yeniden doğrulanmalı'})  # Meczup'un seçmediği eski haber hiç gelmez
 
     def test_claim_lines_leave_the_body(self):
         body, claims = kasa.iddia_ayir('Metin.\n\n- **DOĞRULA →** Pay yüzde on.\nDOĞRULA → Pay yüzde on.\nDoğrula: liste maddesi')

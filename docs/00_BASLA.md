@@ -1,8 +1,8 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 30 Aralık 2026 · 0.87-test.5 — güncel
+## 30 Aralık 2026 · 0.87-test.6 — güncel
 
-Güncel sürüm **0.87-test.5** (kod 95, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.5.md). Dal `fix/tablet-denemesi-20261229`. İşe yaramayacak bulguda model çağrılmaz, eski öneri kayıtları kapanır, oda adı Türkçe yazar. Sıradaki: sahibin onayıyla `main` → tablette “Güncelle”; cihaz kabulü (S29) sürüyor.
+Güncel sürüm **0.87-test.6** (kod 96, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.6.md). Dal `fix/tablet-denemesi-20261229`. Dışarıdan geleni önce Python ayıklar, işe yarayan kasada kalır (ADR-061); 0.87-test.5 kurulmadan geçildi, içindekiler bunda. Sıradaki: sahibin onayıyla `main` → tablette “Güncelle”; cihaz kabulü (S29) sürüyor.
 
 ## 30 Aralık 2026 · 0.87-test.4 — `main`de
 

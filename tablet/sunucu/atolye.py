@@ -131,6 +131,7 @@ import ret_dersi
 import yer_secimi
 import zamanli_is
 import aykiri_basari
+import ayiklama
 import yorum_madenciligi
 import canary
 import istasyon_isleri  # GEL-026-D4
@@ -691,6 +692,7 @@ def initialize():
         task_coordination.initialize(db)
         inspiration_atlas.initialize(db)
         esin_kaynaklari.initialize(db)
+        ayiklama.initialize(db)
         development_register.initialize(db)
         scope_brake.initialize(db)
         scope_brake.eskileri_kapat(db)
@@ -5594,6 +5596,7 @@ class Handler(BaseHTTPRequestHandler):
                 if data.get('auto_intent') is True and not cmd_reply:  # ADR-052: "konu mu, söyleyiş mi?" sorusunun cevabı
                     with database() as db:
                         cmd_reply = ret_dersi.cevap(db, data.get('message', '')) or ''
+                        ayiklama.sohbetten(db, data.get('message', ''))  # bekleyen kartın konusuna söylenen yön; söz sohbette kalır
                 if data.get('auto_intent') is True and not cmd_reply:  # B11: "yenisini hazırlayayım mı?" · "işlerim ne durumda?"
                     with database() as db:
                         again = tekrar.cevap(db, data.get('message', ''))

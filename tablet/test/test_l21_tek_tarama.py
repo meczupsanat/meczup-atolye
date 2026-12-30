@@ -207,6 +207,7 @@ class OneScan(L21Base):
 
     def test_open_work_is_one_of_the_sources_and_rotates(self):
         fetched = []
+        self.fx.api('/api/eser', {'title': 'Taş köprüler', 'kind': 'Diğer', 'rooms': ['Redaktör']})  # "Eşik" kitap metni taşır, dışarıda aranmaz
         self.radar([], fetched)
         with atolye.database() as db:
             topics = character_engine.open_topics(db)

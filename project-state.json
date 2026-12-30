@@ -5,15 +5,15 @@
   "stable_branch": "main",
   "entry_point": "docs/00_BASLA.md",
   "current": {
-    "version": "0.87-test.5",
-    "version_code": 95,
+    "version": "0.87-test.6",
+    "version_code": 96,
     "application_id": "sanat.meczup.atolye",
     "status": "unsigned_candidate",
     "acceptance_level": "automated_python_browser_migration_ci_verified_device_acceptance_pending",
     "base_source_commit": "359171420e40d9f453ae6bac47d494aa68362887",
     "source_application_commit": null,
     "branch": "fix/tablet-denemesi-20261229",
-    "release_record": "docs/surumler/0.87-test.5.md",
+    "release_record": "docs/surumler/0.87-test.6.md",
     "open_acceptance": "docs/SON_HAL.md",
     "signed_package": {
       "sha256": null,
@@ -21,15 +21,15 @@
     },
     "tests": {
       "counts": {
-        "python": 2290,
+        "python": 2339,
         "browser": 76,
         "ekran": 603,
         "pencere": 46,
         "form": 94
       },
-      "python": "2290 test (CI, tzdata ile); araç (ffmpeg, node, tzdata) olmayan bilgisayarda ilgili denemeler atlanır, CI'da atlanmaz",
+      "python": "2339 test (CI, tzdata ile); araç (ffmpeg, node, tzdata) olmayan bilgisayarda ilgili denemeler atlanır, CI'da atlanmaz",
       "browser": "76 senaryo, gerçek Chrome + Playwright (run_browser.py)",
-      "migration": "0.64, 0.83 (test.4 310dfd6, test.1 bee4ebb) 0.86-test.2 (1f2f6e9, bce5ef4) ve tablette kurulu 0.87-test.2 (abccace) → güncel, CI'da; temiz kurulumda 370 tablo (30 Aralık ölçümü)",
+      "migration": "0.64, 0.83 (test.4 310dfd6, test.1 bee4ebb) 0.86-test.2 (1f2f6e9, bce5ef4) ve tablette kurulu 0.87-test.2 (abccace) → güncel, CI'da; temiz kurulumda 373 tablo (30 Aralık ölçümü)",
       "android": "İmzasız APK her PR'da CI'da (android-unsigned.yml); 0.87-test.3 bütün turlar bitince kurulur",
       "source_checks": "check_project_memory (sayılar, tarih ve kurulu sürüm dahil), check_personal_coverage, node --check, ekran_envanteri"
     },
@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052), Tur 3 (ekran, ADR-053), Tur 4 (Android ve sağlamlık, ADR-054, ADR-055), Tur 5 (küçük ama doğru olanlar, ADR-056), Tur 5b (tabletin hata kaydından çıkanlar, ADR-057), Tur 6 (görünüş ve düzen, ADR-058) ve Tur 7 (tıkanan modelin yedeği, 0.87-test.2'den geçiş testi, ADR-059; kod bölünmedi) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Yedi tur bitti. 30 Aralık: sahibin onayıyla PR #65 main'e alındı. 0.87-test.3 aynı gün tablete kuruldu. İlk kullanımda görülenler 0.87-test.4’te (kod 94) dalda düzeltildi. Tam takım yeşil; 30 Aralık akşamı sahibin onayıyla main’e alındı (PR #66). Gelişim ekranında görülenler 0.87-test.5’te (kod 95) dalda düzeltildi. Tam takım yeşil (koşu 52810875059). Sıradaki: sahibin onayıyla main → tablette “Güncelle” ve imza; cihaz kabulü sürüyor.",
+  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052), Tur 3 (ekran, ADR-053), Tur 4 (Android ve sağlamlık, ADR-054, ADR-055), Tur 5 (küçük ama doğru olanlar, ADR-056), Tur 5b (tabletin hata kaydından çıkanlar, ADR-057), Tur 6 (görünüş ve düzen, ADR-058) ve Tur 7 (tıkanan modelin yedeği, 0.87-test.2'den geçiş testi, ADR-059; kod bölünmedi) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Yedi tur bitti. 30 Aralık: sahibin onayıyla PR #65 main'e alındı. 0.87-test.3 aynı gün tablete kuruldu. İlk kullanımda görülenler 0.87-test.4’te (kod 94) dalda düzeltildi. Tam takım yeşil; 30 Aralık akşamı sahibin onayıyla main’e alındı (PR #66). Gelişim ekranında görülenler 0.87-test.5’te (kod 95) dalda düzeltildi. Tam takım yeşil (koşu 52810875059); kurulmadan geçildi. 0.87-test.6 (kod 96, ADR-061): dışarıdan geleni önce Python ayıklar; aynı dalda. Sıradaki: sahibin onayıyla main → tablette “Güncelle” ve imza; cihaz kabulü sürüyor.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

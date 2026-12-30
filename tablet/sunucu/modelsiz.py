@@ -591,7 +591,7 @@ def kasadan(db, message, *, dosyalar=True, kendi=False):
     best, same = None, {}  # same: kaynak → soruya uyan cümlesi ve hangi kaynak olduğu
     for order, hit in enumerate(hatirlama.kasa(db, message, dosyalar=dosyalar, limit=10, atla=units or ())):
         public = hit['tur'] in bilgi_kasasi.OPEN_KINDS
-        if hit['tur'] in ('sonuc', 'metin') or (hit['tur'] == bilgi_kasasi.CEVAP) != kendi or kind == 'tanım' and hit['tur'] not in ('wikipedia', 'wikidata') \
+        if hit['tur'] in ('sonuc', 'metin', 'esin') or hit['tur'] == 'haber' and hit['yer'] or (hit['tur'] == bilgi_kasasi.CEVAP) != kendi or kind == 'tanım' and hit['tur'] not in ('wikipedia', 'wikidata') \
                 or kind == 'olay' and hit['tur'] != 'haber':
             continue  # Atölye'nin kendi yazdığı metin bilgi kaynağı değildir; tanım ansiklopedinin işidir
         name = hatirlama._kelimeler(hit['ad']) if public or kendi else []

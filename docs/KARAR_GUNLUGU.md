@@ -753,6 +753,21 @@ Risk ve bedeli: Model cümle yazmayı unutursa yararlı bir bulgu elenebilir; ge
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.5; `test_t5b_gundem.py`, `test_l21_tek_tarama.py`.
 İlgili sonraki iş: Tablette elenen ve kalan bulgulara bakmak.
 
+## ADR-061 — 2026-12-30 — Dışarıdan geleni önce Python ayıklar
+Durum: kabul
+Kararı veren: sahip (30 Aralık 2026, 22:21).
+Bağlam / sorun: Seçilen her bulguya, kartta ya da öneride yeri olmasa da oda yorumu yazılıyordu. Bekletilen öneri araya 30 haber girince kayboluyor, işe yarayan haber 14 gün sonra bulunmuyor, sahibin kararlarından yalnız modelin istemi yararlanıyordu.
+Karar:
+1. Kartta, öneride ya da bir işte yeri olmayan bulguya model çağrılmaz. Öneri sırasını korur; gündem haberi sonradan paylaşılmaz. Finans aynen sürer.
+2. Seçilen bulgu ve Esin Atlası kasada kalıcıdır; eskiyen "yeniden doğrulanmalı" diye gelir.
+3. Kesin olanı (aynı olay, bayat haber, ara sürüm notu, ne olduğu bulunamayan etiket) Python eler; emin olmadığını elemez.
+4. Python sahibin kararlarını yerelde sayar ve örneğe benzerliğe bakar. Emin olduğuna model sorulmaz, kalanı toplu sorulur. Elenenlerin beşte biri yine modele gider: hiçbir alan toptan kapanmaz.
+5. İş dışarıda adıyla değil konusuyla aranır, açık arşivler de sıradadır. Metni korunan eserden dışarı söz çıkmaz.
+Alternatifler ve nedenleri: Konu listesiyle elemek Meczup'u bir alana kapatırdı. Hazır bir sınıflandırıcı modeli tablette ağırdır ve sahibin kararını bilmez.
+Risk ve bedeli: Gündem haberi en çok bir saat geç sorulur. Benzerlik kelimeye bakar: aynı konuyu bambaşka sözlerle anlatan haber yine modele gider. Sahip karar verdikçe çağrının ne kadar azalacağı ancak tablette görülür.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_ayiklama_*.py`, `bir_gun.py`. L20'nin sürüm izlemesi daraldı: yalnız büyük sürümler modele gider.
+İlgili sonraki iş: Tablette bir günlük çağrıya ve elenenlere bakmak.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

@@ -121,8 +121,8 @@ def _uyar(roots, item, etiket):
     return bool(roots) and hit >= (len(roots) if etiket else max(min(2, len(roots)), len(roots) / 3))
 
 
-def _ara(query, fetch):
-    """Açık haber araması: önce özeti ve asıl adresi veren arama, sonra yalnız başlık veren (ikisi de anahtarsız RSS)."""
+def _ara(query, fetch, ulasildi=None):
+    """``ulasildi``: aramaya gerçekten ulaşıldıysa içine yazılır. Açık haber araması: önce özeti ve asıl adresi veren arama, sonra yalnız başlık veren (ikisi de anahtarsız RSS)."""
     import character_engine
     import studio_automation
     for url in ('https://www.bing.com/news/search?format=rss&setlang=tr&cc=TR&q=' + quote_plus(query[:160]), character_engine.open_web_search_url(query)):
@@ -130,6 +130,8 @@ def _ara(query, fetch):
             found = studio_automation.parse_feed(fetch(url).replace(b'<link>http://', b'<link>https://'))
         except Exception:
             continue  # bu aramaya ulaşılamadı; ötekine bakılır
+        if ulasildi is not None:
+            ulasildi.append(url)
         for item in found:
             item['url'] = (parse_qs(urlsplit(item['url']).query).get('url') or [item['url']])[0]  # aramanın yönlendirme adresi → haberin kendisi
         if found:
@@ -151,11 +153,12 @@ def _sayfa(url, fetch):
 
 
 def baglam(item, *, fetcher=None):
-    """Etiketin (platform gündemi) ne olduğu: konuyu gerçekten anan haberlerin başlığı ve özeti; bulunamazsa ''."""
+    """Etiketin (platform gündemi) ne olduğu: konuyu gerçekten anan haberlerin başlığı ve özeti; bulunamazsa '', aramaya ulaşılamadıysa None."""
     import studio_automation
     words = _kelimeler(item['title'])
-    found = [i for i in _ara(words, fetcher or studio_automation.fetch_feed) if _uyar(_kokler(words), i, True)] if words else []
-    return '\n'.join(_satir(i) for i in found[:KOMSU])
+    reached = []
+    found = [i for i in _ara(words, fetcher or studio_automation.fetch_feed, reached) if _uyar(_kokler(words), i, True)] if words else []
+    return '\n'.join(_satir(i) for i in found[:KOMSU]) if reached or not words else None
 
 
 def _satir(item):

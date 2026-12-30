@@ -103,7 +103,7 @@ class RadarSingleDecision(L11Base):
             self.assertFalse(db.execute('SELECT 1 FROM source_rejections').fetchone())
         calls = []
         res = self.radar(calls)
-        self.assertEqual((res['signals'], res['filtered'], res['routed']), (4, 3, 1))
+        self.assertEqual((res['signals'], res['filtered'], res['routed']), (0, 3, 1))  # sırada bekliyordu, yeniden taze sayılmaz
 
     def test_room_log_names_the_saved_news_not_a_filtered_one(self):
         self.radar([])

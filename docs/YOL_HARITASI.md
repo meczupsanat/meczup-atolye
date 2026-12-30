@@ -1,8 +1,8 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 30 Aralık 2026 · 0.87-test.5 — güncel
+## 30 Aralık 2026 · 0.87-test.6 — güncel
 
-Dal `fix/tablet-denemesi-20261229`. S29 cihaz kabulü sürüyor; sürüm kaydı: [0.87-test.5](surumler/0.87-test.5.md). Sıradaki: sahibin onayıyla `main` → tablette “Güncelle” ve imza.
+Dal `fix/tablet-denemesi-20261229`. S29 cihaz kabulü sürüyor; sürüm kaydı: [0.87-test.6](surumler/0.87-test.6.md). Sıradaki: sahibin onayıyla `main` → tablette “Güncelle” ve imza.
 
 ## 30 Aralık 2026 · 0.87-test.4 — `main`de
 

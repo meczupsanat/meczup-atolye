@@ -437,6 +437,11 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Ticari kod durumu:** YAPILMADI.
 
 
+### 2026-12-30 — Dışarıdan geleni önce yerel kod ayıklar (ADR-061)
+- **Kişisel Atölye'de gerçek değişiklik:** yeri olmayan bulguya model çağrılmaz; sahibin onay ve retlerinden yerelde öğrenilir; işe yarayan bulgu kalıcıdır.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının kararlarıyla model maliyeti düşen gündem akışı.
+- **Ticari kod durumu:** YAPILMADI.
+
 ### 2026-11-18 — Dış esin atlası, kişisel Atölye araştırması (kod yok)
 - **Kişisel durum:** GitHub üzerindeki [esin atlası](ESIN_ATLASI_ILK_TARAMA_2026-11-18.md) Meczup/Tasarı'nın mevcut yönlendirme, hafıza, kaynaklı araştırma, sürümlü onay ve yaratıcı üretim alanlarında örnekleri inceler. Bu bir **araştırma seçkisidir**, özellik, APK, entegrasyon veya cihaz kabulü değil.
 - **Ticari olası değer:** Kaynaktan küçük fikir çıkarma, kaynak/karar kanıtı ve güvenli iş devri başka kullanıcılar için de yararlı olabilir; kanıtlanmış müşteri değeri değildir.
