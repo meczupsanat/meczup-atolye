@@ -59,7 +59,7 @@ with Atolye() as a:
     j.unresolved_requests=[{request_id:'yarim-1',state:'failed',message:'Sence bunlardan hangileri bizim için değerli?'}];await r.fulfill({response:res,json:j});});
    await page.addInitScript(()=>sessionStorage.setItem('meczup-code','deneme-kodu'));
    await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
-   await page.locator('#meczup-peek > strong').filter({hasText:'Yarım kalan istek'}).waitFor();
+   await page.locator('#meczup-peek > strong').filter({hasText:'Yarım kalan'}).waitFor();
    await page.locator('#open-today').click();await page.waitForTimeout(600);
    const kesik=await page.evaluate(()=>{const k=document.getElementById('meczup-peek'),b=k.firstElementChild,d=k.getBoundingClientRect(),r=b.getBoundingClientRect();
     return {yazi:b.scrollWidth-b.clientWidth,alt:Math.round(k.lastElementChild.getBoundingClientRect().bottom-d.bottom),ust:Math.round(d.top-r.top)};});

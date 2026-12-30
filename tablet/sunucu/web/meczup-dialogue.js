@@ -790,7 +790,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   if (!isPhone) {
     const last = state.turns.at(-1);
     const said = String(last?.answer || last?.message || '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
-    chatWorkspace.meczupPeek(last?.id || '', state.unresolved_requests?.length ? 'Yarım kalan istek' : last?.model === 'sonuc' ? 'Meczup · sonuç' : 'Meczup',
+    chatWorkspace.meczupPeek(last?.id || '', state.unresolved_requests?.length ? 'Yarım kalan' : last?.model === 'sonuc' ? 'Meczup · sonuç' : 'Meczup',
       said.slice(0, 160) || 'Sohbeti aç');
   }
   if (!forceRefresh && autoFocus) message.focus();
