@@ -30,6 +30,7 @@ BICIM = {
 KURAL = ('Metinler birbirinin kopyası, kısaltılmışı ya da uzatılmışı olmasın; her biri konuya kendi yerinden girsin. '
          'Kaynakta olmayan bilgi ekleme.')
 ODA, AJAN = 'social', 'Sosyal Medya Koordinatörü'
+VAKIT = 'vakit'  # ``anlama_kaydi.run``: paylaşımın saati soruldu (``yayin_vakti``)
 METIN = 'metin'  # ``anlama_kaydi.run``: Meczup platform metinlerini gösterip "böyle paylaşayım mı?" diye sordu
 
 
@@ -132,6 +133,7 @@ _YALNIZ = re.compile(r'yalnız|yalnızca|sadece|tek')
 _BAG = frozenset('ve ile de da ama fakat bir o bu ikisi yok hayır olmaz olmadı oraya gerek '
                  'et gerisi gerisini kalanı kalanını kalanları ötekini ötekileri ötekilerini diğerini diğerleri diğerlerini'.split())
 _OVGU = frozenset('çok güzel harika süper mükemmel iyi olmuş oldu teşekkürler teşekkür ederim sağol'.split())
+_BOYLE = frozenset('böyle boyle bu şu haliyle hâliyle şekilde sekilde aynı ayni gibi olduğu oldugu o zaman'.split())  # "tamam böyle paylaş" (K3)
 _OVGU_DUZ = frozenset(w.translate(str.maketrans('çğıöşü', 'cgiosu')) for w in _OVGU)
 _TESEKKUR = frozenset('eline ellerine sağlık saglik eyvallah bayıldım beğendim tamamdır onay'.split())
 _KENDI = ('yazı', 'iş', 'eser', 'klip', 'video', 'şarkı', 'şiir', 'kapak', 'hikâye', 'makale', 'film')
@@ -170,7 +172,7 @@ def paylas_mi(text):
     words = [w for w, _, _, _ in anlama.kelimeler(text)]
     say = lambda w: anlama._yayin(w) == 'emir' or w in ('çıksın', 'gitsin')
     return bool(words) and not str(text).strip().endswith('?') and any(map(say, words)) \
-        and all(say(w) or w in anlama._ONAY_SOZU or w in _OVGU for w in words)
+        and all(say(w) or w in anlama._ONAY_SOZU or w in _OVGU or w in _BOYLE for w in words)
 
 
 def cevap(text, shown):

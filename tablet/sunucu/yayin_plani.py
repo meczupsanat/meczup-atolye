@@ -33,7 +33,8 @@ LIMITS = {'X': 280, 'Threads': 500, 'Instagram': 2200, 'TikTok': 2200, 'YouTube'
 IKINCI = {'Threads': 'threads', 'Facebook': 'facebook'}
 NEEDS = {'YouTube': ('video',), 'TikTok': ('video',), 'Instagram': ('video', 'image'),
          'X': ('video', 'image', 'text'), 'Threads': ('text',), 'Facebook': ('video', 'image', 'text')}
-NEED_WORDS = {('video',): 'video gerekir', ('video', 'image'): 'görsel ya da video gerekir'}
+NEED_WORDS = {('video',): 'video gerekir', ('video', 'image'): 'görsel ya da video gerekir',
+              ('text',): 'oraya yalnız yazı gönderebiliyorum'}
 DATIVE = {'YouTube': 'YouTube’a', 'Instagram': 'Instagram’a', 'TikTok': 'TikTok’a', 'X': 'X’e',
           'Threads': 'Threads’e', 'Facebook': 'Facebook’a'}
 KIND_WORDS = {'video': 'bir video', 'image': 'bir görsel', 'audio': 'bir ses kaydı', 'text': 'bir yazı'}
@@ -80,6 +81,9 @@ def product(db, root, run_id, round_no):
         row = db.execute('SELECT text,content FROM chain_results WHERE run=? AND round=?',
                          (run_id, int(round_no or 1))).fetchone()
     text = (row['content'] or row['text']) if row else ''
+    import cizim
+    if cizim.is_notu(text):  # K1: "kapağı çizdim (1280×720, JPEG)…" sahibe yazılmış nottur; çizim işinin metni yoktur
+        text = ''
     media, seen = [], set()
     import kendi_kurgu  # L17: Flow işinin çıktısı kurgulanan klip (tek tek sahne klipleri değil)
     film = kendi_kurgu.media(db, run_id)
@@ -236,8 +240,8 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
             entries.append({'platform': platform, 'body': (own.get(platform) or {}).get('metin') or None,
                             'asset': _pick(found['media'], need)})
     whole = _plain(text) or str(title or '')
-    own_words = text and _sade(text) != _sade(title)  # yalnız adı olan iş (klip) metin sayılmaz
-    fits = [e for e in entries if e['body'] is None and (own_words or modelsiz) and len(whole) <= LIMITS[e['platform']]]
+    own_words = text and _sade(text) != _sade(title)  # yalnız adı olan iş (klip) ve çizim metin sayılmaz; model yokken de adı metin diye gitmez
+    fits = [e for e in entries if e['body'] is None and own_words and len(whole) <= LIMITS[e['platform']]]
     aynen = fits[:1] if len(entries) == 1 or modelsiz and not any(e['body'] for e in entries) \
         else [e for e in fits if e['platform'] == 'X']
     for entry in aynen:

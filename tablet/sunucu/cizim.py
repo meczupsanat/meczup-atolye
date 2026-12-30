@@ -593,6 +593,14 @@ def yap(database, root, run, position, args, agent='Ressam'):
     return _teslim_yaz(database, root, row, position, agent), ''
 
 
+_IS_NOTU = re.compile(r'(?:“[^”\n]*” )?(?:kapağı|görseli|afişi|pankartı|posteri|bannerı|kartpostalı|davetiyeyi) çizdim \(\d+×\d+, JPEG\)\.')
+
+
+def is_notu(text):
+    """Ressam'ın sahibe yazdığı teslim notu mu ("… kapağı çizdim (1280×720, JPEG). …")? Not işin metni değildir, paylaşılmaz (K1)."""
+    return bool(_IS_NOTU.match(str(text or '').strip()))
+
+
 def _teslim_yaz(database, root, row, position, agent):
     import project_center
     recipe, files = json.loads(row['tarif']), json.loads(row['asset'])

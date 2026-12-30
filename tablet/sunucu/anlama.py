@@ -437,12 +437,19 @@ def sor(db, act):
     return f'{head}Hangisini {verb}: {listed}{fresh}'
 
 
+def vakit_sor(db, act):
+    """K2: yayın zamanı söylendi ama saati belli değil; cevabı ``cevap`` okur."""
+    _kayit(db, act['conversation'], 'share', act['message'], soz=act.get('soz', ''), state='soruldu', run=platform_metni.VAKIT,
+           adaylar=[{'run': act['run'], 'work': act['work'], 'title': act['etiket'], 'goal': act.get('hedef', ''), 'etiket': act['etiket'],
+                     'platformlar': act['extra'] or []}])
+
+
 def metin_sor(db, act, isler_):
     """B7: platform metinleri gösterildi, "böyle paylaşayım mı?" soruldu. ``isler_``: [(eylem, gösterilen platformlar)]."""
     _kayit(db, act['conversation'], 'share' if len(isler_) == 1 else 'hepsi:share', act['message'], soz=act.get('soz', ''), state='soruldu',
            run=platform_metni.METIN,
            adaylar=[{'run': a['run'], 'work': a['work'], 'title': a['etiket'], 'goal': a.get('hedef', ''), 'etiket': a['etiket'],
-                     'platformlar': plats} for a, plats in isler_])
+                     'platformlar': plats, 'vakit': a.get('vakit') or ''} for a, plats in isler_])
 
 
 _HAYIR_BASI = re.compile(r'^\s*(?:hayır|hayir|yok|olmaz)[\s,.!]+', re.I)
@@ -520,6 +527,17 @@ def cevap(db, message, conversation='meczup'):
         return None
     options = json.loads(last['adaylar'])
     whole = last['kind'].startswith('hepsi:')
+    if last['run'] in (platform_metni.METIN, platform_metni.VAKIT):  # K2: "evet ama yarın akşam 9'da", "20:30"
+        import yayin_vakti
+        when, ask, rest = yayin_vakti.oku(message, serbest=last['run'] == platform_metni.VAKIT)
+        now = {i['run']: i for i in isler(db, conversation)}
+        if (when or ask) and options[0]['run'] in now and all(
+                w in _ONAY_SOZU or w in platform_metni._BAG or w in platform_metni._BOYLE or w in ('çıksın', 'gitsin', 'peki', 'saat') or _yayin(w) == 'emir'
+                for w, _, _, _ in kelimeler(rest)):
+            vakit = when.astimezone(timezone.utc).isoformat(timespec='microseconds') if when else ''
+            acts = [{**_eylem(db, 'share', last['message'], now[o['run']], conversation, soz=last['soz'], extra=o['platformlar'] or None), 'vakit': vakit,
+                     'saat_sorulsun': ask, 'gosterilsin': last['run'] == platform_metni.METIN} for o in options if o['run'] in now]
+            return acts[0] if len(acts) == 1 else {'kind': 'toplu', 'isler': acts}
     paylas = last['run'] == platform_metni.METIN and platform_metni.paylas_mi(message)
     if last['run'] == platform_metni.METIN and not paylas and not _evet_mi(text, 'share', options):
         found = platform_metni.cevap(message, options[0]['platformlar'])

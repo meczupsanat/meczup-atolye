@@ -211,7 +211,8 @@ def capture(db, root, run_id, round_no):
             name = str(out.get('name') or '')
             if name and not name.lower().endswith(('.md', '.txt', '.json')) and name not in files:
                 files.append(name)
-    content = texts[-1][1] if texts else ''  # L10 (K12): yayına giden metin (son odanın teslimi)
+    import cizim  # K1: çizimin teslim notu yayına giden metin sayılmaz
+    content = next((body for _, body in reversed(texts) if not cizim.is_notu(body)), '')  # L10 (K12): yayına giden metin (son odanın teslimi)
     if not texts:  # L10 (K12): yalnız dosya teslim eden iş (video, görsel) — metin yok
         text = ''
     elif len(texts) == 1:

@@ -127,6 +127,7 @@ import dijital_urun
 import eposta_teslim
 import platform_metni
 import yayin_plani
+import yayin_vakti
 import ret_dersi
 import yer_secimi
 import zamanli_is
@@ -4043,8 +4044,16 @@ class Handler(BaseHTTPRequestHandler):
                 data.update(decision='approve')
                 with database() as db:  # GEL-026-D1: e-posta sonucunda "gönder/paylaş" = e-posta; platform adı yoksa yayın açılmaz
                     mail_only = kind == 'share' and not act['extra'] and bool(eposta_teslim.delivery(db, run, act['round']))
+                if mail_only and self.publish_time(act) != ('', ''):
+                    return f'{name}: e-postayı ileri bir saate kuramıyorum, göndermedim. Şimdi gitsin istersen “gönder” de.', False
                 if kind == 'share' and not mail_only:
-                    data.update(schedule_publications=True, publish_at=studio.stamp(), share_required=True)
+                    act['vakit'], ask = self.publish_time(act)
+                    if ask:  # K2: zaman söylendi, saati belli değil: hiçbir şey çıkmaz
+                        with database() as db:
+                            db.execute('BEGIN IMMEDIATE')
+                            anlama.vakit_sor(db, act)
+                        return f'{name}: {ask}', False
+                    data.update(schedule_publications=True, publish_at=act['vakit'] or studio.stamp(), share_required=True)
                     if act['extra']:
                         data['platforms'] = act['extra']
                     # L10 (K6, K12): ürün yoksa ya da hiçbir platforma uymuyorsa onaylanmaz. B7: her platform kendi metniyle.
@@ -4075,7 +4084,7 @@ class Handler(BaseHTTPRequestHandler):
             with database() as db:  # GEL-026-C4: kapak seçimi bekleniyorsa tek cümle
                 tail += kapak.share_note(db, out.get('work') or '', plats)
                 tail += dijital_urun.share_note(db, out.get('work') or '')  # GEL-026-D1: yükleme sahipte
-            mail = eposta_teslim.send(database, DB.parent, run, act['round'])  # GEL-026-D1: S2 onayı = "paylaş/gönder"
+            mail = '' if act.get('vakit') else eposta_teslim.send(database, DB.parent, run, act['round'])  # GEL-026-D1: S2 onayı = "paylaş/gönder"
             if mail and not plats:  # yalnız e-posta: "paylaşıma verdim" denmez, gönderimin kendisi söylenir
                 return f'{name}: ' + mail.strip() + tail, True
             asked = (act.get('kayit') or {}).get('run') == platform_metni.METIN  # atlananlar metinlerle birlikte söylenmişti
@@ -4085,8 +4094,23 @@ class Handler(BaseHTTPRequestHandler):
                 skipped += f' {_platform_list([h["platform"] for h in held])} gönderisi bekliyor: dosyanın kaynağını sordum.'
             with database() as db:
                 platform_metni.sonuc(db, run, act['round'], out, guvenle=bool(shown))
-            return f'{name} işini paylaşıma verdim' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail + shown, True
+            done = f'{yayin_vakti.yaz(act["vakit"])} için takvime koydum' if act.get('vakit') else 'paylaşıma verdim'
+            return f'{name} işini {done}' + (': ' + ', '.join(plats) if plats else '') + '.' + skipped + tail + mail + shown, True
         return (f'Rica ederim. {name} işini kapattım.' if thanks else f'Tamam, {name} işini kapattım.') + tail, True
+
+    def publish_time(self, act):
+        """K2: sahibin söylediği yayın saati → (UTC damga ya da '', sorulacak söz ya da ''). Metinlerle gösterilen saat, evette aynen geçer."""
+        if act.get('saat_sorulsun'):
+            return '', act['saat_sorulsun']
+        known = act.get('vakit')
+        if known is None and (act.get('kayit') or {}).get('run') == platform_metni.METIN:
+            known = next((o.get('vakit', '') for o in json.loads(act['kayit']['adaylar']) if o['run'] == act['run']), '')
+        if known:
+            return (known, '') if known > studio.stamp() else ('', yayin_vakti.GECTI)
+        if known == '':
+            return '', ''
+        when, ask, _ = yayin_vakti.oku(act['message'], act.get('etiket', ''))
+        return (when.astimezone(timezone.utc).isoformat(timespec='microseconds') if when else ''), ask
 
     def platform_texts(self, act, *, note='', only=()):
         """B7: "paylaş" denen işin platform metinleri → (sahibe cevap ya da '', plan, güvenle gidiyorsa gösterilecek metinler).
@@ -4104,7 +4128,7 @@ class Handler(BaseHTTPRequestHandler):
             return f"{name}: olmadı. {leak['reason']}"[:400], share, ''
         missing = [p for p in only if p in {e['platform'] for e in share['entries']}] or share['eksik']
         if not missing:
-            seen = (act.get('kayit') or {}).get('run') == platform_metni.METIN or not any(not e.get('aynen') for e in share['entries'])
+            seen = not act.get('gosterilsin') and ((act.get('kayit') or {}).get('run') == platform_metni.METIN or not any(not e.get('aynen') for e in share['entries']))
             return ('', share, '') if seen else self.platform_ask(act, share)  # araya söz girdi: bir kez daha gösterilir
         call = platform_call(act['work'])
         try:
@@ -4134,7 +4158,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def platform_ask(self, act, share):
         """Metinleri gösterir ve sorar; birden çok işte soru sona, bir kez."""
-        shown = platform_metni.goster(f"“{act.get('etiket', '')}”", share)
+        if act.get('vakit') is None:  # düzeltme ve seçim yolundan gelen: gösterilen saat korunur
+            act['vakit'] = self.publish_time(act)[0]
+        shown = platform_metni.goster(f"“{act.get('etiket', '')}”", share) + (
+            f"\n\nYayın zamanı: {yayin_vakti.yaz(act['vakit'])}." if act['vakit'] else '')
         pair = (act, [e['platform'] for e in share['entries']])
         if act.get('soruldu') is not None:
             act['soruldu'].append(pair)
@@ -4170,6 +4197,7 @@ class Handler(BaseHTTPRequestHandler):
             if act['op'] == 'sor':
                 anlama.yeniden_sor(db, act['kayit'])
                 return 'Paylaşayım mı? “Evet” demen yeter; istemezsen dokunmam.'
+            act['vakit'] = self.publish_time(act)[0]
             anlama.metin_sor(db, {**act, 'message': ' ve '.join(yayin_plani.DATIVE[p] for p in left) + ' paylaş'}, [(act, left)])
         return f"Tamam, yalnız {_platform_list(left)} kaldı. {platform_metni.SORU}"
 
