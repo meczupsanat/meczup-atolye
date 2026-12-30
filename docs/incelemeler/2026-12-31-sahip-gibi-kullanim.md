@@ -21,6 +21,8 @@
 | K8 | Sohbete eklenen görseli ne Meczup ne oda görüyor. "Üzerindeki yazıyı yaz" yeni bir iş ve eser açıyor, oda aynı görseli sahipten yeniden istiyor | Eklenen görsel cevabı veren modele gider; iş açılmaz | `atolye.chat_attach_followup`, sohbet isteği (yalnız dosya adı gidiyor) |
 | K9 | Model o an cevap vermezse sahibin sözü cevapsız kalıyor; model gelince dönülmüyor. "?" yazınca "Buyur, buradayım" | Söz sırada bekler, model gelince cevaplanır | `modelsiz.cevap` (yalnız soruya dönülüyor) |
 
+K7'ye ek (sahip, 02:26): onayladığı paylaşımı takvimde ne düzeltebildi ne geri alabildi; tek düğme "İptal et" olduğu için üç paylaşımı iptal etti. Kartı onay kutusuna düzeltilebilir hâlde geri getiren işlem kodda var (`character_engine.undo_post`), takvim onu sunmuyor. Paylaşımlar iptal edildiği için X ve Threads yayını tablette hâlâ sınanmadı.
+
 K4'e ek: Instagram'a otomatik yayın yalnız MP4 ile yapılıyor (`character_engine._schedule_publication`). Görselli kart, hesap bağlı olsa da "Elle yayın"a düşüyor.
 
 ## Orta (çalıştırıp görüldü)
