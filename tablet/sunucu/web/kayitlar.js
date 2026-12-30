@@ -136,6 +136,8 @@ function renderErrorLogSection() {
     const github = await api('/api/github-taslak').catch(() => ({connected:false}));
     if (!wrap.isConnected) return;
     wrap.querySelector('summary').textContent = 'Hata kaydı' + (data.open ? ' · ' + data.open + ' yeni' : '');
+    // Liste yeniden çizilince sahibin açtığı taslak kapanmaz.
+    const opened = new Set([...host.querySelectorAll('details[data-draft][open]')].map(box => box.dataset.draft));
     host.replaceChildren(element('p', data.note, 'sub'));
     if (data.items.every(item => item.state === 'ignored')) host.append(element('p', 'Kayıtlı hata yok.', 'sub'));
     const ignored = data.ignored ? companyDetails('Yoksayılanlar · ' + data.ignored) : null;  // yanlışlıkla yoksayılan buradan geri açılır
@@ -153,6 +155,8 @@ function renderErrorLogSection() {
           .then(draft => draftBox.append(element('pre', '# ' + draft.title + '\n\n' + draft.body)))
           .catch(err => draftBox.append(element('p', err.message, 'studio-error')));
       });
+      draftBox.dataset.draft = item.id;
+      draftBox.open = opened.has(String(item.id));
       card.append(draftBox);
       // D14(f): GitHub bağlıysa taslak tek dokunuşla Issues'a (bu dokunuş sahibin onayı).
       if (item.issue_url) card.append(element('p', item.issue_url, 'sub'));

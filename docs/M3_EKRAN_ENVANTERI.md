@@ -185,10 +185,10 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/atolye.js:560 | düğme | Kaldığı yerden dene | karar | G38 |
 | web/atolye.js:886 | pencere | deskDialog | sonraki · M17 | G5 |
 | web/atolye.js:890 | pencere | agentBubble | sonraki · M17 | G5 |
-| web/atolye.js:1055 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1102 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1180 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1347 | düğme | Fırsat takibini aç | gezinme | G10 |
+| web/atolye.js:1067 | düğme | «boş» | istek | G34 |
+| web/atolye.js:1114 | düğme | «boş» | istek | G34 |
+| web/atolye.js:1192 | düğme | «boş» | istek | G34 |
+| web/atolye.js:1359 | düğme | Fırsat takibini aç | gezinme | G10 |
 | web/automation-studio.js:58 | form | Kuralları kaydet | istek | G34 |
 | web/automation-studio.js:114 | düğme | Ana hesap yap | bağlantı | G36 |
 | web/automation-studio.js:119 | düğme | Bağlantıyı kopar | bağlantı | G36 |
@@ -370,28 +370,29 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/calisma.js:3177 | düğme | CSV olarak kaydet | çıktı | G35 |
 | web/calisma.js:3219 | düğme | «work.title» | istek | G34 |
 | web/calisma.js:3257 | düğme | «item.title» | istek | G34 |
-| web/calisma.js:3331 | form | Kaynağı teslim sürümüne ekle | istek | G34 |
-| web/calisma.js:3348 | form | Denetim sonucunu kaydet | istek | G34 |
-| web/calisma.js:3418 | düğme | Ölçüm kaydını indir | çıktı | G35 |
-| web/calisma.js:3426 | form | Değerlendirmeyi kaydet | istek | G34 |
-| web/calisma.js:3465 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G34 |
-| web/calisma.js:3509 | form | Çalıştır | karar | G38 |
-| web/calisma.js:3531 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G32 |
-| web/calisma.js:3547 | düğme | Esere dön | gezinme | G10 |
-| web/calisma.js:3566 | form | Klasöre yerleştir | istek | G34 |
-| web/calisma.js:3574 | düğme | İndir | çıktı | G35 |
-| web/calisma.js:3586 | düğme | Esere dön | gezinme | G10 |
-| web/calisma.js:3587 | düğme | Oda ve ajan dosyaları | gezinme | G10 |
-| web/calisma.js:3605 | düğme | Araç seçeneği ekle | istek | G34 |
-| web/calisma.js:3668 | düğme | Seçeneği kaldır | karar | G38 |
-| web/calisma.js:3687 | form | Teklifi onaya sun | karar | G38 |
-| web/calisma.js:3704 | düğme | Ajandan araç önerisi al | istek | G34 |
-| web/calisma.js:3737 | düğme | Tüm teklifleri göster | gezinme | G10 |
-| web/calisma.js:3818 | form | Bu seçeneği onayla | karar | G38 |
-| web/calisma.js:3835 | form | Üretim sonucunu kaydet | karar | G38 |
-| web/calisma.js:3852 | düğme | Teklifi iptal et | karar | G38 |
-| web/calisma.js:3856 | düğme | · İndir «…» | çıktı | G35 |
-| web/calisma.js:3864 | form | Sonucu seçilen işe bağla | istek | G2 |
+| web/calisma.js:3307 | düğme | Dosya biçimleri | gezinme | G10 |
+| web/calisma.js:3337 | form | Kaynağı teslim sürümüne ekle | istek | G34 |
+| web/calisma.js:3354 | form | Denetim sonucunu kaydet | istek | G34 |
+| web/calisma.js:3424 | düğme | Ölçüm kaydını indir | çıktı | G35 |
+| web/calisma.js:3432 | form | Değerlendirmeyi kaydet | istek | G34 |
+| web/calisma.js:3471 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G34 |
+| web/calisma.js:3515 | form | Çalıştır | karar | G38 |
+| web/calisma.js:3537 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G32 |
+| web/calisma.js:3553 | düğme | Esere dön | gezinme | G10 |
+| web/calisma.js:3572 | form | Klasöre yerleştir | istek | G34 |
+| web/calisma.js:3580 | düğme | İndir | çıktı | G35 |
+| web/calisma.js:3592 | düğme | Esere dön | gezinme | G10 |
+| web/calisma.js:3593 | düğme | Oda ve ajan dosyaları | gezinme | G10 |
+| web/calisma.js:3611 | düğme | Araç seçeneği ekle | istek | G34 |
+| web/calisma.js:3674 | düğme | Seçeneği kaldır | karar | G38 |
+| web/calisma.js:3693 | form | Teklifi onaya sun | karar | G38 |
+| web/calisma.js:3710 | düğme | Ajandan araç önerisi al | istek | G34 |
+| web/calisma.js:3743 | düğme | Tüm teklifleri göster | gezinme | G10 |
+| web/calisma.js:3824 | form | Bu seçeneği onayla | karar | G38 |
+| web/calisma.js:3841 | form | Üretim sonucunu kaydet | karar | G38 |
+| web/calisma.js:3858 | düğme | Teklifi iptal et | karar | G38 |
+| web/calisma.js:3862 | düğme | · İndir «…» | çıktı | G35 |
+| web/calisma.js:3870 | form | Sonucu seçilen işe bağla | istek | G2 |
 | web/chat-workspace.js:54 | düğme | − | istek | G34 |
 | web/chat-workspace.js:60 | düğme | × | istek | G34 |
 | web/chat-workspace.js:85 | pencere | frame | sonraki · M17 | G5 |
@@ -549,10 +550,10 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/kayitlar.js:93 | düğme | «note» | istek | G34 |
 | web/kayitlar.js:107 | form | Kutuya ekle | istek | G34 |
 | web/kayitlar.js:116 | düğme | Listeyi metin olarak kopyala | çıktı | G35 |
-| web/kayitlar.js:159 | düğme | GitHub’a gönder | istek | G34 |
-| web/kayitlar.js:164 | düğme | Yeniden aç / Yoksay | karar | G38 |
-| web/kayitlar.js:185 | düğme | Bağlantıyı kaldır | bağlantı | G36 |
-| web/kayitlar.js:190 | form | Bağla | bağlantı | G36 |
+| web/kayitlar.js:163 | düğme | GitHub’a gönder | istek | G34 |
+| web/kayitlar.js:168 | düğme | Yeniden aç / Yoksay | karar | G38 |
+| web/kayitlar.js:189 | düğme | Bağlantıyı kaldır | bağlantı | G36 |
+| web/kayitlar.js:194 | form | Bağla | bağlantı | G36 |
 | web/kendi-kurgu.js:62 | düğme | Klibi izle | çıktı | G35 |
 | web/kurgu-review.js:37 | düğme | Kaydedilmiş WebM dosyasını indir | çıktı | G35 |
 | web/kurgu-review.js:40 | düğme | Kaydedilmiş gerçek WebM’yi aç ve izle | çıktı | G35 |
@@ -637,22 +638,22 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/personal-studio.js:453 | form | Bu görsel kimliği ve referansı kaydet | istek | G34 |
 | web/personal-studio.js:471 | form | Sahne tarifini kaydet | istek | G34 |
 | web/personal-studio.js:509 | form | Modeli, tarifeyi ve bağlantıyı kaydet | bağlantı | G36 |
-| web/personal-studio.js:570 | form | Mevcut yetkilerle çalışmaya devam et | bağlantı | G36 |
-| web/personal-studio.js:579 | düğme | Bu uzak erişimi iptal et | bağlantı | G36 |
-| web/personal-studio.js:587 | form | Yalnız bu adım için süreli anahtar oluştur | bağlantı | G36 |
-| web/personal-studio.js:591 | düğme | Anahtarı kopyala | çıktı | G35 |
-| web/personal-studio.js:592 | düğme | Anahtarı aktardım | bağlantı | G36 |
-| web/personal-studio.js:616 | düğme | Beceri önerisine çevir (Onayla) | karar | G38 |
-| web/personal-studio.js:617 | düğme | Adayı reddet | karar | G38 |
-| web/personal-studio.js:624 | form | İncelenmek üzere beceri öner | istek | G34 |
-| web/personal-studio.js:634 | form | Kontrol ettiğim ses tarifesini kaydet | ayar | G37 |
-| web/personal-studio.js:642 | form | · / ( / ) | istek | G13 |
-| web/personal-studio.js:647 | düğme | Bu içeriği seçili araca gönder | istek | G34 |
-| web/personal-studio.js:648 | düğme | «out.name» | istek | G34 |
-| web/personal-studio.js:674 | form | Bu sunucunun okuma araçlarını göster | gezinme | G10 |
-| web/personal-studio.js:680 | düğme | Seçtiklerimi izin listesine kaydet | ayar | G37 |
-| web/personal-studio.js:692 | form | İzin sayfasını hazırla | bağlantı | G36 |
-| web/personal-studio.js:695 | form | Girişi tamamla | bağlantı | G36 |
+| web/personal-studio.js:571 | form | Mevcut yetkilerle çalışmaya devam et | bağlantı | G36 |
+| web/personal-studio.js:580 | düğme | Bu uzak erişimi iptal et | bağlantı | G36 |
+| web/personal-studio.js:588 | form | Yalnız bu adım için süreli anahtar oluştur | bağlantı | G36 |
+| web/personal-studio.js:592 | düğme | Anahtarı kopyala | çıktı | G35 |
+| web/personal-studio.js:593 | düğme | Anahtarı aktardım | bağlantı | G36 |
+| web/personal-studio.js:617 | düğme | Beceri önerisine çevir (Onayla) | karar | G38 |
+| web/personal-studio.js:618 | düğme | Adayı reddet | karar | G38 |
+| web/personal-studio.js:625 | form | İncelenmek üzere beceri öner | istek | G34 |
+| web/personal-studio.js:635 | form | Kontrol ettiğim ses tarifesini kaydet | ayar | G37 |
+| web/personal-studio.js:643 | form | · / ( / ) | istek | G13 |
+| web/personal-studio.js:648 | düğme | Bu içeriği seçili araca gönder | istek | G34 |
+| web/personal-studio.js:649 | düğme | «out.name» | istek | G34 |
+| web/personal-studio.js:675 | form | Bu sunucunun okuma araçlarını göster | gezinme | G10 |
+| web/personal-studio.js:681 | düğme | Seçtiklerimi izin listesine kaydet | ayar | G37 |
+| web/personal-studio.js:693 | form | İzin sayfasını hazırla | bağlantı | G36 |
+| web/personal-studio.js:696 | form | Girişi tamamla | bağlantı | G36 |
 | web/project-center.js:43 | düğme | İndir · «…» | çıktı | G35 |
 | web/project-center.js:55 | form | «label» | istek | G24 |
 | web/project-center.js:79 | düğme | Meczup’la bu eseri yönet | gezinme | G10 |
@@ -676,7 +677,6 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/project-center.js:363 | düğme | Yerel kullanım ölçümünü sil | istek | G34 |
 | web/project-center.js:368 | düğme | Esere dön | gezinme | G10 |
 | web/project-center.js:389 | düğme | Rutinler | gezinme | G10 |
-| web/project-center.js:390 | düğme | Dosya biçimleri | gezinme | G10 |
 | web/suno.js:26 | düğme | Bu ay devam et / Onayla ve üret | karar | G38 |
 | web/suno.js:28 | düğme | İptal | vazgeç | G39 |
 | web/suno.js:31 | düğme | «option.label» | istek | G34 |
@@ -739,43 +739,43 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/index.html:55 | düğme | Esin Atlası #open-atlas | gezinme | G10 |
 | web/index.html:56 | düğme | Gelişim #open-development | gezinme | G10 |
 | web/index.html:57 | düğme | Yayın takvimi #open-publication | gezinme | G10 |
-| web/index.html:60 | düğme | Durum kontrol ediliyor… #atelier-live-status | gezinme | G10 |
-| web/index.html:61 | düğme | Model durumu… #model-status | gezinme | G10 |
-| web/index.html:69 | düğme | Bağlan | bağlantı | G36 |
-| web/index.html:77 | düğme | Yeni QR oluştur #create-phone-pairing | bağlantı | G36 |
-| web/index.html:81 | düğme | Adresi kaydet #save-phone-remote | bağlantı | G36 |
-| web/index.html:84 | düğme | Telefon erişimini kaldır #revoke-phone-pairing | bağlantı | G36 |
-| web/index.html:85 | düğme | Kapat | gezinme | G10 |
-| web/index.html:93 | düğme | Meczup | gezinme | G10 |
-| web/index.html:94 | düğme | Onay 0 | gezinme | G10 |
-| web/index.html:98 | düğme | Bugün #open-today | gezinme | G10 |
-| web/index.html:114 | düğme | ← Tüm odalar #back-to-rooms | gezinme | G10 |
-| web/index.html:114 | düğme | Odayla konuş #room-chat | gezinme | G10 |
-| web/index.html:114 | düğme | Kampanyalar #room-marketing | gezinme | G10 |
-| web/index.html:114 | düğme | Performans #room-analysis | gezinme | G10 |
-| web/index.html:114 | düğme | Eser muhasebesi #room-ledger | gezinme | G10 |
-| web/index.html:119 | düğme | Meczup #graph-hub | gezinme | G10 |
-| web/index.html:133 | düğme | Sohbet et · iş ver #agent-chat | gezinme | G10 |
-| web/index.html:149 | düğme | Meczup’la konuş | gezinme | G10 |
-| web/index.html:150 | düğme | Notlar | gezinme | G10 |
-| web/index.html:151 | düğme | − #meczup-close | gezinme | G1 |
-| web/index.html:153 | düğme | MeczupSohbeti aç #meczup-peek | gezinme | G1 |
-| web/index.html:158 | düğme | Kaydet | istek | G34 |
-| web/index.html:164 | düğme | Ayarlar #open-settings | gezinme | G10 |
-| web/index.html:170 | düğme | Telefonu eşleştir #pair-phone | bağlantı | G36 |
-| web/index.html:191 | düğme | ZIP yedeği al #device-backup | bağlantı | G36 |
-| web/index.html:192 | düğme | Sunucuyu durdur #device-stop | bağlantı | G36 |
-| web/index.html:195 | düğme | Bağlantılar #open-connections | gezinme | G10 |
-| web/index.html:196 | düğme | Google raporları #open-google-reports | gezinme | G10 |
-| web/index.html:197 | düğme | Kurallar ve kurulum #open-setup | gezinme | G10 |
-| web/index.html:198 | düğme | Yönetim #open-management | gezinme | G10 |
-| web/index.html:199 | düğme | Haftalık plan #open-weekly | gezinme | G10 |
-| web/index.html:200 | düğme | Gündem ve Fırsatlar #open-bulletin | gezinme | G10 |
-| web/index.html:206 | düğme | Tümü | gezinme | G10 |
-| web/index.html:206 | düğme | Onaylar | gezinme | G10 |
-| web/index.html:212 | düğme | Kapat #desk-close | gezinme | G10 |
-| web/index.html:66 | form | #login | bağlantı | G7 |
-| web/index.html:72 | pencere | #phone-pairing | sonraki · M17 | G5 |
-| web/index.html:85 | form | #? | sonraki · M17 | G8 |
-| web/index.html:156 | form | #note-form | istek | G9 |
-| web/index.html:210 | pencere | #desk-dialog | sonraki · M17 | G5 |
+| web/index.html:58 | düğme | Haftalık plan #open-weekly | gezinme | G10 |
+| web/index.html:59 | düğme | Gündem ve Fırsatlar #open-bulletin | gezinme | G10 |
+| web/index.html:60 | düğme | Google raporları #open-google-reports | gezinme | G10 |
+| web/index.html:63 | düğme | Durum kontrol ediliyor… #atelier-live-status | gezinme | G10 |
+| web/index.html:64 | düğme | Model durumu… #model-status | gezinme | G10 |
+| web/index.html:72 | düğme | Bağlan | bağlantı | G36 |
+| web/index.html:80 | düğme | Yeni QR oluştur #create-phone-pairing | bağlantı | G36 |
+| web/index.html:84 | düğme | Adresi kaydet #save-phone-remote | bağlantı | G36 |
+| web/index.html:87 | düğme | Telefon erişimini kaldır #revoke-phone-pairing | bağlantı | G36 |
+| web/index.html:88 | düğme | Kapat | gezinme | G10 |
+| web/index.html:96 | düğme | Meczup | gezinme | G10 |
+| web/index.html:97 | düğme | Onay 0 | gezinme | G10 |
+| web/index.html:101 | düğme | Bugün #open-today | gezinme | G10 |
+| web/index.html:117 | düğme | ← Tüm odalar #back-to-rooms | gezinme | G10 |
+| web/index.html:117 | düğme | Odayla konuş #room-chat | gezinme | G10 |
+| web/index.html:117 | düğme | Kampanyalar #room-marketing | gezinme | G10 |
+| web/index.html:117 | düğme | Performans #room-analysis | gezinme | G10 |
+| web/index.html:117 | düğme | Eser muhasebesi #room-ledger | gezinme | G10 |
+| web/index.html:122 | düğme | Meczup #graph-hub | gezinme | G10 |
+| web/index.html:136 | düğme | Sohbet et · iş ver #agent-chat | gezinme | G10 |
+| web/index.html:152 | düğme | Meczup’la konuş | gezinme | G10 |
+| web/index.html:153 | düğme | Notlar | gezinme | G10 |
+| web/index.html:154 | düğme | − #meczup-close | gezinme | G1 |
+| web/index.html:156 | düğme | MeczupSohbeti aç #meczup-peek | gezinme | G1 |
+| web/index.html:161 | düğme | Kaydet | istek | G34 |
+| web/index.html:167 | düğme | Ayarlar #open-settings | gezinme | G10 |
+| web/index.html:171 | düğme | Bağlantılar #open-connections | gezinme | G10 |
+| web/index.html:175 | düğme | Telefonu eşleştir #pair-phone | bağlantı | G36 |
+| web/index.html:178 | düğme | Kurallar ve kurulum #open-setup | gezinme | G10 |
+| web/index.html:199 | düğme | ZIP yedeği al #device-backup | bağlantı | G36 |
+| web/index.html:200 | düğme | Sunucuyu durdur #device-stop | bağlantı | G36 |
+| web/index.html:203 | düğme | Yönetim #open-management | gezinme | G10 |
+| web/index.html:209 | düğme | Tümü | gezinme | G10 |
+| web/index.html:209 | düğme | Onaylar | gezinme | G10 |
+| web/index.html:215 | düğme | Kapat #desk-close | gezinme | G10 |
+| web/index.html:69 | form | #login | bağlantı | G7 |
+| web/index.html:75 | pencere | #phone-pairing | sonraki · M17 | G5 |
+| web/index.html:88 | form | #? | sonraki · M17 | G8 |
+| web/index.html:159 | form | #note-form | istek | G9 |
+| web/index.html:213 | pencere | #desk-dialog | sonraki · M17 | G5 |

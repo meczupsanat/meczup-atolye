@@ -3302,6 +3302,12 @@ async function showManagement(yenilenen = null) {
   if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
   // S16: kabul sihirbazı (rapor ve GitHub hata taslakları burada da)
   if (typeof renderAcceptanceSection === 'function') panel.append(renderAcceptanceSection());
+  // Tur 6 (Ö4): teknik bilgi sayfası; Ayarlar'da ayrı satır tutmaz.
+  if (typeof showFileFormats === 'function') {
+    const formats = studioButton('Dosya biçimleri', () => showFileFormats());
+    formats.id = 'open-formats';
+    panel.append(formats);
+  }
 }
 
 // M3b-5b (karar kuralı 7: bir kez kurulan → Ayarlar): kuralları, bütçeyi, gündem kaynaklarını ve takvimi,

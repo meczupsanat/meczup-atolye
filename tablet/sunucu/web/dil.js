@@ -35,7 +35,7 @@
     'Emir kipinde de önce sor':'Ask first even for commands', 'Eser':'Work', 'Eser muhasebesi':'Work accounts',
     'Eserler':'Works', 'Esin Atlası':'Inspiration Atlas', 'Ev dışından erişim (isteğe bağlı)':'Access from outside home (optional)',
     'Gelişim':'Development', 'Gemini · anahtar bekleniyor':'Gemini · waiting for key', 'Genel görev':'General task',
-    'Geçmiş işler':'Past jobs', 'Google raporları':'Google reports',
+    'Geçmiş işler':'Past jobs', 'Google raporları':'Google reports', 'Bağlantı':'Connection', 'Meczup nasıl çalışsın':'How Meczup works',
     'Göndermeden önce bağlamı ayrı önizle':'Preview the context separately before sending',
     'Görev filtresi':'Task filter', 'Görev tarihi':'Task date', 'Görevler':'Tasks',
     'Gündem ve Fırsatlar':'Agenda and Opportunities', 'Haftalık plan':'Weekly plan', 'Kaldır':'Remove',

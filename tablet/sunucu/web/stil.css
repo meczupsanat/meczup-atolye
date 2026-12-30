@@ -971,14 +971,33 @@ body:not(.phone) .desk-stage .overview { min-height: 0; overflow: auto; }
 .desk-rail .today-context, .desk-rail .today-meta { font-size: .76rem; color: var(--muted); }
 .desk-rail .today-item strong { font-weight: 500; }
 .desk-rail .today-grid { gap: .25rem; }
-#desk-settings > button, #desk-settings .desk-setting > button {
+#desk-settings .desk-setting > button {
   background: transparent;
   border-color: transparent;
   padding: .55rem .6rem;
   text-align: left;
   font-size: .94rem;
 }
-#desk-settings > button:hover { background: #ffffff08; }
+/* Ayarlar (Tur 6, Ö4): üç başlık, tek biçimli satır. Ok sağa bakıyorsa pencere açılır, aşağı bakıyorsa yerinde açılır. */
+#desk-settings > h3 { margin: 1.1rem .3rem .3rem; color: var(--gold); font: 600 .82rem/1.3 system-ui, sans-serif; }
+#desk-settings > .desk-setting { margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+#desk-settings > button, #desk-settings > .desk-setting > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  width: 100%; min-height: 50px; margin: 0; padding: .4rem .3rem;
+  text-align: left; font-size: .97rem; font-weight: 500; color: var(--text); list-style: none; cursor: pointer;
+}
+#desk-settings > button { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+#desk-settings > button:hover, #desk-settings > .desk-setting > summary:hover { background: #ffffff08; transform: none; }
+#desk-settings > .desk-setting > summary::-webkit-details-marker { display: none; }
+#desk-settings > button::after, #desk-settings > .desk-setting > summary::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin-right: .35rem;
+  border: solid var(--muted); border-width: 0 1.7px 1.7px 0; transform: rotate(-45deg);
+}
+#desk-settings > .desk-setting > summary::after { transform: translateY(-2px) rotate(45deg); }
+#desk-settings > .desk-setting[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+#desk-settings > .desk-setting > :not(summary) { margin-left: .3rem; margin-right: .3rem; }
+#desk-settings > .desk-setting > :last-child:not(summary) { margin-bottom: .8rem; }
+#desk-settings > .desk-setting > button { width: calc(100% - .6rem); }
 @media (max-width: 600px) {
   .chat-frame { left: 8px; --chat-top: calc(var(--ust, 62px) + 8px); }
   .chat-panel { padding: .3rem .45rem; }
@@ -1356,9 +1375,12 @@ body:not(.phone) #desk-dock .secondary-tools-menu {
   display: flex;
   flex-direction: column;
   gap: .2rem;
+  max-height: calc(100vh - var(--ust, 62px) - 16px);
+  overflow-y: auto;
 }
 body:not(.phone) #desk-dock .secondary-tools-menu > button {
   display: block;
+  flex: none;
   width: 100%;
   margin: 0;
   text-align: left;

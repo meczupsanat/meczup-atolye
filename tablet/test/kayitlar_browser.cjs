@@ -50,6 +50,9 @@ finally:fx.doCleanups()
   await page.locator('summary').filter({hasText:/^GitHub hata taslağı$/}).click();
   await page.locator('details pre').filter({hasText:/^# /}).waitFor();
   await waitForPageState(page,async()=>(await api('/api/hata-kaydi')).items[0].state==='drafted');
+  // Tur 6: liste yeniden çizilince (açılıştaki ikinci okuma geç gelirse) sahibin açtığı taslak kapanmaz.
+  await page.evaluate(()=>{const kutu=[...document.querySelectorAll('details')].find(d=>/^Hata kaydı/.test(d.firstElementChild.textContent));window.eskiTaslak=kutu.querySelector('pre');kutu.dispatchEvent(new Event('toggle'));});
+  await page.waitForFunction(()=>!window.eskiTaslak.isConnected);await page.locator('details pre').filter({hasText:/^# /}).waitFor();
   // Tur 5b: yanlışlıkla yoksayılan hata aynı yerden geri açılır.
   await page.getByRole('button',{name:'Yoksay'}).click();
   await page.locator('summary').filter({hasText:/^Yoksayılanlar · 1$/}).click();

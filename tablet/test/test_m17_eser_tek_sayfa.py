@@ -29,8 +29,10 @@ class WorkPage(unittest.TestCase):
         self.assertIn('other.open=Boolean(keepOtherOpen)', self.page)  # kapalı açılır; yenilemede açık kalır
 
     def test_providers_live_in_settings(self):
-        self.assertIn("byId('open-management')", self.source)
-        self.assertIn('settingsHome.after(providersBtn)', self.source)
+        # Tur 6 (Ö4): Ayarlar'da ayrı satır değil, Ayarlar → Yönetim'in içinde.
+        management = (WEB / 'calisma.js').read_text(encoding='utf-8').split('async function showManagement', 1)[1].split('async function showSetup', 1)[0]
+        self.assertIn('showFileFormats()', management)
+        self.assertNotIn("'Dosya biçimleri',()", self.page)
 
     def test_manual_helper_is_one_closed_line(self):
         helper = (WEB / 'calisma.js').read_text(encoding='utf-8')

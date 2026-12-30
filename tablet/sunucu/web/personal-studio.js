@@ -544,7 +544,8 @@ if(!isPhone){
   const details=element('details','','secondary-tools');
   details.append(element('summary','Çalışma araçları'));
   const menu=element('div','','secondary-tools-menu');
-  for(const id of ['open-guide','open-atlas','open-development','open-publication']){
+  // Tur 6 (Ö4): bakılıp okunan pencereler ayar değildir; Ayarlar'dan buraya geldiler.
+  for(const id of ['open-guide','open-atlas','open-development','open-publication','open-weekly','open-bulletin','open-google-reports']){
     const btn=byId(id);
     if(btn){
       btn.addEventListener('click',()=>{details.open=false;});

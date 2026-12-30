@@ -43,7 +43,8 @@ finally:fx.doCleanups()
   await page.getByText('Çalışma araçları',{exact:true}).click();
   assert.equal(await page.locator('#open-atlas').isVisible(),true);
   assert.equal(await page.locator('#open-routines').isVisible(),true);
-  assert.equal(await page.locator('#right-rail #open-formats').count(),1);  // M17: Ayarlar'da (L19: sağlayıcı formu yerine dosya biçimleri)
+  assert.equal(await page.locator('#right-rail #open-formats').count(),0);  // Tur 6 (Ö4): dosya biçimleri Yönetim'in içinden açılır
+  assert.equal(await page.locator('.secondary-tools-menu #open-weekly').isVisible(),true);  // bakılan pencereler Ayarlar'dan buraya geldi
   const afterGraph=await page.locator('#room-graph').boundingBox();
   assert.ok(Math.abs(beforeGraph.y-afterGraph.y)<=1&&Math.abs(beforeGraph.height-afterGraph.height)<=1,JSON.stringify({beforeGraph,afterGraph}));
   await page.getByText('Çalışma araçları',{exact:true}).click();

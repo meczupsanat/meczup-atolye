@@ -953,6 +953,7 @@ function graphBranch(key, start, end, marks, focused, agent) {
   order.forEach((mark, place) => {
     const node = mark[0] === '#' ? simgeKutusu(mark.slice(1), '', 16) : element('span', mark);
     placeGraphNode(node, path.getPointAtLength(length * (from + (to - from) * place / Math.max(1, order.length - 1))));
+    node.dataset.branch = key + (agent || '');
     byId('graph-marks').append(node);
   });
 }
@@ -974,12 +975,23 @@ function fitGraphMarks() {
   const marks = [...byId('graph-marks').children];
   for (const mark of marks) mark.hidden = false;
   const sizes = marks.map(mark => [mark.offsetWidth / 2, mark.offsetHeight / 2]);
-  marks.forEach((mark, index) => {
-    const [x, y] = center(mark), [w, h] = sizes[index], box = [x - w, y - h, x + w, y + h];
-    mark.hidden = box[0] < 2 || box[1] < 2 || box[2] > width - 2 || box[3] > height - 2 ||
-      taken.some(other => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1]);
-    if (!mark.hidden) taken.push(box);
+  const boxes = marks.map((mark, index) => {
+    const [x, y] = center(mark), [w, h] = sizes[index];
+    return [x - w, y - h, x + w, y + h];
   });
+  const meets = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  // Dal dar gelirse işaretler eşit aralıkla seyrelir (biri, ikide biri, üçte biri); arada boşluk kalmaz.
+  for (const branch of new Set(marks.map(mark => mark.dataset.branch))) {
+    const own = marks.map((mark, index) => index).filter(index => marks[index].dataset.branch === branch);
+    let step = 1;
+    while (step < own.length && own.some((index, place) => own[place + step] !== undefined && meets(boxes[index], boxes[own[place + step]]))) step++;
+    own.forEach((index, place) => {
+      const box = boxes[index];
+      marks[index].hidden = place % step > 0 || box[0] < 2 || box[1] < 2 || box[2] > width - 2 || box[3] > height - 2 ||
+        taken.some(other => meets(box, other));
+      if (!marks[index].hidden) taken.push(box);
+    });
+  }
 }
 
 // Dar ekranda açık oda (29): öteki dokuz oda üstte iki sıra, açık oda ve ajanları kalan yerin tamamında. Ölçü haritanın gerçek

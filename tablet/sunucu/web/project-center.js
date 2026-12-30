@@ -387,12 +387,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   const details=document.querySelector('#desk-dock .secondary-tools');
   if(menu){
     const routinesBtn=studioButton('Rutinler',()=>{if(details)details.open=false;showStudioRoutines();});
-    const providersBtn=studioButton('Dosya biçimleri',()=>{if(details)details.open=false;showFileFormats();});
     routinesBtn.id='open-routines';
-    providersBtn.id='open-formats';
-    menu.append(routinesBtn);
-    // M17: sağlayıcılar ve biçimler eserle ilgili değil, Ayarlar'da (eser ekranındaki "Diğer"den taşındı).
-    const settingsHome=byId('open-management');
-    if(settingsHome)settingsHome.after(providersBtn);else menu.append(providersBtn);
+    const after=menu.querySelector('#open-publication');
+    if(after)after.after(routinesBtn);else menu.append(routinesBtn);
   }
 });
