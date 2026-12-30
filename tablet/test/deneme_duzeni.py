@@ -45,6 +45,8 @@ LAUNCH = ("import sys; sys.path.insert(0, sys.argv[1]); import atolye; "
 AG = ("import acik_veri, finance_desk, studio_automation, urllib.parse, urllib.request; finance_desk.REPORT_HOUR = 0; SAHTE = sys.argv[2]; "
       "studio_automation.fetch_feed = acik_veri.getir = finance_desk.http_get = lambda url, *_, **__: urllib.request.build_opener(urllib.request.ProxyHandler({}))"
       ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
+# Yerleşik özel günler kapalıdır: 30 Aralık–1 Ocak arasında Yeni Yıl kartı ilgisiz denemelere giriyordu. Deneme kendi gününü ekler.
+TAKVIMSIZ = 'import character_engine; character_engine.SPECIAL_DAYS = ()'
 TEKRARSIZ = "import meczup_sesi; meczup_sesi.tekrar = lambda *_: ''"
 # `sosyal=True`: X, Threads ve Facebook'a giden istekler taklide gider; gönderiler `gemini.yayinlar`da [(platform, metin)] birikir.
 SOSYAL = '''
@@ -311,7 +313,7 @@ class Atolye:
 
     def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None, tekrar=False):
         self.kod = Path(kod or SERVER)
-        self.extra = ['\n'.join([AG] * ag + [SOSYAL] * sosyal + [TEKRARSIZ] * (sosyal and not tekrar and not kod))] if ag or sosyal else []
+        self.extra = ['\n'.join([TAKVIMSIZ] + [AG] * ag + [SOSYAL] * sosyal + [TEKRARSIZ] * (sosyal and not tekrar and not kod))]
         self.delay = delay
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')

@@ -59,6 +59,7 @@ finally:fx.doCleanups()
   // Sohbet iş açmaz.
   await input.fill('Merhaba, nasılsın?');await input.press('Control+Enter');
   await chat.getByText('Merhaba, nasılsın?',{exact:true}).waitFor();
+  await chat.locator('.meczup-dialogue-turn.is-assistant').filter({hasText:'Buradayım.'}).waitFor();  // cevap gelmeden yollanan söz öne geçebilir
   assert.equal(await chat.locator('.chat-launch').count(),1);
   // Sıkılaştırılmış niyet: "-alım" iş başlatmaz, tek satırla sorar; "evet" başlatır.
   await input.fill('Eşik için kapak hazırlayalım');await input.press('Control+Enter');
