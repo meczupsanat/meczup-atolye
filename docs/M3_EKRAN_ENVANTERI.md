@@ -188,7 +188,7 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/atolye.js:1067 | düğme | «boş» | istek | G34 |
 | web/atolye.js:1114 | düğme | «boş» | istek | G34 |
 | web/atolye.js:1192 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1362 | düğme | Fırsat takibini aç | gezinme | G10 |
+| web/atolye.js:1358 | düğme | Fırsat takibini aç | gezinme | G10 |
 | web/automation-studio.js:58 | form | Kuralları kaydet | istek | G34 |
 | web/automation-studio.js:114 | düğme | Ana hesap yap | bağlantı | G36 |
 | web/automation-studio.js:119 | düğme | Bağlantıyı kopar | bağlantı | G36 |
@@ -669,14 +669,14 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/project-center.js:283 | düğme | Bu WAV’ı Google’a gönder ve dökümü başlat (1 çağrı) | karar | G38 |
 | web/project-center.js:289 | düğme | Paylaşım kararını iptal et | vazgeç | G39 |
 | web/project-center.js:292 | düğme | Bu paylaşım kararını iptal et | vazgeç | G39 |
-| web/project-center.js:333 | düğme | Fırsata bağla | karar | G38 |
-| web/project-center.js:347 | düğme | İlgili eseri ve kararı aç | gezinme | G10 |
-| web/project-center.js:347 | düğme | Okundu | vazgeç | G23 |
-| web/project-center.js:347 | düğme | Bir saat ertele | vazgeç | G23 |
-| web/project-center.js:351 | düğme | «label» | karar | G25 |
-| web/project-center.js:363 | düğme | Yerel kullanım ölçümünü sil | istek | G34 |
-| web/project-center.js:368 | düğme | Esere dön | gezinme | G10 |
-| web/project-center.js:389 | düğme | Rutinler | gezinme | G10 |
+| web/project-center.js:330 | düğme | Fırsata bağla | karar | G38 |
+| web/project-center.js:344 | düğme | İlgili eseri ve kararı aç | gezinme | G10 |
+| web/project-center.js:344 | düğme | Okundu | vazgeç | G23 |
+| web/project-center.js:344 | düğme | Bir saat ertele | vazgeç | G23 |
+| web/project-center.js:348 | düğme | «label» | karar | G25 |
+| web/project-center.js:360 | düğme | Yerel kullanım ölçümünü sil | istek | G34 |
+| web/project-center.js:365 | düğme | Esere dön | gezinme | G10 |
+| web/project-center.js:386 | düğme | Rutinler | gezinme | G10 |
 | web/suno.js:26 | düğme | Bu ay devam et / Onayla ve üret | karar | G38 |
 | web/suno.js:28 | düğme | İptal | vazgeç | G39 |
 | web/suno.js:31 | düğme | «option.label» | istek | G34 |

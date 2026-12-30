@@ -785,18 +785,20 @@ def extract_inspiration_and_trends(db, work):
     aykiri = aykiri_basari.recent(db, work)
     if aykiri:
         signals['aykiri_basarilar'] = aykiri
+    import bilgi_kasasi
+    eski = (work, bilgi_kasasi.eski_sinir(db))  # eski sürümün zorlama yorumu ve getirdiği haber kaynak diye gitmez
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inspiration_sources'").fetchone():
         signals['esin_kaynaklari'] = [
             dict(r) for r in db.execute(
-                'SELECT title,kind,url,evidence FROM inspiration_sources WHERE work=? ORDER BY created DESC LIMIT 6',
-                (work,)
+                'SELECT title,kind,url,evidence FROM inspiration_sources WHERE work=? AND id NOT IN '
+                f'(SELECT a.source FROM inspiration_atoms a WHERE {bilgi_kasasi.ESKI_ESIN}) ORDER BY created DESC LIMIT 6', eski
             ).fetchall()
         ]
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inspiration_atoms'").fetchone():
         signals['esin_atomlari'] = [
             dict(r) for r in db.execute(
-                'SELECT observation,idea,related_area,state FROM inspiration_atoms WHERE work=? ORDER BY created DESC LIMIT 6',
-                (work,)
+                f'SELECT observation,idea,related_area,state FROM inspiration_atoms a WHERE work=? AND NOT ({bilgi_kasasi.ESKI_ESIN}) '
+                'ORDER BY created DESC LIMIT 6', eski
             ).fetchall()
         ]
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='opportunities'").fetchone():

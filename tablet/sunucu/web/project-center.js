@@ -306,8 +306,6 @@ async function showStudioRoutines(work='',savedMsg='') {
   panel.append(routines);
   for(const feed of data.feeds)routines.append((()=>{const item=element('li');item.append(element('strong',feed.name),
     element('span',(!data.settings.enabled?'Rutinler kapalı: taranmıyor':!feed.enabled?'taranmıyor':'yarım saatte bir')+(feed.last_success?' · son '+studioDate(feed.last_success):'')+(feed.error?' · '+feed.error:''),'sub'));return item;})());
-  // M6: kaynak başına "Kaynak olayı" kartı (Okundu / Bir saat ertele) yerine tek satır; Meczup okur, işine yarayanı söyler.
-  if(data.sources_line)panel.append(element('p',data.sources_line,'sub'));
   const settings=companyDetails('Bildirim ve sessiz saat');
   const check=v=>{const n=projectInput('','checkbox');n.checked=Boolean(v);return n;};
   projectForm(settings,'Kaydet',{
@@ -317,9 +315,8 @@ async function showStudioRoutines(work='',savedMsg='') {
   const manual=companyDetails('Kaynak ya da etkinlik ekle');
   projectForm(manual,'Ekle',{title:projectLabel(projectInput(),'Olay başlığı'),url:projectLabel(projectInput('','url'),'Kaynak bağlantısı'),published:projectLabel(projectInput('','date'),'Tarihi'),kind:projectLabel(studioSelect(['Editör önerisi','Takvim','Resmi veri','Topluluk sinyali'].map(v=>[v,v])),'Tür'),body:projectLabel(projectText(),'Not')},v=>saveAndRefresh({action:'manual_event',...v}));
   const workPicker=()=>{const field=projectChoice(works.works.map(w=>[w.id,w.title]));field.value=work;return field;};
-  // M25: üstte Meczup'un "işine yarar" dedikleri, tek dokunuş "Fırsata bağla"; diğerleri kapalı "Diğer kaynaklar (N)" altında.
-  // L11 (Ö20): kart tek haber; başlık, yayıncı, Türkçe tarih ve bulan odalar. "Fırsata bağla" Meczup'un işine yarar
-  // dediklerinde ve sahibin kendi getirdiği kaynakta; taramanın getirdiği öteki kaynaklarda form yok.
+  // Taramanın getirdiği haber burada dizilmez: sahibe yalnız dönüştüğü şey gelir (kart, öneri, fırsat). Yalnız sahibin kendi eklediği kaynak
+  // durur, tek dokunuş "Fırsata bağla" (M25); Meczup'un işine yarar demedikleri kapalı "Diğer kaynaklar (N)" altında.
   const renderEventCard=event=>{
     const card=companyDetails(event.title);
     const meta=[event.publisher,event.published_label,(event.rooms||[]).join(', ')].filter(Boolean).join(' · ');
@@ -328,7 +325,7 @@ async function showStudioRoutines(work='',savedMsg='') {
     if(event.body)card.append(element('p',event.body));
     card.append(studioLink('Kaynağı aç',event.url));
     if(event.opportunity)card.append(element('p','Fırsata bağlandı.','sub'));
-    else if(event.useful||event.own){
+    else{
       const picker=workPicker();
       card.append(studioField('İlgili eser',picker),studioButton('Fırsata bağla',async()=>{
         if(!picker.value)throw new Error('Önce ilgili eseri seç.');
@@ -338,7 +335,7 @@ async function showStudioRoutines(work='',savedMsg='') {
     }
     return card;
   };
-  const usefulEvents=data.events.filter(e=>e.useful),otherEvents=data.events.filter(e=>!e.useful);
+  const own=data.events.filter(e=>e.own),usefulEvents=own.filter(e=>e.useful),otherEvents=own.filter(e=>!e.useful);
   for(const event of usefulEvents)panel.append(renderEventCard(event));
   if(otherEvents.length){const otherBox=companyDetails('Diğer kaynaklar ('+otherEvents.length+')');for(const event of otherEvents)otherBox.append(renderEventCard(event));panel.append(otherBox);}
   const reminder=companyDetails('Hatırlatma kur');

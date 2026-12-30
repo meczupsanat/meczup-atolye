@@ -145,10 +145,10 @@ class SourceCards(L11Base):
 
     def test_web_card_has_no_revision_or_duplicate_link_title(self):
         js = (Path(__file__).resolve().parents[1] / 'sunucu' / 'web' / 'project-center.js').read_text(encoding='utf-8')
-        card = js[js.index('const renderEventCard'):js.index('const usefulEvents')]
+        card = js[js.index('const renderEventCard'):js.index('const own=')]
         self.assertNotIn('revizyon', card)
         self.assertNotIn('Kanıt kaynağı', card)
-        self.assertIn('event.useful||event.own', card)
+        self.assertIn('data.events.filter(e=>e.own)', js)  # yalnız sahibin eklediği kaynak kart olur
 
 
 class TodayRoomLabel(L11Base):

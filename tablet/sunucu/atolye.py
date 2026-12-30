@@ -761,6 +761,7 @@ def initialize():
         kutuphane.initialize(db)  # GEL-026-B6: etiketli kütüphane + başarısız istem kara listesi
         kitap_metni.initialize(db)  # A9, C6: "kitabından mı?" sorusunun cevapları
         bilgi_kasasi.initialize(db)  # L23: klasörlerin içeriği kalıcı, aranabilir dizinde
+        bilgi_kasasi.eski_yorumlari_cek(db)
         defterler.initialize(db)  # C12: ajanın, odanın ve Meczup'un defteri
         is_siniflari.initialize(db)  # L23: benzer işler birikince belirginleşen sınıflar
         acik_veri.initialize(db)  # L23: açık veri kapılarının istek sınırları

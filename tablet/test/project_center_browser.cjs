@@ -54,8 +54,8 @@ finally:fx.doCleanups()
  await openEvent(page.getByRole('button',{name:'Fırsata bağla',exact:true}));
  await page.getByRole('button',{name:'Fırsata bağla',exact:true}).click();
  await openEvent(page.getByText('Fırsata bağlandı.',{exact:true}));
- // M6: kaynak başına "Kaynak olayı" kartı yok; tek satır. Elle tarama düğmesi yok; kaynak kartında rutin durumu yazar.
- await page.getByText('Bu hafta 1 yeni kaynak · Meczup henüz okumadı.',{exact:true}).waitFor();
+ // Kaynak başına "Kaynak olayı" kartı ve haber sayısı satırı yok (31 Aralık). Elle tarama düğmesi yok; kaynak kartında rutin durumu yazar.
+ assert.equal(await page.getByText('yeni kaynak',{exact:false}).count(),0);
  assert.equal(await page.getByText('Özel önizleme gizli',{exact:false}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Okundu',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Bu kaynağı şimdi tara',exact:true}).count(),0);

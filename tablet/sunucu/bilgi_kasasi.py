@@ -166,6 +166,36 @@ def initialize(db):
         pass  # FTS5'siz SQLite: arama parçaları doğrudan okur (yavaş ama çalışır)
 
 
+# ------------------------------------------------------------------ eski sürümün zorlama yorumları
+
+SINIR = 'oda_yorumu_siniri'  # atelier_prefs: bu andan önce yazılan oda yorumu eski istemle yazıldı ('' = yeni kurulum)
+
+
+def eski_yorumlari_cek(db):
+    """0.87-test.4'e kadar odaya her haber için "Atölye neyi kullanabilir?" soruluyordu; oda da her habere bir fayda uyduruyordu. Bu sürümün
+    ilk açılışında bir sınır konur: öncesinde seçilmiş haber, yorumu ve ondan çıkan ders ile esin hiçbir odanın önüne çıkmaz. Kayıtlar
+    (haber, yorum, ders, Esin Atlası) durur; yalnız aranabilir kopyası kalkar."""
+    if db.execute('SELECT 1 FROM atelier_prefs WHERE key=?', (SINIR,)).fetchone():
+        return
+    eski = any(_has(db, t) and db.execute(f'SELECT 1 FROM {t} {where} LIMIT 1').fetchone() for t, where in (
+        ('research_routes', ''), ('work_lessons', "WHERE kind='research_insight'"), ('inspiration_atoms', "WHERE locator='radar'")))
+    now = studio.stamp()
+    db.execute('INSERT INTO atelier_prefs(key,value,updated) VALUES(?,?,?)', (SINIR, now if eski else '', now))
+    if eski and _has(db, 'research_routes'):
+        for row in db.execute("SELECT k.ref FROM kasa_kaynak k JOIN research_routes y ON k.ref='haber:'||y.event").fetchall():
+            sil(db, row[0])
+
+
+def eski_sinir(db):
+    """Zorlama yorumların sınırı ('' = öyle bir kayıt yok). ISO zaman; ``created < eski_sinir(db)`` olan yorum odaya gitmez."""
+    row = db.execute('SELECT value FROM atelier_prefs WHERE key=?', (SINIR,)).fetchone() if _has(db, 'atelier_prefs') else None
+    return row[0] if row else ''
+
+
+# Sahibin hakkında karar verdiği esin onundur, kalır; yalnız taramanın kendiliğinden düşürdüğü taslak çekilir (? = sınır).
+ESKI_ESIN = "a.locator='radar' AND a.state='draft' AND a.created<?"
+
+
 # ------------------------------------------------------------------ kelime ve tarih
 
 def kokler(text):
@@ -333,7 +363,7 @@ def _pending_files(db, work, limit):
 
 def _pending_records(db, limit):
     """Veritabanındaki içerik: kayıtlı metin, onaylı sonuç, işe yarar haber, okunmuş kaynak."""
-    out = []
+    out, sinir = [], eski_sinir(db)
     if _has(db, 'document_versions'):
         for r in db.execute("SELECT d.work,d.version,d.title,d.body,d.created FROM document_versions d "
                             "JOIN works w ON w.id=d.work LEFT JOIN kasa_kaynak k ON k.ref='metin:'||d.work "
@@ -357,7 +387,8 @@ def _pending_records(db, limit):
         imza = f"'n'||length(s.note)||'d'||length({deep})"
         for r in db.execute(f'SELECT e.id,e.title,e.url,e.body,e.published,e.updated,s.note,{deep} AS deep,{imza} AS imza FROM source_events e '
                             'JOIN source_event_reads s ON s.event=e.id AND s.keep=1 ' + ('LEFT JOIN research_routes y ON y.event=e.id ' if route else '')
-                            + f"LEFT JOIN kasa_kaynak k ON k.ref='haber:'||e.id WHERE k.ref IS NULL OR k.imza!={imza} LIMIT ?", (limit,)):
+                            + f"LEFT JOIN kasa_kaynak k ON k.ref='haber:'||e.id WHERE (k.ref IS NULL OR k.imza!={imza})"
+                            + (' AND COALESCE(y.created,?)>=?' if route else ' AND ?>=?') + ' LIMIT ?', (sinir, sinir, limit)):
             out.append(dict(ref='haber:' + r['id'], tur='haber', pages=[('', (r['title'] + '\n' + r['body']).strip()), ('Meczup’un notu', r['note']),
                                                                         ('odanın notu', r['deep'])],
                             ad=r['title'], url=r['url'], imza=r['imza'],
@@ -365,7 +396,7 @@ def _pending_records(db, limit):
     if _has(db, 'inspiration_atoms') and _has(db, 'inspiration_sources'):
         for r in db.execute('SELECT a.id,a.work,a.observation,a.idea,a.created,s.title,s.url FROM inspiration_atoms a JOIN inspiration_sources s '
                             "ON s.id=a.source JOIN works w ON w.id=a.work LEFT JOIN kasa_kaynak k ON k.ref='esin:'||a.id "
-                            "WHERE a.state!='rejected' AND k.ref IS NULL LIMIT ?", (limit,)):
+                            f"WHERE a.state!='rejected' AND NOT ({ESKI_ESIN}) AND k.ref IS NULL LIMIT ?", (sinir, limit)):
             out.append(dict(ref='esin:' + r['id'], tur='esin', pages=[('', r['observation']), ('esin notu', r['idea'])], work=r['work'],
                             ad=r['title'], url=r['url'], imza='1', created=r['created']))
     if _has(db, 'research_snapshots'):

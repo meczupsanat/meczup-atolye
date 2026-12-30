@@ -461,10 +461,11 @@ def _ranked(db, records, query, limit, fields=('note', 'title')):
 def _lessons(db, work, room, agent, query, limit=6):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='work_lessons'").fetchone():
         return []
+    import bilgi_kasasi
     scoped = [dict(r) for r in db.execute(
         "SELECT id,work,room,agent,kind,note,created FROM work_lessons WHERE "
-        "(work=? AND room=?) OR (room=? AND kind='research_insight') ORDER BY created DESC LIMIT 400",
-        (work, room, room))] if room else []
+        "room=? AND (work=? AND kind!='research_insight' OR kind='research_insight' AND created>=?) ORDER BY created DESC LIMIT 400",
+        (room, work, bilgi_kasasi.eski_sinir(db)))] if room else []
     # ES-01: the latest failures of this exact agent are always recalled.
     failures = [r for r in scoped if r['kind'] in ('failure', 'human_feedback')
                 and r['work'] == work and r['agent'] == agent][:3]

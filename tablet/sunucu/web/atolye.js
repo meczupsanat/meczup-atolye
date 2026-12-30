@@ -1302,7 +1302,7 @@ window.addEventListener('resize', positionAgentBubble);
 // M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
 
 // L12 (K10): koddaki örnek haftalık plan ve 11 Kasım tarihli gündem arşivi kalktı; iki pencere de canlı veriden.
-// Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar ve Meczup'un işine yarar dediği kaynaklar.
+// Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar (haber başlıkları dizilmez).
 const RESOURCE_LIMIT = 8;
 const dayName = value => new Intl.DateTimeFormat(ekranYereli(), {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
 
@@ -1317,15 +1317,11 @@ async function weeklyEntries() {
 }
 
 async function agendaEntries() {
-  const [{items}, sources] = await Promise.all([api('/api/firsatlar'), api('/api/rutinler')]);
+  const {items} = await api('/api/firsatlar');
   const today = new Date().toISOString().slice(0, 10);
-  const open = items.filter(o => !o.archived && (!o.due || o.due >= today)).slice(0, RESOURCE_LIMIT)
+  return items.filter(o => !o.archived && (!o.due || o.due >= today)).slice(0, RESOURCE_LIMIT)
     .map(o => ({title:o.title, note:o.due ? 'Son gün: ' + dayName(o.due + 'T12:00:00Z') : 'Son günü belirtilmemiş',
                 first:o.reason || o.note || '', source:'Kaynağı aç', url:o.url}));
-  const useful = (sources.events || []).filter(e => e.useful && !e.opportunity).slice(0, RESOURCE_LIMIT)
-    .map(e => ({title:e.title, note:[e.publisher, e.published_label].filter(Boolean).join(' · '),
-                first:e.meczup_note || '', source:'Kaynağı aç', url:e.url}));
-  return [...open, ...useful];
 }
 
 async function showRoomResource(key) {
@@ -1344,8 +1340,8 @@ async function showRoomResource(key) {
     return;
   }
   status.textContent = entries.length
-    ? (weekly ? 'Önümüzdeki 7 günün tarihli işleri' : 'Açık fırsatlar ve Meczup’un işine yarar dediği kaynaklar')
-    : (weekly ? 'Önümüzdeki 7 gün için tarihli iş yok.' : 'Şu an açık fırsat ya da Meczup’un işine yarar dediği kaynak yok.');
+    ? (weekly ? 'Önümüzdeki 7 günün tarihli işleri' : 'Açık fırsatlar')
+    : (weekly ? 'Önümüzdeki 7 gün için tarihli iş yok.' : 'Şu an açık fırsat yok.');
   list.replaceChildren(...entries.map(entry => {
     const card = element('article', '', 'resource-entry');
     card.append(element('h3', entry.title));

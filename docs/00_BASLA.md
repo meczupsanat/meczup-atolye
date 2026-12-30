@@ -2,7 +2,7 @@
 
 ## 30 Aralık 2026 · 0.87-test.6 — güncel
 
-Güncel sürüm **0.87-test.6** (kod 96, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.6.md). Dal `fix/tablet-denemesi-20261229`. Dışarıdan geleni önce Python ayıklar, işe yarayan kasada kalır (ADR-061); 0.87-test.5 kurulmadan geçildi, içindekiler bunda. Sıradaki: sahibin onayıyla `main` → tablette “Güncelle”; cihaz kabulü (S29) sürüyor.
+Güncel sürüm **0.87-test.6** (kod 96, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.6.md). Dal `fix/tablet-denemesi-20261229`. Dışarıdan geleni önce Python ayıklar, işe yarayan kasada kalır (ADR-061); 0.87-test.5 kurulmadan geçildi, içindekiler bunda. 31 Aralık: Atölye sahip gibi kullanılıp incelendi; sıradaki [o listedeki](incelemeler/2026-12-31-sahip-gibi-kullanim.md) kritikler, sahip listeyi gördükten sonra. `main` ve kurulum bekler.
 
 ## 30 Aralık 2026 · 0.87-test.4 — `main`de
 

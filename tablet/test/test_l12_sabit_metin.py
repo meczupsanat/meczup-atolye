@@ -17,7 +17,7 @@ class NoEmbeddedAgenda(unittest.TestCase):
 
     def test_windows_read_live_endpoints(self):
         body = self.js[self.js.index('async function weeklyEntries'):self.js.index('async function showRoomResource')]
-        for endpoint in ("api('/api/bugun')", "api('/api/firsatlar')", "api('/api/rutinler')"):
+        for endpoint in ("api('/api/bugun')", "api('/api/firsatlar')"):
             self.assertIn(endpoint, body)
         # Boş kurulumda pencere boş kalmaz, durumu söyler.
         self.assertIn('Önümüzdeki 7 gün için tarihli iş yok.', self.js)

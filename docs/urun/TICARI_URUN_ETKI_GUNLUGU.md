@@ -437,6 +437,11 @@ Mevcut kişisel oda/iş/teslim çalıştırıcısına kaynak ve sözlük kimlikl
 - **Ticari kod durumu:** YAPILMADI.
 
 
+### 2026-12-31 — Zorlama yorumlar ve haber başlıkları çekildi (ADR-061 devamı)
+- **Kişisel Atölye'de gerçek değişiklik:** eski sürümün habere uydurduğu fayda odalara kaynak olmaz; haber başlıkları ekranda dizilmez.
+- **Ticari ürün için olası değer (yalnız fikir):** Kullanıcıya yalnız sonuca dönüşen bilgiyi göstermek.
+- **Ticari kod durumu:** YAPILMADI.
+
 ### 2026-12-30 — Dışarıdan geleni önce yerel kod ayıklar (ADR-061)
 - **Kişisel Atölye'de gerçek değişiklik:** yeri olmayan bulguya model çağrılmaz; sahibin onay ve retlerinden yerelde öğrenilir; işe yarayan bulgu kalıcıdır.
 - **Ticari ürün için olası değer (yalnız fikir):** Kullanıcının kararlarıyla model maliyeti düşen gündem akışı.

@@ -303,8 +303,11 @@ def _finance(db, work, sabit):
 def _tasari(db, work, sabit):
     if not _has(db, 'source_events'):
         return {}
+    import bilgi_kasasi
+    sinir = bilgi_kasasi.eski_sinir(db)  # eski sürümün zorlama gerekçeyle seçtiği haber odanın verisi sayılmaz
+    secilen = "NOT EXISTS(SELECT 1 FROM research_routes y WHERE y.event=e.id AND y.created<?) AND " if _has(db, 'research_routes') else "?>='' AND "
     return {'Taramada bulunanlar': [_satir(_gun(r['updated']), _dis(r['title']), r['publisher']) for r in db.execute(
-        'SELECT e.* FROM source_events e JOIN source_event_reads r ON r.event=e.id WHERE r.keep=1 ORDER BY e.updated DESC LIMIT 8')]}
+        f'SELECT e.* FROM source_events e JOIN source_event_reads r ON r.event=e.id WHERE {secilen}r.keep=1 ORDER BY e.updated DESC LIMIT 8', (sinir,))]}
 
 
 def _muzik(db, work, sabit):

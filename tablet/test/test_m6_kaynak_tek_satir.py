@@ -5,8 +5,7 @@ Kodda görülen: `studio_automation.ingest` her kaynak için bir "Kaynak olayı"
 fırsat veya takvim uyarısı" diye öne çıkıyordu. Kaynağı okuyan da yoktu: `agenda_research_cycle` Meczup süzgecinin
 elediği kaynağı her turda (dakikada bir) yeniden modele gönderiyordu (kaynak başına tur başına 2 çağrı).
 
-Şimdi: kaynak başına bildirim yok; Bugün'de ve Rutinler'de tek satır ("Bu hafta N yeni kaynak · Meczup R'sini okudu,
-K'si işine yarar"); Meczup her kaynağı bir kez okur, modele ulaşılamadıysa en erken 10 dakika sonra yeniden dener (hiç model
+Şimdi: kaynak başına bildirim yok (sayı satırı ve haber başlıkları 31 Aralık'ta ekrandan kalktı, `haber_listesi_browser.cjs`); Meczup her kaynağı bir kez okur, modele ulaşılamadıysa en erken 10 dakika sonra yeniden dener (hiç model
 çağrılamadıysa deneme sayılmaz).
 "Bu kaynağı şimdi tara" kalktı; kaynak kartında rutin açık/kapalı durumu yazar.
 """
@@ -45,7 +44,7 @@ class Line(M5Base):
         with atolye.database() as db:
             self.assertFalse(db.execute("SELECT 1 FROM studio_notices WHERE kind='Kaynak olayı'").fetchone())
             brief = desk_overview.daily_brief(db)
-        self.assertIn('Bu hafta 2 yeni kaynak · Meczup henüz okumadı.', brief['lines'])
+        self.assertFalse([line for line in brief['lines'] if 'yeni kaynak' in line])  # 31 Aralık: Bugün haber sayısı ve başlığı taşımaz
 
     def test_old_source_notices_close_and_do_not_lead_the_desk(self):
         with atolye.database() as db:
@@ -134,7 +133,6 @@ class Wording(unittest.TestCase):
         text = (WEB / 'project-center.js').read_text(encoding='utf-8')
         self.assertNotIn('Bu kaynağı şimdi tara', text)
         self.assertIn('yarım saatte bir', text)
-        self.assertIn('data.sources_line', text)
 
 
 if __name__ == '__main__':
