@@ -1454,8 +1454,8 @@ class GeminiTimeout(RuntimeError):
 
 
 # G2: serbest sohbette bekleme. Cevabın ilk sözü bu sürede gelmezse ücretsiz yedeğe geçilir; o da gelmezse Meczup kendi
-# bildiğiyle cevaplar. Toplam bekleme eskiden 90 saniyeydi.
-ILK_SOZ = (20, 25)
+# bildiğiyle cevaplar. Toplam bekleme eskiden 90 saniyeydi. Üçüncü süre son yedek Flash-Lite'ındır (ADR-059).
+ILK_SOZ = (20, 15, 15)
 GEMINI_SOHBET = threading.local()
 DUSUNMESIZ = set()  # düşünme seviyesini reddeden modeller (bu çalışma boyunca yeniden gönderilmez)
 
@@ -2561,11 +2561,11 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
 
 
 def ucretsiz_sira(model):
-    """Ücretsiz modelin kendisi, listedeki öteki ücretsiz Gemini 4, sonra Flash. Sohbette az önce geç kalan sona gider."""
+    """Ücretsiz modelin kendisi, listedeki öteki ücretsiz Gemini 4, sonra Flash. Az önce geç kalan ya da hata veren sona gider."""
     with GEMINI_CATALOG_LOCK:
         catalog = GEMINI_CATALOG
     steps = [m for m in dict.fromkeys([model, *model_catalog.chain('free_agent', catalog), hydrogen_fallback_model()]) if m]
-    return sorted(steps, key=model_hali.gec_kaldi) if getattr(GEMINI_SOHBET, 'on', False) else steps
+    return sorted(steps, key=model_hali.gec_kaldi)
 
 
 def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,
@@ -2574,7 +2574,8 @@ def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, 
     model yoksa (404) ya da Google hata verirse (5xx) ücretsiz yedeği, sonra Flash denenir. Kota hepsinde doluysa yalnız oda ya
     da Meczup kapsamında en ucuz uygun ücretli modele geçilir: oda aylık bütçenin %80'ine kadar, Meczup tavana kadar. Aynı model
     aynı anahtarla iki kez denenmez; denemeden önce ayrı token sayımı yapılmaz. G2: serbest sohbette ilk söz gelmezse de yedeğe
-    geçilir (en çok iki model beklenir); geç kalan ücretsiz model için ücretliye geçilmez."""
+    geçilir. ADR-059: iş ve arka plan çağrısı da geç kalan modelden yedeğe geçer (dosya taşıyan istek dışında); en çok iki model
+    beklenir, geç kalan ücretsiz model için ücretliye geçilmez. Ücretli yol kapalıysa sohbetin son yedeği Flash-Lite'tır."""
     free = model_catalog.role_of(model) == 'free_agent'
     if not (free or model_catalog.role_of(model) == 'lite'):
         return _ask_gemini_once(model, prompt, work, subject, purpose, required_cap=required_cap,
@@ -2595,10 +2596,10 @@ def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, 
                     raise
                 last, why = exc, {404: 'yok', 429: 'kotası doldu'}.get(exc.code, 'hata verdi')
             except GeminiTimeout as exc:
-                if not sohbet or exc.basladi:
+                if not free or media_parts or exc.basladi:
                     raise
                 last, why, slow, exc.ucretsiz = exc, 'geç kaldı', slow + 1, True
-                if slow == len(ILK_SOZ):
+                if slow == 2:
                     break
                 steps.sort(key=lambda m: model_catalog.role_of(m) == 'free_agent')  # aynı aile de yoğun olabilir: önce Flash
             finally:
@@ -2606,6 +2607,17 @@ def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, 
             if steps:
                 label = (purpose + f' · {meczup_planner.model_label(steps[0])} ({meczup_planner.model_label(step)} {why})')[:120]
         if scope is None or not API_KEY_PAID or slow or getattr(last, 'code', None) not in (404, 429):
+            lite = resolve_live_gemini_tier('lite') if sohbet else ''
+            if lite:
+                GEMINI_SOHBET.ilk = ILK_SOZ[2]
+                try:
+                    return _ask_gemini_once(lite, prompt, work, subject, (purpose + ' · Flash-Lite (son yedek)')[:120],
+                                            key=API_KEY, **kwargs)
+                except (GeminiHTTPError, GeminiTimeout) as exc:
+                    if getattr(exc, 'basladi', False):
+                        raise
+                finally:
+                    GEMINI_SOHBET.ilk = None
             raise last
     paid = paid_fallback_model(model)
     if not API_KEY_PAID or not paid:

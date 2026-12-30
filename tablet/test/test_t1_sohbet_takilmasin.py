@@ -16,7 +16,7 @@ import model_hali
 import model_usage
 
 HELIUM, HYDROGEN, FLASH = 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'
-KISA = "atolye.ILK_SOZ = (2, 2)"
+KISA = "atolye.ILK_SOZ = (2, 2, 2)"
 SOZ = 'Sence sabah erken kalkmak insana iyi gelir mi?'
 
 
@@ -71,7 +71,7 @@ class SohbetTakilmasin(unittest.TestCase):
         with Duzen() as a:
             a.gemini.tepki = lambda model: (8, 200)
             reply, took, calls = a.sohbet()
-            self.assertLess(took, 9)
+            self.assertLess(took, 12)  # üç model denenir (ADR-059)
             self.assertIn('Model şu an cevap vermiyor', reply)
             state = a.cubuk()
             self.assertEqual((state['level'], state['label']), ('warn', 'Gemini cevap vermiyor'))

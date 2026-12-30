@@ -3,7 +3,7 @@
  "surumler": {
   "0.87-test.3": [
    "Gece yedeği artık Drive’a gidiyor; Google bağlantısı koparsa yedek tablette duruyor ve Meczup sana soruyor.",
-   "Meczup beklerken “Düşünüyor…” yazıyor; model susarsa yedeğe geçiyor. Üst çubuk ancak Gemini gerçekten cevap veriyorsa yeşil.",
+   "Bir model tıkanınca Meczup da odalar da yedek modele geçiyor, iş durmuyor. Üst çubuk ancak Gemini gerçekten cevap veriyorsa yeşil.",
    "EVDS anahtarın kabul ediliyor; Threads bağlantısı kendini yeniliyor, Instagram “Bağla” deyince izin ekranından geri dönüyor.",
    "Meczup haberi önce kendisi okuyor ve kendi sözünü söylüyor; haber sitesi gibi duran metni sana getirmeden yeniden yazdırıyor, yine olmazsa susuyor.",
    "Reddettiğin karta neden yazarsan öğreniyor, yazmazsan konuyu elemiyor; üç paylaşım karar beklerken yenisini açmıyor.",
