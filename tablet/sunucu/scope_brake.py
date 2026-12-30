@@ -178,20 +178,16 @@ def listing(db, state=''):
         counts[r[0]] = r[1]
     for item in items:
         item['state_label'] = STATE_LABELS.get(item['state'], item['state'])
+        item['eski'] = item['state'] == 'dismissed' and item['decided'].startswith(ESKI)  # kutuda kapalı bölümde, geri alınabilir
     package = current_package(db) or {}
-    eski = db.execute("SELECT COUNT(*) FROM next_round_ideas WHERE state='dismissed' AND decided LIKE ?", (ESKI + '%',)).fetchone()[0]
-    return {'eski_kapatilan': eski, 'items': items, 'counts': counts, 'labels': STATE_LABELS, 'package': package.get('id', ''),
+    return {'items': items, 'counts': counts, 'labels': STATE_LABELS, 'package': package.get('id', ''),
             'note': 'Son hal listesi yalnız senin kararınla değişir; buradaki öneriler iş başlatmaz. '
                     'Seçtiğini GitHub’a iş olarak gönderebilirsin.'}
 
 
 def decide(db, data):
-    action = studio.field(data, 'action', 16)
-    if action == 'eskileri-geri':
-        count = db.execute("UPDATE next_round_ideas SET state='new', previous_state='', decided=? "
-                           "WHERE state='dismissed' AND decided LIKE ?", (studio.stamp(), ESKI + '%')).rowcount
-        return {'count': count}
     identity = studio.field(data, 'id', 32)
+    action = studio.field(data, 'action', 16)
     row = db.execute('SELECT state, previous_state FROM next_round_ideas WHERE id=?', (identity,)).fetchone()
     if not row:
         raise ValueError('Öneri bulunamadı.')

@@ -1,6 +1,10 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 30 Aralık 2026 · 0.87-test.4 — güncel
+## 30 Aralık 2026 · 0.87-test.5 — güncel
+
+Güncel sürüm **0.87-test.5** (kod 95, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.5.md). Dal `fix/tablet-denemesi-20261229`. İşe yaramayacak bulguda model çağrılmaz, eski öneri kayıtları kapanır, oda adı Türkçe yazar. Sıradaki: sahibin onayıyla `main` → tablette “Güncelle”; cihaz kabulü (S29) sürüyor.
+
+## 30 Aralık 2026 · 0.87-test.4 — `main`de
 
 Güncel sürüm **0.87-test.4** (kod 94, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.4.md). Dal `fix/tablet-denemesi-20261229`. Tablette **0.87-test.3** kurulu (kod 93). Bu sürüm, kurulumdan sonraki ilk kullanımda görülenleri kapatır: oda geçişinde harita zıplaması, kart kararının iş teklifine dönmesi, yedek denenirken üst çubuk yazısı, platform gündeminde gizlenen neden, kesilen “yarım kalan istek” başlığı. Sıradaki: sahibin onayıyla `main` → tablette “Güncelle”; cihaz kabulü (S29) sürüyor.
 

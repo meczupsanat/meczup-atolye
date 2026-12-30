@@ -80,16 +80,10 @@ function renderNextRoundSection() {
     const fresh = data.counts.new || 0;
     wrap.querySelector('summary').textContent = 'Sonraki tur · özellik önerileri' + (fresh ? ' · ' + fresh + ' yeni' : '');
     host.replaceChildren(element('p', data.note, 'sub'));
-    if (data.eski_kapatilan) {
-      const back = element('div', '', 'studio-actions');
-      back.append(studioButton('Geri getir', async () => {
-        await api('/api/sonraki-tur', {action: 'eskileri-geri'});
-        await load();
-      }));
-      host.append(element('p', data.eski_kapatilan + ' eski kayıt kapatıldı: öneri değil, haber ve yorumuydu.', 'sub'), back);
-    }
     const list = element('ul', '', 'next-round-list');
-    for (const item of data.items.filter(i => i.state !== 'dismissed')) {
+    // Eski biçimli kayıtlar (haber ve yorumu) kapalı bir bölümde durur; her biri "Geri al" ile döner.
+    const closed = element('ul', '', 'next-round-list');
+    for (const item of data.items.filter(i => i.state !== 'dismissed' || i.eski)) {
       const row = element('li', '', 'studio-record');
       const room = roomNames[item.room] || item.room;
       const origin = [...new Set([item.source, room, item.agent, item.work_title].filter(Boolean))].join(' · ');
@@ -103,13 +97,15 @@ function renderNextRoundSection() {
         await api('/api/sonraki-tur', {action, id: item.id});
         await load();
       });
-      if (github.connected && !item.issue_url) actions.append(decide('github', 'GitHub’a iş olarak gönder'));
-      if (item.state === 'new') actions.append(decide('keep', 'Sonraki tura sakla'));
-      if (item.state !== 'promoted') actions.append(decide('promote', 'Son hal için öner'));
-      actions.append(decide('dismiss', 'Kapat'));
+      if (!item.eski) {
+        if (github.connected && !item.issue_url) actions.append(decide('github', 'GitHub’a iş olarak gönder'));
+        if (item.state === 'new') actions.append(decide('keep', 'Sonraki tura sakla'));
+        if (item.state !== 'promoted') actions.append(decide('promote', 'Son hal için öner'));
+        actions.append(decide('dismiss', 'Kapat'));
+      }
       if (item.state !== 'new') actions.append(decide('undo', 'Geri al'));
       row.append(actions);
-      list.append(row);
+      (item.eski ? closed : list).append(row);
     }
     if (!list.children.length) list.append(element('li', 'Kutuda öneri yok.', 'sub'));
     const own = studioControl('input', {maxLength: 400, placeholder: 'Kendi fikrin (sonraki tur)'});
@@ -128,6 +124,11 @@ function renderNextRoundSection() {
       catch { host.append(element('pre', text)); }
     });
     host.append(list, elle, copy);
+    if (closed.children.length) {
+      const old = companyDetails('Kapatılan eski kayıtlar · ' + closed.children.length);
+      old.append(element('p', 'Bunlar öneri değil, haber ve yorumuydu.', 'sub'), closed);
+      host.append(old);
+    }
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});

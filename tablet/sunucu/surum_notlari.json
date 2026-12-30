@@ -1,6 +1,12 @@
 {
  "aciklama": "Yol haritası 23: sahibe görünen sürüm notları. Masa yeni sürümün ilk açılışında 'Bu sürümde ne değişti' penceresini bir kez gösterir. Satırlar sahibin dilinde yazılır: ne değişti, ona ne kazandırdı. Geliştirici ayrıntısı docs/surumler/<sürüm>.md içinde kalır.",
  "surumler": {
+  "0.87-test.5": [
+   "İşine yaramayacak haber için artık ayrıca model çağrılmıyor: Atölye’de ne değişeceği söylenemeyen haber “gelişim” diye önüne gelmiyor.",
+   "Sonraki tur kutusuna haberin uzun yorumu değil, ne değişsin diye tek cümle düşüyor.",
+   "Eskiden kutuya dolan haber kayıtları kapatıldı; kutunun altındaki kapalı bölümden “Geri al” ile dönerler.",
+   "Öneri satırında İngilizce iç kod yerine odanın adı yazıyor."
+  ],
   "0.87-test.4": [
    "Oda değiştirirken harita artık zıplamıyor; uzun oda açıklaması kendi yerinde kayıyor.",
    "Kartları elemeni ya da onaylamayı sohbette isteyince Meczup artık bunu iş sanıp ayrıca onay kartı açmıyor; düğmeye yine sen basıyorsun.",

@@ -48,11 +48,12 @@ finally:fx.doCleanups()
   await row.getByText(/Yeni · Meczup/).waitFor();
   // Satırda iç kod değil odanın adı yazar; aynı ad iki kez yazılmaz.
   await row.getByText('Yeni · Meczup · Analiz Masası',{exact:true}).waitFor();
-  // Eski biçimli kayıt kapalı gelir; sahibi tek dokunuşla geri getirebilir.
-  await page.getByText('1 eski kayıt kapatıldı: öneri değil, haber ve yorumuydu.').waitFor();
-  await page.getByRole('button',{name:'Geri getir'}).click();
-  await page.locator('.next-round-list li').filter({hasText:'Eski bir haber'}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'Geri getir'}).count(),0);
+  // Eski biçimli kayıt kapalı bölümde durur; sahibi "Geri al" ile geri getirebilir.
+  const old=page.locator('li').filter({hasText:'Eski bir haber'});
+  assert.equal(await old.isVisible(),false);
+  await page.locator('summary').filter({hasText:'Kapatılan eski kayıtlar · 1'}).click();
+  await old.getByRole('button',{name:'Geri al'}).click();
+  await page.locator('summary').filter({hasText:'Kapatılan eski kayıtlar'}).waitFor({state:'detached'});
   // S20 kartı / M17-c6: taslak düğmesi yok; bölüm açılınca taslak kendisi yazılır.
   await page.locator('summary').filter({hasText:/^Hata kaydı/}).click();
   await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();

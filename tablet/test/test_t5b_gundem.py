@@ -98,11 +98,12 @@ class EskiOneriler(L21Base):
             self.assertEqual(scope_brake.eskileri_kapat(db), 2)
             durum = {r['id']: r['state'] for r in scope_brake.listing(db)['items']}
             self.assertEqual([durum[i] for i in (eski, cift, somut, saklanan, sohbet)], ['dismissed', 'dismissed', 'new', 'kept', 'new'])
-            self.assertEqual(scope_brake.listing(db)['eski_kapatilan'], 2)
-            self.assertEqual(scope_brake.decide(db, {'id': '', 'action': 'eskileri-geri'})['count'], 2)
+            self.assertEqual({r['id'] for r in scope_brake.listing(db)['items'] if r['eski']}, {eski, cift})
+            for i in (eski, cift):
+                scope_brake.decide(db, {'id': i, 'action': 'undo'})
             self.assertEqual(scope_brake.eskileri_kapat(db), 0)  # geri getirilen yeniden kapatılmaz
             self.assertEqual({r['state'] for r in scope_brake.listing(db)['items'] if r['id'] in (eski, cift)}, {'new'})
-            self.assertEqual(scope_brake.listing(db)['eski_kapatilan'], 0)
+            self.assertFalse(any(r['eski'] for r in scope_brake.listing(db)['items']))
 
 
 class GitHub(L21Base):

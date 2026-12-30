@@ -743,6 +743,16 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t7_son_yedek.py`, `test_t1_sohbet_takilmasin.py`, `migrate_087.py`.
 **İlgili sonraki iş:** Kurulum ve cihaz kabulü.
 
+## ADR-060 — 2026-12-30 — Söylenecek somut bir şey yoksa model çağrılmaz
+Durum: kabul
+Kararı veren: sahip (“işe yaramayacak şey için kota dahi harcanmamalı”).
+Bağlam / sorun: İlgisiz haberler “Atölye’nin gelişimi” diye ayrılıyor, oda her birine uzun ve zorlama bir yorum yazıyordu.
+Karar: Gelişim hedefi, toplu okumada somut değişiklik cümlesi yoksa düşer. Yalnız gelişimle ilgili bulgu için oda çağrılmaz; o cümle kayıttır.
+Alternatifler ve nedenleri: Yalnız istemi sıkılaştırmak çağrıları ve uzun yazıları sürdürürdü.
+Risk ve bedeli: Model cümle yazmayı unutursa yararlı bir bulgu elenebilir; gelişim bulgusunda ikinci bir bakış ve ek kaynak yok.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.5; `test_t5b_gundem.py`, `test_l21_tek_tarama.py`.
+İlgili sonraki iş: Tablette elenen ve kalan bulgulara bakmak.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

@@ -1,6 +1,10 @@
 # Güncel iş yönü ve sıradaki tek adım
 
-## 30 Aralık 2026 · 0.87-test.4 — güncel
+## 30 Aralık 2026 · 0.87-test.5 — güncel
+
+Dal `fix/tablet-denemesi-20261229`. S29 cihaz kabulü sürüyor; sürüm kaydı: [0.87-test.5](surumler/0.87-test.5.md). Sıradaki: sahibin onayıyla `main` → tablette “Güncelle” ve imza.
+
+## 30 Aralık 2026 · 0.87-test.4 — `main`de
 
 Güncel sürüm **0.87-test.4** (kod 94, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.4.md). Dal `fix/tablet-denemesi-20261229`. Tablette **0.87-test.3** kurulu (kod 93). Bu sürüm, kurulumdan sonraki ilk kullanımda görülenleri kapatır: oda geçişinde harita zıplaması, kart kararının iş teklifine dönmesi, yedek denenirken üst çubuk yazısı, platform gündeminde gizlenen neden, kesilen “yarım kalan istek” başlığı. Sıradaki: sahibin onayıyla `main` → tablette “Güncelle”; cihaz kabulü (S29) sürüyor.
 
