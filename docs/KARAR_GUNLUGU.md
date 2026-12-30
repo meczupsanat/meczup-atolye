@@ -714,6 +714,20 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t5b_meczup_bilir.py`, `test_t5b_gundem.py`, `kayitlar` tarayıcı senaryosu.
 **İlgili sonraki iş:** Tur 6 (görünüş ve düzen), sahiple görüntü üzerinden.
 
+## ADR-058 — 2026-12-30 — Görünüş ve düzen: çizgi simge, toplanmış Ayarlar, aynı kalan ekran düzeni
+**Durum:** Kodda (Tur 6). Tablette denenmedi.
+**Kararı veren:** Sahip (30 Aralık 2026), her birinde bugünkü ekran ile önerinin görüntüsünü yan yana görerek.
+**Bağlam / sorun:** Oda ve ajan işaretleri yazı tipi karakteriydi (◇ ⌁ ✷ ⌘): görünüşleri cihaza bağlıydı, odanın ne yaptığını anlatmıyordu. Dal üstündeki harfler çizimin içindeydi, tablet dikeyken ve ekran bölününce uzuyordu. Ayarlar'da on bir satır vardı, üçü ayar değildi.
+**Karar:**
+1. **Simgeler (Ö3, kabul):** odalar, ajanlar, eser türleri, Bugün ve Ayarlar sohbetteki simgelerle aynı kalemde çizilir; tek kaynak `web/simgeler.js`. Dal işaretleri çizimin üstünde ayrı durur: uzamaz, ada ve simgeye binmez, yer daralınca eşit aralıkla seyrelir. Düğme yazılarındaki renkli işaretler (✅ ✕ 🎬) kalktı.
+2. **Mat yüzeyler (Ö3, istenmedi):** parlaklık, kabartma ve gölgeler olduğu gibi kalır.
+3. **Ayarlar (Ö4, kabul):** üç başlık (Bağlantı · Meczup nasıl çalışsın · Atölye), yedi satır. Haftalık plan, Gündem ve Fırsatlar, Google raporları "Çalışma araçları"nda; Dosya biçimleri Yönetim'in içinde. Hiçbir pencere silinmedi, yeni düğme yok (603 öğe).
+4. **Ekran düzeni (Ö2, olduğu gibi kaldı):** odaların açıldıkça yer değiştirmesi ve Meczup sohbetinin yatayda haritanın üstünde açılması sahibe gösterildi; "kalsın böyle" dedi. Yeniden önerilmez.
+**Alternatifler ve nedenleri:** Komut paleti, Karar Masası ve gündüz kipi yeni özellik sayıldı, önerilmedi. Ekranları ana sahneye almak, haritanın en büyük parça olması kararıyla (22 Aralık) çelişirdi.
+**Risk ve bedeli:** Yeni bir ajan ya da oda eklenince simgesi `simgeler.js`e yazılmalı; yazılmazsa kutu simgesi görünür, deneme düşer.
+**Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `t6_simge`, `t6_ayarlar`, `kayitlar` tarayıcı senaryoları.
+**İlgili sonraki iş:** Tur 7 (kodu bölmek), davranış değişmeden.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

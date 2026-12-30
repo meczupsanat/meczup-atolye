@@ -50,6 +50,7 @@ with Atolye() as a:
    for(const oda of await page.evaluate(()=>outerRooms)){
     await page.evaluate(o=>selectRoom(o),oda);await page.locator('#room-about .room-does').waitFor();await page.waitForTimeout(150);
     yazi.push(...await page.evaluate(harf));isaret.push(...(await page.evaluate(dallar)).kusur.map(x=>oda+': '+x));
+    if(ad==='yatay')yazi.push(...await page.evaluate(o=>[...(ODA_SIMGE[o]?[]:[o]),...roomAgents(o).filter(x=>!SIMGE[AJAN_SIMGE[x]])].map(x=>x+' simgesiz'),oda));
     if(ad==='yatay'){const [ajan,ayri]=await page.evaluate(()=>{const s=[...document.querySelectorAll('#graph-agents .graph-icon')].map(n=>n.innerHTML);return [s.length,new Set(s).size];});
      if(ajan!==ayri)yazi.push(`${oda}: ${ajan} ajan, ${ayri} ayrı simge`);}
    }
