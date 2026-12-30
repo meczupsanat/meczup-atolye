@@ -2540,8 +2540,9 @@ def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required
     tried = []
     while True:
         try:
-            return _ask_gemini_routed(model, prompt, work, subject, purpose, required_cap=required_cap,
-                                      media_parts=media_parts, maximum_approved=maximum_approved)
+            with model_hali.deneme(getattr(GEMINI_SOHBET, 'on', False)):
+                return _ask_gemini_routed(model, prompt, work, subject, purpose, required_cap=required_cap,
+                                          media_parts=media_parts, maximum_approved=maximum_approved)
         except GeminiHTTPError as exc:
             if exc.code != 404 or len(tried) >= 3:
                 raise
