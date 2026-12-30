@@ -280,7 +280,7 @@ def context(db, data, root=None, env=None, kural=''):
     import meczup_self  # madde 1: Meczup Atölye'yi, kendini ve kendi kaydını tanır (0 token)
     self_block=meczup_self.prompt_block(db,folder=env.get('folder'),
                                         gemini=bool(env.get('gemini')) or data.get('mode')=='gemini',
-                                        model=env.get('model',''),message=message,work_like=work_like,history=history)
+                                        model=env.get('model',''),message=message,work_like=work_like,history=history,metin=shared)
     import karakter  # C9: konunun adı geçmeyen sözde konuyu model gizli satırla söyler (ek çağrı yok)
     konu='' if work_like else karakter.kural(message,karakter.konusulan(db))
     prompt=(

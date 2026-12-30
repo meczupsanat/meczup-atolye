@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import threading
 import subprocess
 import tempfile
 import textwrap
@@ -1963,8 +1964,13 @@ def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=No
     }
 
 
+GELISIM_KURALI = ("Bu bulgu Atölye'nin kendi gelişimi için ayrıldı. Bulgu yüzünden Atölye'de sahibin göreceği somut bir şey değişmeliyse en sona tek satır ekle: "
+                  "'Sonraki tur önerisi: <Atölye'de ne değişsin, sahibin ne işine yarar; tek cümle, sade Türkçe>'. Bir yazılımın sürüm notu, düzeltmesi ya da iç "
+                  "ayrıntısı öneri değildir; değişecek somut bir şey yoksa bu satırı yazma.")
+
+
 def deep_research_for_room(database, room, topic, *, source_url='', event='', excerpt='', work='', fetcher=None,
-                           free_model_call=None, now=None, stop=None):
+                           free_model_call=None, now=None, stop=None, gelisim=False):
     """L21 (soru 3) · Odada derinleştirme: Meczup'un seçtiği oda bulguyu bir kez derinleştirir.
 
     Kendi bakışı (ücretsiz modelle tek çağrı), gerekirse tek ek kaynak (odanın uzmanlık sözcükleriyle bir arama;
@@ -2009,15 +2015,20 @@ def deep_research_for_room(database, room, topic, *, source_url='', event='', ex
             f"Kaynak: {source_url}\n"
             + (f"Ek kaynak: {studio_automation.plain_text(extra.get('title'))[:160]} — "
                f"{studio_automation.plain_text(extra.get('body'))[:300]} ({extra.get('url')})\n" if extra else '')
+            + (GELISIM_KURALI + "\n" if gelisim else '')
             + ("Piyasaya dair bir öngörün varsa ayrı satırda yaz.\n" + _finance_rule() if is_finance else '')
         )
         try:
             note = str(free_model_call(prompt) or '').strip()[:1200]
         except Exception:
             note = ''
+    import scope_brake
+    note, idea = scope_brake.ayir(note)
     lessons_created = skills_proposed = 0
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        if gelisim and idea:  # Tur 5b (36): kutuya haber değil, Atölye'de ne değişeceği girer
+            scope_brake.capture(db, studio_automation.plain_text(idea.splitlines()[0]), source='Araştırmacı', room=room, agent=agent)
         if note and room == 'finance':
             import finance_desk
             finance_desk.capture(db, note, source='Araştırmacı bulgusu', origin='research', agent=agent)
@@ -2500,7 +2511,7 @@ def tasari_radar_cycle(
                               (now_iso, slots)):
             route = _route_row(db, row['event'])
             queue.append((row['event'], {'title': row['title'], 'url': row['url'], 'body': row['body'], 'published': row['published']},
-                          {'keep': True, 'rooms': route['rooms'], 'note': route['note'], 'work': route['work']}))
+                          {'keep': True, 'rooms': route['rooms'], 'note': route['note'], 'work': route['work'], 'targets': route['targets']}))
     queue.extend(sorted(kept_events, key=lambda k: -(k[2].get('score') or -1)))
 
     routed_count, deep_dives = 0, []
@@ -2517,6 +2528,7 @@ def tasari_radar_cycle(
                 database, target_room, ev['title'], source_url=ev['url'], event=event_id,
                 excerpt=ev.get('body') or '', work=verdict.get('work') or '',
                 fetcher=fetch_fn, free_model_call=free_model_call, now=ref, stop=stop,
+                gelisim='gelisim' in (verdict.get('targets') or []) and target_room == (verdict['rooms'] or ['Tasarı'])[0],
             )
             deep_dives.append(dd)
             signal_findings += int(dd.get('findings') or 0)
@@ -3120,9 +3132,8 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
                    model_call_by_tier=None, root=None, now=None):
     """L21: derinleştirilmiş bulgu gideceği yere iner (ara rapor yok). Paylaşım → tek onay kartı (Meczup sesiyle,
     yeniden süzme yok); iş → ilgili eser yoksa bağımsız çalışma önerisi (eser varsa ders zaten yazıldı);
-    gelişim → Sonraki tur kutusu; fırsat sinyali → Fırsatlar. Model o an cevap vermezse 10 dk sonra yeniden denenir."""
+    gelişim → Esin Atlası (somut öneri derinleştirmede Sonraki tur kutusuna düştü); fırsat sinyali → Fırsatlar. Model o an cevap vermezse 10 dk sonra yeniden denenir."""
     import hashlib
-    import scope_brake
     ref = now or datetime.now(timezone.utc)
     out = {'posts': [], 'pitches': [], 'opportunities': 0}
     if route.get('tried') and datetime.fromisoformat(route['tried']) + DELIVERY_RETRY > ref:
@@ -3185,10 +3196,6 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
             json.dumps(['Dış yayın veya harcama olmadan yalnız iç araştırma/taslak üretir.'], ensure_ascii=False),
             0, pitch['option_a'], pitch['option_b'], 'A', 'pending', '', '', studio.stamp(), ''))
         out['pitches'].append(dict(db.execute('SELECT * FROM trend_project_pitches WHERE id=?', (pid,)).fetchone()))
-    if 'gelisim' in targets:
-        idea = re.sub(r'[.!?…]+\s+', '; ', f"{ev['title']} — {studio.clip(core, 300)}").strip()
-        scope_brake.capture(db, f"{scope_brake.MARKER} {idea}", source='Araştırmacı', work=route['work'], room=room,
-                            agent=route_info['agent'])
     if opportunity:
         out['opportunities'] += _capture_opportunity(db, ev, route_info, route['note'], route['work'], ref)
     state = 'derinlesti' if pending or held else 'teslim'
@@ -3235,7 +3242,25 @@ def _capture_opportunity(db, ev, route_info, reason, work, ref):
         return 0
 
 
-def agenda_research_cycle(
+_GUNDEM_TURU = threading.Lock()
+
+
+def agenda_research_cycle(database, **options):
+    """Aynı anda tek gündem turu: arka plan turu ve elle başlatılan tur aynı haberi iki kez işlemez (ikinci tur birincinin yazdığını
+    görür). Süren tur çok uzarsa bu tur boş döner; bir dakika sonra yenisi gelir."""
+    if not _GUNDEM_TURU.acquire(timeout=GUNDEM_BEKLE):
+        return {'posts_created': 0, 'pitches_created': 0, 'opportunities_created': 0, 'lessons_created': 0, 'skills_proposed': 0,
+                'posts': [], 'pitches': [], 'model_calls': 0, 'model_capped': False}
+    try:
+        return _agenda_research_cycle(database, **options)
+    finally:
+        _GUNDEM_TURU.release()
+
+
+GUNDEM_BEKLE = 120
+
+
+def _agenda_research_cycle(
     database,
     *,
     model_call_by_tier=None,

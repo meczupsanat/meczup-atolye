@@ -67,6 +67,10 @@ def initialize(db):
       );
       CREATE INDEX IF NOT EXISTS app_errors_seen ON app_errors(last_seen);
     ''')
+    columns = {r[1] for r in db.execute('PRAGMA table_info(app_errors)')}
+    for name in ('issue_url', 'told'):  # GitHub'daki işin adresi · Meczup'un haber verdiği sürüm
+        if name not in columns:
+            db.execute(f"ALTER TABLE app_errors ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
     for prefix in _CLIENT_GONE_PREFIXES:
         db.execute("DELETE FROM app_errors WHERE origin='server' AND message LIKE ?", (prefix + '%',))
 
@@ -282,15 +286,84 @@ def listing(db, include_ignored=False):
         return {'items': [], 'open': 0}
     sql = 'SELECT * FROM app_errors' + ('' if include_ignored else " WHERE state!='ignored'")
     items = []
-    for r in db.execute(sql + ' ORDER BY last_seen DESC LIMIT 100'):
+    for r in db.execute(sql + " ORDER BY state='ignored', last_seen DESC LIMIT 100"):
         item = dict(r)
         item['steps'] = json.loads(item['steps'] or '[]')
         item['origin_label'] = ORIGINS.get(item['origin'], item['origin'])
-        item['state_label'] = STATE_LABELS.get(item['state'], item['state'])
+        item['state_label'] = 'GitHub’da' if item['issue_url'] and item['state'] != 'ignored' else STATE_LABELS.get(item['state'], item['state'])
         items.append(item)
     open_count = db.execute("SELECT COUNT(*) FROM app_errors WHERE state='new'").fetchone()[0]
-    return {'items': items, 'open': open_count,
+    return {'items': items, 'open': open_count, 'ignored': db.execute("SELECT COUNT(*) FROM app_errors WHERE state='ignored'").fetchone()[0],
             'note': 'Hatalar kendiliğinden kaydedilir; yazdığın metinler ve eser içerikleri kayda girmez.'}
+
+
+# ------------------------------------------------------------------ Tur 5b: Meczup hatayı bilir ve söyler
+
+TEKRAR = 3  # bu kadar görülen hata tekrarlıyor demektir
+_SINIF = re.compile(r'^\s*[A-Za-z_][\w.]*(?:Error|Exception|Timeout|Exceeded|Warning)\b:?\s*')
+
+
+def adi(row):
+    """Hatanın olduğu yer: "Gece yedeği", "Ekran · Yönetim"."""
+    head = str(row['message']).split(':', 1)[0].strip()
+    if ':' in str(row['message']) and row['origin'] in ('server', 'worker') and not _SINIF.match(head + ':') and len(head) <= 60:
+        return head
+    return ORIGINS.get(row['origin'], row['origin']) + (f" · {row['screen']}" if row['screen'] else '')
+
+
+def sade(row):
+    """Tek satır, sade Türkçe: nerede, ne oldu, kaç kez. Ham sistem metni girmez."""
+    import meczup_self
+    text = str(row['message'])
+    if text.startswith(adi(row) + ':'):
+        text = text.split(':', 1)[1]
+    text = _SINIF.sub('', text).strip()
+    reason = plain(text) if re.search('[çğıöşüÇĞİÖŞÜ]', text) or text and plain(text) != text else ''
+    return f"{adi(row)}: {(reason or 'Atölye’nin kendi yazılım hatası').rstrip('.')} ({row['count']} kez, son {meczup_self.tr_time(row['last_seen'])})."
+
+
+def _kayitlar(db, where, *args):
+    if not _ready(db):
+        return []
+    return db.execute(f"SELECT * FROM app_errors WHERE state!='ignored' AND {where} ORDER BY last_seen DESC LIMIT 20", args).fetchall()
+
+
+def suren(db):
+    """Bu sürümde görülen, yoksayılmamış hatalar (son yedi gün)."""
+    return _kayitlar(db, 'version=? AND last_seen>=?', build_info.VERSION, _once(7))
+
+
+def kalan(db):
+    """Yalnız önceki sürümde görülmüş hatalar (son otuz gün)."""
+    return _kayitlar(db, 'version!=? AND last_seen>=?', build_info.VERSION, _once(30))
+
+
+def _once(days):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+
+
+def haber_ver(db):
+    """Tekrarlayan hatayı Meczup sohbette kendisi söyler: her hata bir sürümde bir kez, birkaçı tek mesajda."""
+    import chain_voice
+    rows = [r for r in suren(db) if r['count'] >= TEKRAR and r['told'] != build_info.VERSION]
+    if not rows or not db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone():
+        return False
+    lines = '\n'.join('- ' + sade(r) for r in rows[:5])
+    said = chain_voice.post(db, 'hata:' + build_info.VERSION + ':' + ','.join(sorted(r['id'] for r in rows)),
+                            f'Atölye’de tekrarlayan bir sorun var, haberin olsun:\n{lines}\n\nAyrıntısı Gelişim’de, Hata kaydı bölümünde.')
+    db.executemany('UPDATE app_errors SET told=? WHERE id=?', [(build_info.VERSION, r['id']) for r in rows])
+    return said
+
+
+def gonderildi(db, identity, url):
+    db.execute('UPDATE app_errors SET issue_url=? WHERE id=?', (url, identity))
+
+
+def gonderilebilir(db, identity):
+    row = db.execute('SELECT issue_url FROM app_errors WHERE id=?', (identity,)).fetchone()
+    if row and row[0]:
+        raise ValueError('Bu hata zaten GitHub’da: ' + row[0])
 
 
 def draft(db, identity):

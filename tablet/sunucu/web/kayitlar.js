@@ -132,12 +132,13 @@ function renderErrorLogSection() {
   const host = element('div', '', 'studio-list');
   wrap.append(host);
   const load = async () => {
-    const data = await api('/api/hata-kaydi');
+    const data = await api('/api/hata-kaydi?all=1');
     const github = await api('/api/github-taslak').catch(() => ({connected:false}));
     if (!wrap.isConnected) return;
     wrap.querySelector('summary').textContent = 'Hata kaydı' + (data.open ? ' · ' + data.open + ' yeni' : '');
     host.replaceChildren(element('p', data.note, 'sub'));
-    if (!data.items.length) host.append(element('p', 'Kayıtlı hata yok.', 'sub'));
+    if (data.items.every(item => item.state === 'ignored')) host.append(element('p', 'Kayıtlı hata yok.', 'sub'));
+    const ignored = data.ignored ? companyDetails('Yoksayılanlar · ' + data.ignored) : null;  // yanlışlıkla yoksayılan buradan geri açılır
     for (const item of data.items) {
       const card = element('article', '', 'studio-record');
       card.append(element('strong', item.message),
@@ -154,18 +155,20 @@ function renderErrorLogSection() {
       });
       card.append(draftBox);
       // D14(f): GitHub bağlıysa taslak tek dokunuşla Issues'a (bu dokunuş sahibin onayı).
-      if (github.connected) actions.append(studioButton('GitHub’a gönder', async () => {
+      if (item.issue_url) card.append(element('p', item.issue_url, 'sub'));
+      else if (github.connected && item.state !== 'ignored') actions.append(studioButton('GitHub’a gönder', async () => {
         const sent = await api('/api/github-taslak', {action: 'send', kind: 'hata', id: item.id});
         notify('GitHub’a gönderildi: #' + sent.number);
-        card.append(element('p', sent.url, 'sub'));
+        await load();
       }));
       actions.append(studioButton(item.state === 'ignored' ? 'Yeniden aç' : 'Yoksay', async () => {
         await api('/api/hata-kaydi-karar', {action: item.state === 'ignored' ? 'reopen' : 'ignore', id: item.id});
         await load();
       }));
       card.append(actions);
-      host.append(card);
+      (item.state === 'ignored' ? ignored : host).append(card);
     }
+    if (ignored) host.append(ignored);
     // L19 (Ö42): GitHub bağlantısı Bağlantılar'da.
     if (!github.connected) host.append(element('p', 'GitHub bağlanırsa taslak tek dokunuşla iş olarak gider (Ayarlar → Bağlantılar).', 'sub'));
   };

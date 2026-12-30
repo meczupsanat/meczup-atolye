@@ -229,6 +229,8 @@ def decisions(db):
     simple = (
         ('character_posts', "state='pending_approval' GROUP BY COALESCE(NULLIF(card,''),id)", 'paylasim', 'Sosyal Medya', "'Paylaşım: ' || title"),
         ('live_comments', "state='pending_approval'", 'yorum', 'Sosyal Medya', "'Yorum yanıtı: ' || substr(body,1,60)"),
+        ('tasks', "state='Onay bekliyor'", 'gorev', 'Meczup', "'Ajan görevi: ' || title"),
+        ('production_quotes', "state='Onay bekliyor'", 'uretim', 'Meczup', "'Üretim onayı: ' || title"),
         ('publication', "status='Onay bekliyor'", 'yayin', 'Sosyal Medya', "'Yayın: ' || title"),
         ('specialist_suggestions', "state='proposed'", 'uzman', 'Meczup', "'Uzman önerisi: ' || suggested_agent"),
         ('trend_project_pitches', "state='pending'", 'arastirma', 'Meczup', "'Araştırma önerisi: ' || title"),
@@ -244,6 +246,11 @@ def decisions(db):
                 add(f"{prefix}:{row['k']}", source, row['t'])
         except Exception:
             continue  # eski şema: o tür sayılmaz, bildirim düşmez
+    if _has(db, 'company_jobs'):  # ekip işinin kendi onayı; zincire bağlı olan zincirin onayıyla kapanır (L7)
+        import onay_sayisi
+        bound = f"AND NOT {onay_sayisi.chain_bound('company_jobs.id')}" if onay_sayisi.ready(db) else ''
+        for row in db.execute(f"SELECT id,room,title FROM company_jobs WHERE state='Onay bekliyor' {bound} ORDER BY created DESC LIMIT 30"):
+            add('ekip:' + row['id'], ROOM_LABELS.get(row['room'], row['room']), 'Oda işi: ' + row['title'])
     try:  # M4: otomasyon önerileri (güven önerileri dahil; anahtar "guven:<birim>" ya da "oto:<kimlik>")
         import owner_actions
         for item in owner_actions.pending(db, 'tablet'):

@@ -698,6 +698,22 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t5_bosta.py`, `test_t5_bagla_kilit.py`, `test_t5_yarim_dokum.py`, `test_t5_oda_ajanlari.py`, `test_t5_betik_yolu.py`, `test_t5_acilan_kapi.py`, `t5_pencere` ve `t5_ekran` tarayıcı senaryoları, `test/araclar.py`.
 **İlgili sonraki iş:** Tur 6 (görünüş ve düzen), sahiple görüntü üzerinden.
 
+## ADR-057 — 2026-12-30 — Meczup'un masası: Bugün'de bekleyen ve aksayan her şey sohbetin önünde
+**Durum:** Kodda (Tur 5b). Tablette ve gerçek Gemini ile denenmedi.
+**Kararı veren:** Sahip (30 Aralık 2026: "Meczup Atölye'nin yöneticisi, oradaki her şeyi eksiksiz bilmek zorunda, ondan habersiz kuş uçmamalı").
+**Bağlam / sorun:** Kartı Meczup yazıp süzüyor, ama sohbette konuşan Meczup'un önüne bu liste konmuyordu: istemde yalnız devrettiği işler vardı. "Bugün'de bekleyen neler var?" denince iki paylaşım kartından haberi yoktu. Bildirimin ve sayacın kaynağı da (`owner_waiting.decisions`) Bugün'ün üç satır türünü saymıyordu. Aynı tabletin hata kaydından üç şey daha çıktı: gündem turu yarıda kalıyordu, hatalar yalnız kayıtta duruyordu, Sonraki tur kutusuna yazılım sürüm haberi doluyordu.
+**Karar:**
+1. **Tek kaynak:** `owner_waiting.decisions` Bugün'ün bütün onay satırlarını taşır (ajan görevi, üretim onayı, oda işi eklendi). Meczup'un istemi bu listeyi her sohbette taşır (`atolye_bilgisi.py`): ne olduğu, kartta ne yazdığı, neden getirdiği. Liste sorusu kayıttan cevaplanır, görüş ve neden modele kalır; hiçbiri dışarıda aranmaz.
+2. **Kapılar satır satır:** korunan eserin hiçbir sözü, kitabın hiçbir dizesi bu yoldan modele gitmez; ortak bağlam kapalıysa ve selamda yalnız başlıklar gider; yorumu yazanın adı gitmez.
+3. **Aksayanlar:** bu sürümde görülen hatalar, duran işler, yayın hataları, gece yedeği ve modelin hâli sade Türkçe. "Bir sorun var mı?" kayıttan cevaplanır. Üç kez görülen hatayı Meczup sohbette kendisi söyler; her hata bir sürümde bir kez.
+4. **Aynı anda tek gündem turu:** arka plan turu ile elle başlatılan tur aynı haberi iki kez işlemez.
+5. **Sonraki tur kutusu** haber değil öneri alır: Araştırmacı'nın bulgusu ancak Atölye'de ne değişeceği tek cümleyle söylenebiliyorsa girer; ek model çağrısı yoktur. Bulgunun kendisi Esin Atlası'nda kalır.
+6. **Hata kaydı:** yoksayılan hata aynı bölümden geri açılır; GitHub'a giden hata ikinci kez iş açmaz.
+**Alternatifler ve nedenleri:** Yalnız soru kalıplarını çoğaltmak yetmezdi: başka söyleyişte yine bilmeden konuşurdu. Ayrı bir "Meczup'a sor" ekranı yeni yük olurdu.
+**Risk ve bedeli:** Sohbet istemi kart sayısıyla uzar (en çok 24 satır, 10'unun içi). Her gönderimi önizleyen kipte, önizlemeden sonra yeni kart düşerse gönderim yeniden onay ister.
+**Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t5b_meczup_bilir.py`, `test_t5b_gundem.py`, `kayitlar` tarayıcı senaryosu.
+**İlgili sonraki iş:** Tur 6 (görünüş ve düzen), sahiple görüntü üzerinden.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

@@ -2021,6 +2021,7 @@ def github_send(data, requester=None):
     kind = studio.field(data, 'kind', 8)
     with database() as db:
         if kind == 'hata':
+            error_log.gonderilebilir(db, studio.field(data, 'id', 32))
             draft = error_log.draft(db, studio.field(data, 'id', 32))
         elif kind == 'kabul':
             listed = acceptance_wizard.drafts(db, studio.field(data, 'session', 32, False) or None)
@@ -2031,6 +2032,9 @@ def github_send(data, requester=None):
         else:
             raise ValueError('Taslak türü hata ya da kabul olmalı.')
     sent = github_issues.send(DB.parent, draft['title'], draft['body'], requester=requester)
+    if kind == 'hata':
+        with database() as db:
+            error_log.gonderildi(db, draft['id'], sent['url'])
     if kind == 'kabul':  # gönderildiyse onaylanmış sayılır
         with database() as db:
             acceptance_wizard.decide_draft(db, {'session': listed['session'], 'step': step, 'action': 'draft_approve'})
@@ -7103,6 +7107,13 @@ def reporting_worker(stop=None):
                                                purpose='Haftalık hafıza özeti')) if API_KEY else None))
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             background_failure('Gündem ve yorum döngüsü', exc, location='reporting_worker')
+        try:  # Tur 5b: tekrarlayan hatayı Meczup kendisi haber verir (0 token)
+            with database() as db:
+                if error_log.suren(db):
+                    db.execute('BEGIN IMMEDIATE')
+                    error_log.haber_ver(db)
+        except sqlite3.Error as exc:
+            background_failure('Hata haberi', exc, location='reporting_worker')
         stop.wait(60)
 
 

@@ -123,9 +123,9 @@ class OneScan(L21Base):
             self.assertEqual(trace[0]['room'], 'Tasarı Odası')  # model Redaktör'ü seçti; şifreleme haberi şairin işi değildir (Tur 2, 10. madde)
             self.assertIn('Geçiş yıllar sürecek', trace[0]['note'])
             self.assertEqual(trace[1]['note'], 'Meczup bu tartışmada söz alabilir.')
-            # Gelişim: Sonraki tur kutusu.
-            idea = db.execute("SELECT * FROM next_round_ideas WHERE source='Araştırmacı'").fetchone()
-            self.assertIn('ses modeli', idea['text'])
+            # Gelişim: Atölye'de ne değişeceği söylenmeyen haber Sonraki tur kutusuna girmez (Tur 5b, ADR-057), Esin Atlası'nda kalır.
+            self.assertIsNone(db.execute("SELECT * FROM next_round_ideas WHERE source='Araştırmacı'").fetchone())
+            self.assertTrue(routes['["gelisim"]']['deep'])
             # İş (eser yok): bağımsız çalışma önerisi, odanın bakışıyla.
             pitch = db.execute('SELECT * FROM trend_project_pitches').fetchone()
             self.assertEqual(pitch['room'], 'finance')

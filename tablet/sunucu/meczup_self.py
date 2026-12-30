@@ -19,6 +19,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
+import atolye_bilgisi
 import model_catalog
 import model_hali
 import workspace_tools as studio
@@ -394,6 +395,7 @@ def rules(work_like=False, room='', lang='tr'):
         'kendiliğinden çalışır, takılırsa sen yeniden denersin, sonuç bu sohbete gelir. "Odanın içini göremiyorum", '
         '"sen istemedikçe çalıştırmam", "takip görevi başlatayım mı" gibi şeyler söyleme; durum sorulursa '
         'buradaki satırla tek cümle söyle.',
+        atolye_bilgisi.KURAL,  # Tur 5b: Bugün'de bekleyenler ve aksayanlar
         'Üretim: Şiir, şarkı sözü, metin, görsel ya da müzik istenirse eseri sohbette kendin yazma; bu iş odaların. '
         'Açık emir zaten odaya gider; emir değilse tek satırla sor (ör. "Yazı Atölyesi\'ne vereyim mi?").',
         ceviri.meczup_language_rule(lang),  # M9-c: cevap dili arayüz diline uyar
@@ -404,12 +406,13 @@ def rules(work_like=False, room='', lang='tr'):
     return lines
 
 
-def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=()):
+def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=(), metin=True):
     """Meczup isteminin "Atölye ve ben" bölümü (sözlük; istem JSON'una girer)."""
     room = likely_room(message) if work_like else ''
     return {'kurallar': rules(work_like, room, ceviri.language(db)),
             'karakter': _safe(lambda: character(db, message, history), {'taban': [t for t, _ in CHARACTER_BASE]}),
             'atölye_yetenek_haritası': capability_map(db, folder, gemini),
+            **_safe(lambda: atolye_bilgisi.istem(db, message, metin), {}),
             'kendi_kaydım': own_record(db, model)}
 
 

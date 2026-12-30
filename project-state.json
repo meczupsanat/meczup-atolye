@@ -21,13 +21,13 @@
     },
     "tests": {
       "counts": {
-        "python": 2263,
+        "python": 2278,
         "browser": 73,
         "ekran": 603,
         "pencere": 46,
         "form": 94
       },
-      "python": "2263 test (CI, tzdata ile); araç (ffmpeg, node, tzdata) olmayan bilgisayarda ilgili denemeler atlanır, CI'da atlanmaz",
+      "python": "2278 test (CI, tzdata ile); araç (ffmpeg, node, tzdata) olmayan bilgisayarda ilgili denemeler atlanır, CI'da atlanmaz",
       "browser": "73 senaryo, gerçek Chrome + Playwright (run_browser.py)",
       "migration": "0.64, 0.83 (test.4 310dfd6, test.1 bee4ebb) ve 0.86-test.2 (1f2f6e9, bce5ef4) → güncel, CI'da; temiz kurulumda 367 tablo (25 Aralık ölçümü)",
       "android": "İmzasız APK her PR'da CI'da (android-unsigned.yml); 0.87-test.3 bütün turlar bitince kurulur",
@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052), Tur 3 (ekran, ADR-053), Tur 4 (Android ve sağlamlık, ADR-054, ADR-055) ve Tur 5 (küçük ama doğru olanlar, ADR-056) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Sıradaki: Tur 6 (görünüş ve düzen), sahiple görüntü üzerinden konuşularak. Bütün turlar bitince imza ve tek sefer kurulum → S29 kabulü.",
+  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052), Tur 3 (ekran, ADR-053), Tur 4 (Android ve sağlamlık, ADR-054, ADR-055), Tur 5 (küçük ama doğru olanlar, ADR-056) ve Tur 5b (tabletin hata kaydından çıkanlar, ADR-057) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Sıradaki: Tur 6 (görünüş ve düzen), sahiple görüntü üzerinden konuşularak. Bütün turlar bitince imza ve tek sefer kurulum → S29 kabulü.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,

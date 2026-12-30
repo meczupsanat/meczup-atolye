@@ -806,8 +806,9 @@ _MODEL_HALI = re.compile(r'\b(?:model\w*|gemini\w*|helium|hydrogen|kota\w*)\b')
 
 def kendimiz(message):
     """Söz Atölye'nin o anki hâlini, onayları ya da az önceki konuşmayı mı soruyor?"""
+    import atolye_bilgisi
     low = work_context.folded(re.sub(r"['’]", '', str(message))).strip()
-    return len(low.split()) <= 9 and bool(_KENDIMIZ.search(low)) and not _BASKASI.search(low)
+    return atolye_bilgisi.soruyor(message) or len(low.split()) <= 9 and bool(_KENDIMIZ.search(low)) and not _BASKASI.search(low)
 
 
 def modeli_soruyor(message):

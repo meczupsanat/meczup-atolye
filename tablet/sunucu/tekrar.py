@@ -215,10 +215,15 @@ _SORAR = re.compile(r'\?\s*$|\b(?:var m[iu]|ne(?:ler)?|hangi\w*|kac\w*|goster\w*
 
 
 def durum(db, message):
-    """"Bekleyen işlerim neler?" → kayıttan cevap; başka söz None."""
+    """"Bekleyen işlerim neler?", "Atölyede bir sorun var mı?" → kayıttan cevap; başka söz None."""
+    import atolye_bilgisi
     low = work_context.folded(message or '')
-    onay = bool(_ONAYLAR.search(low))
-    if len(low.split()) > 9 or not (onay or _ISLER.search(low)) or not _SORAR.search(low):
+    sorun = atolye_bilgisi.sorun_cevabi(db, message)
+    if sorun:
+        return sorun
+    listele = atolye_bilgisi.bekleyeni_listele(message)
+    onay = bool(_ONAYLAR.search(low)) or listele
+    if not listele and (len(low.split()) > 9 or not (onay or _ISLER.search(low)) or not _SORAR.search(low)):
         return None
     import chain_voice
     import meczup_intent

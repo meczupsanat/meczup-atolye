@@ -50,6 +50,13 @@ finally:fx.doCleanups()
   await page.locator('summary').filter({hasText:/^GitHub hata taslağı$/}).click();
   await page.locator('details pre').filter({hasText:/^# /}).waitFor();
   await waitForPageState(page,async()=>(await api('/api/hata-kaydi')).items[0].state==='drafted');
+  // Tur 5b: yanlışlıkla yoksayılan hata aynı yerden geri açılır.
+  await page.getByRole('button',{name:'Yoksay'}).click();
+  await page.locator('summary').filter({hasText:/^Yoksayılanlar · 1$/}).click();
+  await page.getByText('Kayıtlı hata yok.').waitFor();
+  await page.getByRole('button',{name:'Yeniden aç'}).click();
+  await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();
+  assert.equal(await page.locator('summary').filter({hasText:/^Yoksayılanlar/}).count(),0);
   // S28: dokunuşlar sayılır (düğme adı saklanmaz), oda karnesinde "Sahip dokunuşu" satırı görünür.
   await page.evaluate(()=>flushOwnerTouches(false));
   await waitForPageState(page,async()=>(await api('/api/sahip-dokunusu')).total>=4);
