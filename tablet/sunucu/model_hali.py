@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import contextmanager
 
 SURER = 600    # saniye: bundan eski olay "son dakikalar" sayılmaz
 YAVAS = 300    # geç kalan modelden sohbet bu kadar süre sonra yeniden başlar
@@ -17,6 +18,24 @@ ETIKET = {'sure': 'Gemini cevap vermiyor', 'sunucu': 'Gemini cevap vermiyor', 'k
           'ag': 'Gemini’ye ulaşılamıyor · ağ', 'anahtar': 'Gemini isteği kabul etmiyor'}
 _LOCK = threading.Lock()
 _SON = {}      # model → (an, neden; '' = cevap verdi)
+_DENEYEN = [0]  # şu an yedek sırasını yürüten çağrı sayısı
+
+
+@contextmanager
+def deneme(say=True):
+    """Sohbet yedek modelleri sırayla denerken: biri düştü diye "cevap vermiyor" denmez, sıra henüz bitmedi."""
+    with _LOCK:
+        _DENEYEN[0] += bool(say)
+    try:
+        yield
+    finally:
+        with _LOCK:
+            _DENEYEN[0] -= bool(say)
+
+
+def deneniyor():
+    with _LOCK:
+        return _DENEYEN[0] > 0
 
 
 def sifirla():

@@ -1,6 +1,13 @@
 {
  "aciklama": "Yol haritası 23: sahibe görünen sürüm notları. Masa yeni sürümün ilk açılışında 'Bu sürümde ne değişti' penceresini bir kez gösterir. Satırlar sahibin dilinde yazılır: ne değişti, ona ne kazandırdı. Geliştirici ayrıntısı docs/surumler/<sürüm>.md içinde kalır.",
  "surumler": {
+  "0.87-test.4": [
+   "Oda değiştirirken harita artık zıplamıyor; uzun oda açıklaması kendi yerinde kayıyor.",
+   "Kartları elemeni ya da onaylamayı sohbette isteyince Meczup artık bunu iş sanıp ayrıca onay kartı açmıyor; düğmeye yine sen basıyorsun.",
+   "Bir model cevap vermeyip yedeğe geçilirken üstte “cevap vermiyor” yerine “yedek model deneniyor” yazıyor.",
+   "Google ya da X gündemi okunamayınca Bağlantılar’da gerçek nedeni yazıyor; oturum düştüyse “yeniden bağla” diyor.",
+   "Alttaki “Yarım kalan istek” başlığı Bugün açıkken kesilmiyor."
+  ],
   "0.87-test.3": [
    "Gece yedeği artık Drive’a gidiyor; Google bağlantısı koparsa yedek tablette duruyor ve Meczup sana soruyor.",
    "Bir model tıkanınca Meczup da odalar da yedek modele geçiyor, iş durmuyor. Üst çubuk ancak Gemini gerçekten cevap veriyorsa yeşil.",

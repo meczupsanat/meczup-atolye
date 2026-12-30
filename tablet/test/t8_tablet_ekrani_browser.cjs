@@ -1,5 +1,6 @@
 // Oda değiştirirken harita zıplamaz: oda açıklaması sunucudan geç ve uzun gelse de haritanın yeri ve boyu aynı kalır,
 // Meçzup düğümü ve öbür odalar gidip gelmez. Açıklamanın tamamı küçük alanın içinde okunur.
+// Bugün paneli açıkken alttaki "yarım kalan istek" başlığı kesilmez.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
 (async()=>{
@@ -51,6 +52,21 @@ with Atolye() as a:
    assert.equal(await page.locator('#room-about').isVisible(),false);
    assert.deepEqual(errors,[]);await page.close();
   }
-  console.log('Oda geçişi: harita yerinde PASS');
+  for(const [width,height] of [[1176,754],[1307,840]]){
+   const page=await browser.newPage({viewport:{width,height}});page.setDefaultTimeout(15000);
+   await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+   await page.route('**/api/meczup-sohbet?*',async r=>{const res=await r.fetch(),j=await res.json();
+    j.unresolved_requests=[{request_id:'yarim-1',state:'failed',message:'Sence bunlardan hangileri bizim için değerli?'}];await r.fulfill({response:res,json:j});});
+   await page.addInitScript(()=>sessionStorage.setItem('meczup-code','deneme-kodu'));
+   await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
+   await page.locator('#meczup-peek > strong').filter({hasText:'Yarım kalan istek'}).waitFor();
+   await page.locator('#open-today').click();await page.waitForTimeout(600);
+   const kesik=await page.evaluate(()=>{const k=document.getElementById('meczup-peek'),b=k.firstElementChild,d=k.getBoundingClientRect(),r=b.getBoundingClientRect();
+    return {yazi:b.scrollWidth-b.clientWidth,alt:Math.round(k.lastElementChild.getBoundingClientRect().bottom-d.bottom),ust:Math.round(d.top-r.top)};});
+   console.log(width,'başlık',JSON.stringify(kesik));
+   assert.ok(kesik.yazi<=0&&kesik.alt<=0&&kesik.ust<=0,width+': yarım kalan istek başlığı kesiliyor '+JSON.stringify(kesik));
+   await page.close();
+  }
+  console.log('Tablet ekranı: harita yerinde, başlık tam PASS');
  }finally{await browser?.close();fixture.kill();}
 })().catch(e=>{console.error(e);process.exit(1);});

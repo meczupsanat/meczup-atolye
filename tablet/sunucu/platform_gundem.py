@@ -74,13 +74,28 @@ def fetch(platform, token, *, http_call=None):
 
 
 def _reason(exc):
+    from oauth_refresh import ConnectionRequired
     text = str(exc)
+    if isinstance(exc, ConnectionRequired):  # oturum yenilenemedi: cümlesi sahibe yazılmıştır; ağ yoksa hesap suçlanmaz
+        return 'platforma ulaşılamadı; sonra yeniden denenir' if getattr(exc, 'gecici', False) else text[:160]
     if '403' in text or '401' in text:
         return 'hesabın API izni gündemi okumaya yetmiyor; genel gündemle yetiniliyor'
     if '429' in text:
         return 'platformun okuma sınırı doldu; sonra yeniden denenir'
     import error_log
     return error_log.plain(exc)[:160]
+
+
+def _yaz_hata(database, platform, exc, now):
+    """Platformun durum satırına nedeni yazar; tanınmayan hata ayrıca hata kaydına düşer (yoksa nedeni hiç öğrenilemez)."""
+    import error_log
+    reason = _reason(exc)
+    with database() as db:
+        if reason == 'Beklenmeyen bir hata oluştu.':
+            error_log.record_exception(db, exc, location='platform_gundem ' + platform)
+            reason = 'okunamadı; ayrıntısı hata kaydında'
+        _set_state(db, platform, False, reason, now)
+    return reason
 
 
 def _set_state(db, platform, ok, note, now):
@@ -116,9 +131,7 @@ def cycle(database, data_dir, *, http_call=None, now=None, force=False):
                 token, _ = social_accounts.get_valid_token(db, data_dir, provider, connected[provider])
             items = fetch(platform, token, http_call=http_call)
         except Exception as exc:
-            with database() as db:
-                _set_state(db, platform, False, _reason(exc), now)
-            out[platform] = _reason(exc)
+            out[platform] = _yaz_hata(database, platform, exc, now)
             continue
         with database() as db:
             for item in items:

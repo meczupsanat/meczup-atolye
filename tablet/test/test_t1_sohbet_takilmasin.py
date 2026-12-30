@@ -3,6 +3,7 @@
 Gerçek sunucu, taklit model; bekleme süreleri kısaltılır (``ILK_SOZ``), sıra ve davranış aynıdır."""
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -66,6 +67,18 @@ class SohbetTakilmasin(unittest.TestCase):
             self.assertLess(took, 2)  # az önce geç kalan modelden yeniden başlanmaz
             self.assertNotEqual(calls[0]['model'], HELIUM)
             self.assertEqual(a.cubuk()['level'], 'ok')  # bir model cevap veriyor
+
+    def test_yedek_denenirken_cubuk_cevap_vermiyor_demez(self):
+        with Duzen() as a:
+            a.gemini.tepki = lambda model: (8, 200) if model == HELIUM else (3, 200)
+            is_ = threading.Thread(target=a.sohbet)
+            is_.start()
+            # Yedek model çağrıldı (ilk model düştü), henüz cevap vermedi.
+            self.assertTrue(a.bekle(lambda: any(c['model'] == FLASH and '"yeni_mesaj"' in c['prompt'] for c in list(a.gemini.calls)), 15))
+            state = a.cubuk()
+            is_.join(20)
+            self.assertEqual((state['level'], state['label']), ('ok', 'Gemini · yedek model deneniyor'))
+            self.assertEqual(a.cubuk()['label'], 'Gemini bağlı')
 
     def test_hicbiri_cevap_vermezse_kendi_cevaplar_ve_cubuk_yesil_kalmaz(self):
         with Duzen() as a:

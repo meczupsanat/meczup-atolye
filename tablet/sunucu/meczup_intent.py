@@ -62,6 +62,9 @@ WORK_NOUNS = re.compile(
     r'dublaj|ceviri|ozet|aciklama|baslik)\w*')
 _STEM_ANYWHERE = re.compile(r'\b' + _STEMS)
 _QUESTION = re.compile(r'\?|\b(mi|mu|misin|musun|miyiz|muyuz)\b')
+# Bugün'deki kartları elemek ya da onaylamak iş açmaz: o düğmelere yalnız sahip basar (30 Aralık, tablette görüldü).
+_KART_KARARI = re.compile(r'\b(?:elemeyi|eleme\s+yap\w*|kart\w*\s+ele(?:yin)?|onayla(?:yin|r\s+misin(?:iz)?)?|'
+                          r'reddet(?:in)?|reddeder\s+misin(?:iz)?)\b')
 _GREETING = re.compile(r'^(merhaba|selam|gunaydin|iyi (aksamlar|geceler|gunler)|nasilsin|tesekkur\w*|sag ol)\b')
 _SENTENCE = re.compile(r'(?<=[.!?…])\s+|\n+')
 # "İş olarak başlatayım mı?" sorusuna sözlü onay: "evet", "evet başlat", "başlat", "olur", "evet, Eşik".
@@ -106,6 +109,8 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
     folded = work_context.folded(text)
     result = {'kind': 'chat', 'work': '', 'reason': ''}
     if not folded or len(folded) > 4000 or _GREETING.match(folded) and len(folded.split()) <= 4:
+        return result
+    if _KART_KARARI.search(folded) and not WORK_NOUNS.search(folded):
         return result
     sentences = [work_context.folded(s) for s in _sentences(text)] or [folded]
     last = sentences[-1]

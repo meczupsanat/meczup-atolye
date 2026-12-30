@@ -109,7 +109,9 @@ def model_status(db, *, gemini=False, gemini_paid=False, gateways=()):
             label = 'Gemini bağlı · ücretli'
         import model_hali
         down = model_hali.kesinti()  # anahtar kayıtlı diye yeşil kalmaz: son dakikalarda cevap verdi mi?
-        if down:
+        if down and model_hali.deneniyor():
+            label = 'Gemini · yedek model deneniyor'
+        elif down:
             label, level = model_hali.ETIKET[down['neden']], 'warn'
     elif connected:
         label, level = names.get(connected[0]['provider'], connected[0]['provider']) + ' bağlı', 'ok'
