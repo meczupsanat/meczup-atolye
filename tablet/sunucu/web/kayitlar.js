@@ -80,10 +80,19 @@ function renderNextRoundSection() {
     const fresh = data.counts.new || 0;
     wrap.querySelector('summary').textContent = 'Sonraki tur · özellik önerileri' + (fresh ? ' · ' + fresh + ' yeni' : '');
     host.replaceChildren(element('p', data.note, 'sub'));
+    if (data.eski_kapatilan) {
+      const back = element('div', '', 'studio-actions');
+      back.append(studioButton('Geri getir', async () => {
+        await api('/api/sonraki-tur', {action: 'eskileri-geri'});
+        await load();
+      }));
+      host.append(element('p', data.eski_kapatilan + ' eski kayıt kapatıldı: öneri değil, haber ve yorumuydu.', 'sub'), back);
+    }
     const list = element('ul', '', 'next-round-list');
     for (const item of data.items.filter(i => i.state !== 'dismissed')) {
       const row = element('li', '', 'studio-record');
-      const origin = [item.source, item.room, item.agent, item.work_title].filter(Boolean).join(' · ');
+      const room = roomNames[item.room] || item.room;
+      const origin = [...new Set([item.source, room, item.agent, item.work_title].filter(Boolean))].join(' · ');
       // Yol haritası 28: ayın paketindeki öneri ve GitHub'a giden iş satırında görünür.
       const packaged = data.package && item.package === data.package ? 'Bu ayın paketinde · ' : '';
       const issue = item.issue_url ? ' · GitHub’da iş: ' + item.issue_url.replace('https://github.com/', '') : '';

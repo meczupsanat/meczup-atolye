@@ -225,7 +225,8 @@ class FakeGemini:
                 if outer.haber and 'Bulgular:' in prompt:
                     found = [(int(n), outer.haber(t)) for n, t in re.findall(r'^(\d+)\. Başlık: (.+?) \|', prompt, re.M)]
                     text = json.dumps({'items': [{'no': n, 'alaka': 8 if to else 1, 'keep': bool(to), 'rooms': ['Tasarı'], 'hedef': to,
-                                                  'eser': '', 'note': 'Gündemde konuşuluyor.'} for n, to in found]}, ensure_ascii=False)
+                                                  'eser': '', 'note': 'Gündemde konuşuluyor.',
+                                                  'oneri': 'Bu yöntem Atölye’de denensin.' if 'gelisim' in to else ''} for n, to in found]}, ensure_ascii=False)
                 elif outer.haber and '"social_copy"' in prompt:
                     text = json.dumps({'social_copy': 'Bugün bunu konuşuyoruz.', 'tasari_frame': 'Kısa düşünce.', 'kurgu_angle': 'Metin.'}, ensure_ascii=False)
                 elif outer.haber and '"option_a"' in prompt:

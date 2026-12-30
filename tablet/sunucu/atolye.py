@@ -693,6 +693,7 @@ def initialize():
         esin_kaynaklari.initialize(db)
         development_register.initialize(db)
         scope_brake.initialize(db)
+        scope_brake.eskileri_kapat(db)
         error_log.initialize(db)
         arayuz_turu.initialize(db)
         kart_gorunum.initialize(db)

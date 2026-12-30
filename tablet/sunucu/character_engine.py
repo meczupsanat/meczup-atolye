@@ -1964,13 +1964,13 @@ def scan_room_open_research(database, *, rooms=None, room='', rooms_per_cycle=No
     }
 
 
-GELISIM_KURALI = ("Bu bulgu Atölye'nin kendi gelişimi için ayrıldı. Bulgu yüzünden Atölye'de sahibin göreceği somut bir şey değişmeliyse en sona tek satır ekle: "
-                  "'Sonraki tur önerisi: <Atölye'de ne değişsin, sahibin ne işine yarar; tek cümle, sade Türkçe>'. Bir yazılımın sürüm notu, düzeltmesi ya da iç "
-                  "ayrıntısı öneri değildir; değişecek somut bir şey yoksa bu satırı yazma.")
+GELISIM_KURALI = ("gelisim yalnız bu bulgu yüzünden Atölye'de sahibin göreceği somut bir şey değişmeliyse yazılır; o zaman 'oneri' alanına "
+                  "ne değişsin ve sahibin ne işine yarar, tek sade Türkçe cümleyle yaz. Siyasetçi sözü, yerel sanayi ya da kurs haberi, bir "
+                  "yazılımın sürüm notu, düzeltmesi ya da iç ayrıntısı gelisim değildir; değişecek somut bir şey yoksa gelisim yazma, 'oneri' boş kalsın.")
 
 
 def deep_research_for_room(database, room, topic, *, source_url='', event='', excerpt='', work='', fetcher=None,
-                           free_model_call=None, now=None, stop=None, gelisim=False):
+                           free_model_call=None, now=None, stop=None):
     """L21 (soru 3) · Odada derinleştirme: Meczup'un seçtiği oda bulguyu bir kez derinleştirir.
 
     Kendi bakışı (ücretsiz modelle tek çağrı), gerekirse tek ek kaynak (odanın uzmanlık sözcükleriyle bir arama;
@@ -2009,13 +2009,13 @@ def deep_research_for_room(database, room, topic, *, source_url='', event='', ex
         is_finance = room == 'finance'
         prompt = (
             f"Sen Meczup Atölye'nin {agent} uzmanısın ({_room_display_name(room)}). Meczup bu bulguyu sana verdi; "
-            "kendi alanından bir kez derinleştir: 2–3 cümle, senin bakışın (ne anlama geliyor, Atölye neyi kullanabilir). "
+            "kendi alanından bir kez derinleştir: 2–3 cümle, senin bakışın (ne anlama geliyor). Atölye'nin kullanacağı somut bir şey "
+            "yoksa Atölye'den söz etme; kullanım uydurma, uzatma. "
             "Ek kaynak verildiyse yalnız oradan doğrulanan bilgiyi kat. Hiçbir olgu uydurma; Türkçe yaz.\n"
             f"Bulgu: {studio_automation.plain_text(topic)[:200]}\nÖzet: {studio_automation.plain_text(excerpt)[:400]}\n"
             f"Kaynak: {source_url}\n"
             + (f"Ek kaynak: {studio_automation.plain_text(extra.get('title'))[:160]} — "
                f"{studio_automation.plain_text(extra.get('body'))[:300]} ({extra.get('url')})\n" if extra else '')
-            + (GELISIM_KURALI + "\n" if gelisim else '')
             + ("Piyasaya dair bir öngörün varsa ayrı satırda yaz.\n" + _finance_rule() if is_finance else '')
         )
         try:
@@ -2023,12 +2023,10 @@ def deep_research_for_room(database, room, topic, *, source_url='', event='', ex
         except Exception:
             note = ''
     import scope_brake
-    note, idea = scope_brake.ayir(note)
+    note = scope_brake.ayir(note)[0]  # öneri burada istenmez; model yine yazarsa metinde kalmaz
     lessons_created = skills_proposed = 0
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        if gelisim and idea:  # Tur 5b (36): kutuya haber değil, Atölye'de ne değişeceği girer
-            scope_brake.capture(db, studio_automation.plain_text(idea.splitlines()[0]), source='Araştırmacı', room=room, agent=agent)
         if note and room == 'finance':
             import finance_desk
             finance_desk.capture(db, note, source='Araştırmacı bulgusu', origin='research', agent=agent)
@@ -2275,12 +2273,12 @@ def _meczup_filter_radar_batch(db, events, *, free_model_call=None):
         "nereye gideceğini 'hedef' listesinde yaz: is = açık bir işe ya da odanın kendi işine yarar; "
         "paylasim = Meczup bu gündemde kendi sesiyle söz alabilir; gelisim = Atölye'nin kendisi için yeni araç, model, "
         "yöntem ya da servis; beceri = bir ajanın becerisini geliştirir. Bir işe yarıyorsa 'eser' alanına o işin adını "
-        "aynen yaz. Alakasız gürültüyse keep=false yaz.\n" + RELEVANCE_RULE + "\n" + ret_dersi.istem(db) +
+        "aynen yaz. Alakasız gürültüyse keep=false yaz.\n" + GELISIM_KURALI + "\n" + RELEVANCE_RULE + "\n" + ret_dersi.istem(db) +
         f"Geçerli oda anahtarları: {valid_keys}\n"
         f"Açık işler ve hedefler: {topic_line}." + (f" İlkeler: {principles}." if principles else '') + "\n"
         "Odayı haberin konusu seçtirir: savaş, afet, siyaset, toplum ve hiçbir odanın işi olmayan genel gündem Tasarı'nındır.\n"
         'YALNIZCA geçerli JSON döndür: {"items":[{"no":1,"alaka":7,"keep":true,"rooms":["oda anahtarı"],'
-        '"hedef":["paylasim"],"eser":"","note":"1 cümle Türkçe gerekçe"}]}\n'
+        '"hedef":["paylasim"],"eser":"","oneri":"","note":"1 cümle Türkçe gerekçe"}]}\n'
         "Bulgular:\n" + lines
     )
     try:
@@ -2312,11 +2310,18 @@ def _meczup_filter_radar_batch(db, events, *, free_model_call=None):
         if work and 'is' not in targets:
             targets.insert(0, 'is')
         rooms = list(dict.fromkeys(rooms))[:2] or verdicts[i]['rooms'][:2]
+        oneri = _oneri(item.get('oneri')) if 'gelisim' in targets else ''
+        if 'gelisim' in targets and not oneri:  # Atölye'de ne değişeceği söylenemedi: ne çağrı ne kayıt
+            targets.remove('gelisim')
+            if not targets:
+                verdicts[i] = {'keep': False, 'rooms': [], 'score': score, 'reviewed': True, 'targets': [], 'work': '',
+                               'note': 'Atölye’de değişecek somut bir şey söylenmedi.'}
+                continue
         if targets == ['paylasim']:  # yalnız gündem: işi olmayan uzman haberi hazırlamaz
             rooms = haber_odasi(f"{events[i]['title']} {str(events[i]['body'])[:600]}", rooms)
         verdicts[i] = {'keep': True, 'score': score, 'reviewed': True,
                        'rooms': rooms,
-                       'targets': targets or ['is'], 'work': work,
+                       'targets': targets or ['is'], 'work': work, 'oneri': oneri,
                        'note': note or verdicts[i]['note']}
     return verdicts
 
@@ -2378,6 +2383,14 @@ def _collect_radar_items(database, cfg, fetch_fn, ref, now_iso, stop=None):
 
 DEEPEN_PER_TURN = 2          # bir turda derinleştirilen bulgu (kota penceresinde daha çok)
 DEEPEN_IN_QUOTA_WINDOW = 6   # L5 kota saati: kalan kotayla, yenilenmeden önce
+
+
+def _oneri(value):
+    """Toplu okumanın gelişim cümlesi: tek satır; "yok" gibi boş cevaplar öneri sayılmaz."""
+    import studio_automation
+    text = studio_automation.plain_text(value or '')
+    text = re.sub(r'[.!?…]+\s+', '; ', text)  # kutu cümle cümle okur: tek kayıt kalsın
+    return studio.clip(text, 300) if len(text) >= 12 else ''
 
 
 def _route_row(db, event):
@@ -2465,6 +2478,7 @@ def tasari_radar_cycle(
     batch = fresh_items[:RADAR_BATCH_MAX]
     verdicts = []
     kept_events = []  # (event_id, item, verdict)
+    hazir = 0  # toplu okumada biten gelişim bulguları: odaya ayrıca sorulmaz
     if batch and not (stop is not None and stop.is_set()):
         for ev in batch:  # etiketin adı tek başına bir şey söylemez: Meczup süzmeden önce ne konuşulduğuna bakar
             if ev.get('platform'):
@@ -2500,6 +2514,19 @@ def tasari_radar_cycle(
                     # Tek karar: Meczup okudu ve "işine yarar" dedi; gündem döngüsü yeniden süzmez.
                     studio_automation.record_read(db, saved[0], True, True, verdict['note'], now_iso)
                     _save_route(db, saved[0], verdict, ev.get('platform', ''), now_iso)
+                if verdict.get('oneri'):  # Tur 5b (36): kutuya haber değil, Atölye'de ne değişeceği girer
+                    import scope_brake
+                    scope_brake.capture(db, f"{scope_brake.MARKER} {verdict['oneri']}", source='Araştırmacı',
+                                        room=(verdict['rooms'] or ['Tasarı'])[0])
+                    if verdict['targets'] == ['gelisim']:
+                        db.execute("UPDATE research_routes SET deep=?, state='derinlesti' WHERE event=? AND state='bekliyor'",
+                                   (verdict['oneri'], saved[0]))
+                        record_radar_log(db, source_kind='tasari_radar', source_room='Tasarı', headline=ev['title'], url=ev['url'],
+                                         meczup_verdict='routed', meczup_note=verdict['note'], target_rooms=verdict['rooms'],
+                                         now_iso=now_iso)
+                        db.execute('UPDATE tasari_radar_state SET routed_count=routed_count+1, updated=? WHERE id=1', (now_iso,))
+                        hazir += 1
+                        continue
                 kept_events.append((saved[0], ev, verdict))
 
     # Derinleştirme sırası: önce önceki turlardan bekleyenler, sonra bu turun en ilgilileri (puansızlar sonda).
@@ -2514,7 +2541,7 @@ def tasari_radar_cycle(
                           {'keep': True, 'rooms': route['rooms'], 'note': route['note'], 'work': route['work'], 'targets': route['targets']}))
     queue.extend(sorted(kept_events, key=lambda k: -(k[2].get('score') or -1)))
 
-    routed_count, deep_dives = 0, []
+    routed_count, deep_dives = hazir, []
     for event_id, ev, verdict in queue[:slots]:
         if stop is not None and stop.is_set():
             break
@@ -2528,7 +2555,6 @@ def tasari_radar_cycle(
                 database, target_room, ev['title'], source_url=ev['url'], event=event_id,
                 excerpt=ev.get('body') or '', work=verdict.get('work') or '',
                 fetcher=fetch_fn, free_model_call=free_model_call, now=ref, stop=stop,
-                gelisim='gelisim' in (verdict.get('targets') or []) and target_room == (verdict['rooms'] or ['Tasarı'])[0],
             )
             deep_dives.append(dd)
             signal_findings += int(dd.get('findings') or 0)
@@ -3132,7 +3158,7 @@ def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_mo
                    model_call_by_tier=None, root=None, now=None):
     """L21: derinleştirilmiş bulgu gideceği yere iner (ara rapor yok). Paylaşım → tek onay kartı (Meczup sesiyle,
     yeniden süzme yok); iş → ilgili eser yoksa bağımsız çalışma önerisi (eser varsa ders zaten yazıldı);
-    gelişim → Esin Atlası (somut öneri derinleştirmede Sonraki tur kutusuna düştü); fırsat sinyali → Fırsatlar. Model o an cevap vermezse 10 dk sonra yeniden denenir."""
+    gelişim → Esin Atlası (somut öneri toplu okumada Sonraki tur kutusuna düştü); fırsat sinyali → Fırsatlar. Model o an cevap vermezse 10 dk sonra yeniden denenir."""
     import hashlib
     ref = now or datetime.now(timezone.utc)
     out = {'posts': [], 'pitches': [], 'opportunities': 0}

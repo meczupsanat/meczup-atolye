@@ -142,6 +142,26 @@ def capture_answers(db, answers, *, source, work='', room=''):
             capture(db, item.get('text', ''), source=source, work=work, room=room, agent=item.get('agent', ''))
 
 
+def eskileri_kapat(db):
+    """30 Aralık: 0.87-test.2'ye kadar Araştırmacı "haber başlığı — oda yorumu" yazısını öneri diye kutuya koyuyordu.
+    Karar verilmemiş olanlar bir kez kapanır; `decided` alanındaki işaret kutudan geri getirmeyi sağlar."""
+    import room_files
+    if not _ready(db):
+        return 0
+    oda = re.compile(' — (?:' + '|'.join(map(re.escape, room_files.ROOM_NAMES.values())) + '): ')
+    ids = []
+    for row in db.execute("SELECT id, text FROM next_round_ideas WHERE source='Araştırmacı' AND state='new' AND decided=''"):
+        baslik, ayrac, gerisi = row['text'].partition(' — ')
+        if ayrac and (oda.search(row['text']) or gerisi.startswith(baslik.rstrip(' .;!?…')[:60])):
+            ids.append(row['id'])
+    db.executemany("UPDATE next_round_ideas SET state='dismissed', previous_state='new', decided=? WHERE id=?",
+                   [(ESKI + studio.stamp(), i) for i in ids])
+    return len(ids)
+
+
+ESKI = 'eski:'
+
+
 def listing(db, state=''):
     if not _ready(db):
         return {'items': [], 'counts': {}, 'labels': STATE_LABELS}
@@ -159,14 +179,19 @@ def listing(db, state=''):
     for item in items:
         item['state_label'] = STATE_LABELS.get(item['state'], item['state'])
     package = current_package(db) or {}
-    return {'items': items, 'counts': counts, 'labels': STATE_LABELS, 'package': package.get('id', ''),
+    eski = db.execute("SELECT COUNT(*) FROM next_round_ideas WHERE state='dismissed' AND decided LIKE ?", (ESKI + '%',)).fetchone()[0]
+    return {'eski_kapatilan': eski, 'items': items, 'counts': counts, 'labels': STATE_LABELS, 'package': package.get('id', ''),
             'note': 'Son hal listesi yalnız senin kararınla değişir; buradaki öneriler iş başlatmaz. '
                     'Seçtiğini GitHub’a iş olarak gönderebilirsin.'}
 
 
 def decide(db, data):
-    identity = studio.field(data, 'id', 32)
     action = studio.field(data, 'action', 16)
+    if action == 'eskileri-geri':
+        count = db.execute("UPDATE next_round_ideas SET state='new', previous_state='', decided=? "
+                           "WHERE state='dismissed' AND decided LIKE ?", (studio.stamp(), ESKI + '%')).rowcount
+        return {'count': count}
+    identity = studio.field(data, 'id', 32)
     row = db.execute('SELECT state, previous_state FROM next_round_ideas WHERE id=?', (identity,)).fetchone()
     if not row:
         raise ValueError('Öneri bulunamadı.')

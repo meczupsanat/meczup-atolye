@@ -9,7 +9,9 @@ import test_workflow_operations as fixtures
 import atolye,scope_brake
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 with atolye.database() as db:
- scope_brake.capture(db,'Sonraki tur önerisi: Telefon ekranına sesli özet eklensin.',source='Meczup')
+ scope_brake.capture(db,'Sonraki tur önerisi: Telefon ekranına sesli özet eklensin.',source='Meczup',room='analysis',agent='Meczup')
+ scope_brake.capture(db,'Sonraki tur önerisi: Eski bir haber — Tasarı Odası: uzun yorum',source='Araştırmacı')
+ assert scope_brake.eskileri_kapat(db)==1
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN}),flush=True)
@@ -44,6 +46,13 @@ finally:fx.doCleanups()
   await row.getByText(/Sonraki turda · Meczup/).waitFor();
   await row.getByRole('button',{name:'Geri al'}).click();
   await row.getByText(/Yeni · Meczup/).waitFor();
+  // Satırda iç kod değil odanın adı yazar; aynı ad iki kez yazılmaz.
+  await row.getByText('Yeni · Meczup · Analiz Masası',{exact:true}).waitFor();
+  // Eski biçimli kayıt kapalı gelir; sahibi tek dokunuşla geri getirebilir.
+  await page.getByText('1 eski kayıt kapatıldı: öneri değil, haber ve yorumuydu.').waitFor();
+  await page.getByRole('button',{name:'Geri getir'}).click();
+  await page.locator('.next-round-list li').filter({hasText:'Eski bir haber'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Geri getir'}).count(),0);
   // S20 kartı / M17-c6: taslak düğmesi yok; bölüm açılınca taslak kendisi yazılır.
   await page.locator('summary').filter({hasText:/^Hata kaydı/}).click();
   await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();

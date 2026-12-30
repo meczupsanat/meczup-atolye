@@ -60,7 +60,8 @@ class EsinTests(M5Base):
             prompts.append(prompt)
             if 'baş koordinatörü' in prompt:
                 return json.dumps({'items': [{'no': 1, 'alaka': 8, 'keep': keep, 'rooms': ['Tasarı'], 'hedef': ['gelisim'],
-                                              'note': 'Yarıda kalan işi sürdürme yöntemi.'}]}, ensure_ascii=False)
+                                              'note': 'Yarıda kalan işi sürdürme yöntemi.',
+                                              'oneri': 'Onay bekleyen işte aynı yöntem denensin.'}]}, ensure_ascii=False)
             return json.dumps({'note': 'Onay bekleyen işte aynı yöntem denenebilir.'}, ensure_ascii=False)
         character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=self.fetch, free_model_call=model, now=NOW)
         return prompts
