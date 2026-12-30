@@ -1273,7 +1273,10 @@ function selectAgent(name, selected) {
 // L20 (Ö25): oda ekranı odanın işini, elindeki işi ve Araştırmacı'nın odaya verdiği son bulguları söyler.
 async function renderRoomAbout(key) {
   const box = byId('room-about');
-  box.hidden = true;
+  // Açıklamanın yeri sabittir: cevap beklenirken kalkıp geri gelirse harita her oda değişiminde zıplar.
+  box.hidden = key === 'Meczup';
+  box.replaceChildren();
+  box.scrollTop = 0;
   if (key === 'Meczup' || !connected) return;
   const card = await api(queryPath('/api/oda-kart', {room:key}));
   if (selectedRoom !== key) return;

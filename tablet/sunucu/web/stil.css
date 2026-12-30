@@ -2463,7 +2463,7 @@ body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-too
 }
 
 /* L20 (Ö25): oda ekranının ve ajan kartının ilk sözü ne iş yaptığı. */
-.room-about { padding: 0 .75rem .35rem; font-size: .88rem; line-height: 1.5; color: #cbd5dc; }
+.room-about { flex: none; height: 2.76rem; margin-bottom: .35rem; overflow-y: auto; overscroll-behavior: contain; padding: 0 .75rem; font-size: .88rem; line-height: 1.5; color: #cbd5dc; }
 .room-about[hidden] { display: none; }
 .room-about p { margin: 0; }
 .room-about .room-does, .agent-bubble .agent-does { color: var(--text); font-size: .92rem; }
