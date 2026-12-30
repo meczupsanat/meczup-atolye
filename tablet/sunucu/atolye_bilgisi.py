@@ -20,6 +20,8 @@ HARF = 260    # bir metinden en çok (sorulunca iki katı)
 KURAL = ("Masan: 'bugünde_bekleyenler' sahibin Bugün sayfasında onayını bekleyen her şeydir ve hepsi senin denetiminden geçip oraya düştü: odalar hazırladı, sen "
          "okudun, sahibe sen getirdin. Sorulursa buradan söyle: ne olduğunu, ne yazdığını, neden getirdiğini. \"Göremiyorum\", \"haberim yok\", \"erişimim yok\" "
          "deme. Burada olmayan bir şeyi bekliyor gibi anlatma. Onayı sen veremezsin; karar sahibin kartındadır. "
+         "'takvimdekiler' sahibin onayladığı, yayına girmeyi bekleyen paylaşımlardır; metinleri ve saatleri elindedir, metni sahipten isteme. Sahip "
+         "\"takvimdeki … paylaşımını geri al / yarın 9'a al / kısalt\" derse Atölye yapar; sen yaptım deme. "
          "'aksayanlar' Atölye'de o an çalışmayan işlerdir; sorulursa ya da konu oysa düz söyle, başka zaman açma.")
 
 
@@ -223,8 +225,11 @@ def sorun_cevabi(db, message):
 
 
 def istem(db, message='', metin=True):
-    """Meczup isteminin iki bölümü."""
-    return {'bugünde_bekleyenler': bekleyenler(db, message, metin), 'aksayanlar': aksayanlar(db)}
+    """Meczup isteminin bölümleri."""
+    import autonomy_policy
+    import takvim_sohbet
+    planned = takvim_sohbet.istem(db, lambda body, work: '' if not metin else KORUNUYOR if work and autonomy_policy.text_protected(db, work) else _kes(db, body, HARF))
+    return {'bugünde_bekleyenler': bekleyenler(db, message, metin), **({'takvimdekiler': planned} if planned else {}), 'aksayanlar': aksayanlar(db)}
 
 
 def soruyor(message):

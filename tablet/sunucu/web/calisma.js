@@ -1560,7 +1560,8 @@ async function showPublication(draft = {}, selectedId = '') {
       if (item.reconciliation_note && item.reconciliation_note !== item.result) card.append(element('p', item.reconciliation_note, 'sub'));
       const actions = element('div', '', 'studio-row');
       const act = async (action, url = '', confirmed = false) => {
-        await api('/api/yayin-karar', {id:item.id, action, url, confirmed});
+        const done = await api('/api/yayin-karar', {id:item.id, action, url, confirmed});
+        if (done.mesaj) notify(done.mesaj);
         if (isPhone) refresh();
         renderList(await api(publicationPath));
       };
@@ -1588,7 +1589,8 @@ async function showPublication(draft = {}, selectedId = '') {
         } else actions.append(element('p', 'Onaylanan hesabı ana cihazda yeniden bağla.'));
       }
       if (['Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada'].includes(item.status) ||
-          (item.mode === 'instagram_reel' && item.status === 'Platform işliyor')) actions.append(studioButton('İptal et', () => act('cancel')));
+          (item.mode === 'instagram_reel' && item.status === 'Platform işliyor')) actions.append(studioButton(
+          item.status === 'Onay bekliyor' ? 'İptal et' : 'Onayı geri al', () => act('cancel')));  // K7: metni kaybolmaz, onaya döner
       if (!isPhone && ['Teslim durumu belirsiz', 'YouTube yüklemesi doğrulanmadı'].includes(item.status)) {
         // M3b-3: dört alanlı form (sonuç seçimi, bağlantı, not, onay kutusu) yerine iki dokunuş.
         // Dokunuşun kendisi sahibin teyidi; not Atölye'nin kaydı. Bağlantı yalnız "Buldum"da (TikTok taslağında isteğe bağlı).

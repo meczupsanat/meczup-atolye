@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 
 import anlama
 import chain_keeper
 import platform_metni
+import takvim_sohbet
 import work_context
 import workspace_tools as studio
 import yayin_plani
@@ -68,7 +69,7 @@ def _emirce(message):
     """"çıkarır mısın?", "gösterebilir misin?" → "çıkar", "göster": rica da istektir. Onay vermez, yalnız kartı gösterir."""
     text = str(message or '').strip()
     low = anlama.kucuk(text)
-    ask = _KIBAR.search(low)
+    ask = None if re.search(r'[ıiuü]yor m[ıiuü]s', low) else _KIBAR.search(low)  # "görebiliyor musun?" soru, "gösterir misin?" rica
     return text[:ask.start()] + ask.group(1) if ask and len(low) == len(text) else text
 
 
@@ -148,12 +149,15 @@ def oku(db, message, conversation='meczup'):
     words = anlama.kelimeler(said)
     noun = [i for i, (w, _, _, _) in enumerate(words) if _ad(w) and not _tamlama(words, i)]
     if last:
-        act = _cevap(db, last, text, said, aynen, cards, words, noun, conversation)
+        options = json.loads(last['adaylar'])
+        act = takvim_sohbet.cevap(db, last, text, options, conversation) if options and options[0]['run'].startswith('takvim:') \
+            else _cevap(db, last, text, said, aynen, cards, words, noun, conversation)
         if act:
             return act
-    if not cards:
-        return None
     hits, spans = _adi(words, cards)
+    act = None if aynen else takvim_sohbet.oku(db, text, words, noun, conversation, bool(hits or cards and noun and all(_niteleyen(words, i) for i in noun)))  # K7
+    if act or not cards:
+        return act
     if hits and not noun and (_isin_adi(db, text, conversation) or len(spans) < 2 and not platform_metni.platformlar(said)):
         return None  # "paylaşım" denmedi: aynı adla bir iş de var ya da haberin yalnız bir kelimesi geçiyor
     if not hits and not noun:  # "Threads'i çıkar": gösterilmiş bir iş metni yoksa, o yeri taşıyan bekleyen karta
@@ -380,6 +384,8 @@ def uygula(database, act, *, decide_post, model_call=None, root=None):
 
 def _uygula(db, act, arac):
     op = act['op']
+    if op.startswith('takvim:'):
+        return takvim_sohbet.uygula(db, act, arac)
     if op in ('hangisi', 'yok'):
         names = [f"“{c['etiket']}” ({', '.join(c['platforms'])})" for c in act['kartlar'][:anlama.COK]]
         if op == 'hangisi':
@@ -387,7 +393,7 @@ def _uygula(db, act, arac):
         _yaz(db, act, 'hangisi', [_secenek(c) for c in act['kartlar'][:anlama.COK]]) if op == 'hangisi' else None
         if op == 'yok':
             return f"“{act['ad']}” diye bekleyen bir paylaşım bulamadım, bir şeye dokunmadım. Bekleyenler: {'; '.join(names)}."
-        head = f"{len(act['kartlar'])} paylaşım onay bekliyor: " if act['istek'] == 'göster' else 'Hangi paylaşım: '
+        head = f"{len(act['kartlar'])} paylaşım takvimde: " if act['istek'].startswith('takvim:') else f"{len(act['kartlar'])} paylaşım onay bekliyor: " if act['istek'] == 'göster' else 'Hangi paylaşım: '
         return head + ', '.join(names[:-1]) + (' ve ' if act['istek'] == 'göster' else ' mı, yoksa ') + names[-1] + (
             '. Hangisini göstereyim?' if act['istek'] == 'göster' else ' mı?')
     if op == 'bırak':
@@ -437,7 +443,13 @@ def _uygula(db, act, arac):
             return _goster(db, act, card['id'], 'Gösterdiğimden beri değişti, son hâline bir daha bak.')
         return _onayla(db, act, arac)
     if op == 'zaman':
-        return _goster(db, act, card['id'], 'Yayın saatini sohbetten değiştiremiyorum; onu Bugün’deki karttan seçebilirsin.')
+        import yayin_vakti  # K2
+        when, ask, _ = yayin_vakti.oku(act['message'], card['title'])
+        if not when:
+            return _goster(db, act, card['id'], ask or 'Yayın saatini anlamadım; “yarın akşam 8’de” gibi söyle.')
+        db.executemany('UPDATE character_posts SET scheduled_for=? WHERE id=?', [
+            (when.astimezone(timezone.utc).isoformat(timespec='microseconds'), p['id']) for p in card['posts']])
+        return _goster(db, act, card['id'], 'Saatini not ettim.')
     return _goster(db, act, card['id'])  # 'göster' ve henüz gösterilmemiş karta "paylaş"
 
 

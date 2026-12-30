@@ -20,6 +20,7 @@ _BICIM = {
     'bucuk': re.compile(r"\b(?:saat\s+)?([01]?\d|2[0-3]|" + '|'.join(w for w in _SAYI if w != 'sifir') + r")\s+bucuk(?:ta|a)?\b"),
     'saat': re.compile(r"\bsaat\s+([01]?\d|2[0-3]|" + '|'.join(_SAYI) + r")(?:" + _EK + r"|\b)"),
     'ekli': re.compile(r"\b([01]?\d|2[0-3])\s?['’]?[dt][ae]\b(?!\s+(?:\d|bir\b))"),
+    'yonelme': re.compile(r"\b(?:saat\s+)?([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s?['’]?y?[ae]\s+(?:al|ertele|kaydir|tasi|cek|koy|kur|ayarla)\w*"),
     'sozle': re.compile(r"\b(bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|on bir|on iki)(?:[dt]e|[dt]a)\b"),
 }
 _SURE = re.compile(r"\b(\d{1,3}|yarim|bir|iki|uc|dort|bes|alti|on|on bes|yirmi|otuz)\s+(saat|dakika|dk|gun)\s+sonra\b")
@@ -82,7 +83,7 @@ def oku(text, ad='', now=None, *, serbest=False):
         low = low[:tarih.start()] + ' ' * (tarih.end() - tarih.start()) + low[tarih.end():]  # "5 Ocak'ta" beşte değildir
     saat = next(((k, m) for k, rx in _BICIM.items() for m in [rx.search(low)] if m), None)
     if not saat and serbest:
-        found = re.search(r'\b([01]?\d|2[0-3])[\s.!]*$', low)
+        found = re.search(r"\b([01]?\d|2[0-3])(?:\s?['’]?y?[ae])?[\s.!]*$", low)
         saat = ('saat', found) if found else None
     if not saat:
         if not (sure or tarih or _SAATSIZ.search(low)):
@@ -92,7 +93,7 @@ def oku(text, ad='', now=None, *, serbest=False):
     kind, found = saat
     spans.append(found.span())
     hour = _sayi(found.group(1))
-    minute = int(found.group(2)) if kind == 'saatli' else 30 if kind == 'bucuk' else 0
+    minute = int(found.group(2) or 0) if kind in ('saatli', 'yonelme') else 30 if kind == 'bucuk' else 0
     if hour > 23:
         return None, SORU, text
     bolum = bul(re.compile(r'\b(?:bu\s+)?' + _BOLUM + r'\b'))

@@ -126,6 +126,7 @@ import kitap_metni
 import dijital_urun
 import eposta_teslim
 import platform_metni
+import takvim_sohbet
 import yayin_plani
 import yayin_vakti
 import ret_dersi
@@ -6294,6 +6295,11 @@ class Handler(BaseHTTPRequestHandler):
             if data.get('action')=='approve':
                 linked=db.execute('SELECT company_job,company_version FROM company_publications WHERE publication=?',(data.get('id'),)).fetchone()
                 if linked:project_center.verify_bundle(db,asset_root(),linked['company_job'],linked['company_version'],True)
+            if data.get('action') == 'cancel':  # K7: onaylanmış paylaşım yok olmaz, metniyle onaya döner
+                back = takvim_sohbet.geri_cek(db, studio.field(data, 'id', 32))
+                if back['yol']:
+                    return {'ok': True, 'mesaj': back['mesaj']}
+                raise ValueError('Yayın durumu değişmiş veya onay süresi geçmiş.')
             if not studio.publication_action(db, data, connected):
                 raise ValueError('Yayın durumu değişmiş veya onay süresi geçmiş.')
             return {'ok': True}
