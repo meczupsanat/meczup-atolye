@@ -19,6 +19,7 @@ class Sohbetten(unittest.TestCase):
         deneme_duzeni.HABERLER[:] = [HABER, RESMI]
         with Atolye(ag=True) as a:
             a.gemini.haber = lambda title: ['is']
+            a.api('/api/karakter-akisi', {'action': 'radar_scan_now'})  # arka plan taraması az haberi biriktirir, elle tarama beklemez
             self.assertTrue(a.bekle(lambda: a.oku("SELECT COUNT(*) FROM kasa_kaynak WHERE tur='haber'")[0][0] == 2, 120), 'haberler kasaya girmedi')
             a.soyle('Gölköy nüfusu sence neden önemli?')
             prompt = a.istemler('"yeni_mesaj":"Gölköy nüfusu sence')[-1]

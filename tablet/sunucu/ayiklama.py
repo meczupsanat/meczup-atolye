@@ -67,14 +67,19 @@ def _belirgin(words):
 
 # ------------------------------------------------------------------ kesin olan
 
+def _hazir(item):
+    """Karşılaştırmanın hazırlığı, haber başına bir kez: (başlık kökleri, bütün kökler, ilk dört harfleri, başlığın sayıları, bütün sayılar)."""
+    head, body = set(sozler(item['title'])), str(item.get('body') or '')
+    whole = head | set(sozler(body))
+    return head, whole, {w[:4] for w in whole}, _sayi(item['title']), _sayi(item['title'] + ' ' + body)
+
+
 def ayni_olay(yeni, eski):
-    """``yeni`` haber ``eski``de olmayan hiçbir şey söylemiyor mu? İkisi de {'title', 'body'}. Emin değilse hayır: "indirdi" ile "artırdı",
+    """``yeni`` haber ``eski``de olmayan hiçbir şey söylemiyor mu? İkisi de ``_hazir``. Emin değilse hayır: "indirdi" ile "artırdı",
     "101 imza" ile "940 imza" ayrı olaydır."""
-    words, head = set(sozler(yeni['title'])), set(sozler(eski['title']))
-    if len(words) < 4 or not _sayi(yeni['title']) <= _sayi(eski['title'] + ' ' + str(eski.get('body') or '')):
-        return False
-    whole = head | set(sozler(eski.get('body')))
-    return all(_var(w, whole) for w in words) and sum(_var(w, head) for w in words) >= max(4, len(words) * .6)
+    words, head, whole = yeni[0], eski[0], eski[1]
+    return len(words) >= 4 and yeni[3] <= eski[4] and all(w[:4] in eski[2] for w in words) and all(_var(w, whole) for w in words) \
+        and sum(_var(w, head) for w in words) >= max(4, len(words) * .6)
 
 
 _SURUM = re.compile(r'(?:release\s+)?(?:[\w./@+-]+\s+){0,3}?[\w./@+-]*?[\s:=·-]*\bv?(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?(?:[.+-]?\w+)?(?:\s+(?:sürümü|release[d]?|yayınlandı|çıktı))?', re.I)
@@ -113,18 +118,18 @@ def _sade(item):
 def kesin(db, items, ref):
     """Yeni gelenler → (kalanlar, [(haber, neden)]). Aynı olayda en çok şey söyleyen haber kalır."""
     since = (ref - timedelta(days=OLAY_GUN)).isoformat()
-    known = [{'title': r['title'], 'body': r['body']} for r in db.execute('SELECT title,body FROM source_events WHERE updated>=? ORDER BY updated DESC LIMIT 400', (since,))]
-    gone = [{'title': r['title'], 'body': ''} for r in db.execute(
+    known = [_hazir(dict(r)) for r in db.execute('SELECT title,body FROM source_events WHERE updated>=? ORDER BY updated DESC LIMIT 400', (since,))]
+    known += [_hazir(dict(r)) for r in db.execute(
         "SELECT title FROM source_rejections WHERE rejected>=? AND key LIKE 'u:%' ORDER BY rejected DESC LIMIT 600", (since,))]
     left, out, sade = [], [], []  # sade: yayıncının adı ayrılmış hâli, yalnız karşılaştırmak için
     for item in items:
         item = {**item, 'published': _gun(item.get('published', ''))}
-        plain = _sade(item)
+        plain = _hazir(_sade(item))
         if surum_notu(item):
             out.append((item, 'Sürüm notu.'))
         elif bayat(item, ref):
             out.append((item, 'Eski haber.'))
-        elif any(ayni_olay(plain, k) for k in known + gone):
+        elif any(ayni_olay(plain, k) for k in known):
             out.append((item, 'Aynı olay daha önce geldi.'))
         else:
             left.append(item)
