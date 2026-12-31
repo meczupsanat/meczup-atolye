@@ -5734,6 +5734,12 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:
                         db.execute('BEGIN IMMEDIATE')
                         anlama.uygulandi(db, picked_work)
+                if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work and not again and not pasted:
+                    with database() as db:  # ADR-074: Meczup "vereyim mi?" dedi, sahip "ver" dedi
+                        teklif = meczup_intent.teklifim(db, data.get('message', ''))
+                    if teklif:
+                        picked_work, chat_goal = teklif, teklif['goal']
+                        intent = {'kind': 'instruction', 'work': teklif['work'], 'reason': 'Sahip Meczup’un teklifini onayladı.'}
                 if data.get('auto_intent') is True and not cmd_reply and not result_act and not picked_work and not again:
                     # M26: sohbete gelen sonuca doğal dille cevap (düzelt / paylaş / teşekkürler / sil / geri al).
                     with database() as db:
@@ -5747,7 +5753,7 @@ class Handler(BaseHTTPRequestHandler):
                     with database() as db:
                         works = meczup_intent.works_for(db)
                         agreed = meczup_intent.affirmation(data.get('message', ''), works) or ({'work': ''} if again else None)
-                        offer = meczup_intent.pending_offer(db) if agreed else None
+                        offer = meczup_intent.pending_offer(db, son=bool(agreed.get('son'))) if agreed else None
                         if offer:
                             # "İş olarak başlatayım mı?" sorusuna "evet": sorulan işi başlat.
                             intent = {'kind': 'confirm', 'work': agreed['work'] or offer['work'],
@@ -5894,9 +5900,17 @@ class Handler(BaseHTTPRequestHandler):
                         if asked:  # model paylaşamaz, silemez, onaylayamaz: Meczup sahibe sorar
                             answer = answer.rstrip() + '\n\n' + anlama.sor(db, asked)
                     if wish == 'iş' and intent and intent['kind'] == 'chat':
-                        intent = {**intent, 'kind': 'ask', 'work': bind['context_work'], 'reason': anlama.MODEL_NEDENI}
+                        named = meczup_intent._match_work(work_context.folded(data.get('message', '')), works)
+                        intent = {**intent, 'kind': 'ask', 'work': named['id'] if named else bind['context_work'], 'reason': anlama.MODEL_NEDENI}
                     if wish == 'iş' and intent and intent['kind'] == 'ask' and not answer.rstrip().endswith('?'):
                         answer = answer.rstrip() + '\n\nBunu iş olarak başlatayım mı?'
+                vaat = meczup_intent.bos_vaat(answer) if model_answered and isinstance(answer, str) and data.get('auto_intent') is True and intent else ''
+                if vaat:  # ADR-074: model iş açamaz; açılmamış işi açılmış gibi söylediyse söz geri alınır, iş sorulur
+                    answer = 'Daha başlatmadım. Bunu iş olarak başlatayım mı?'
+                    with database() as db:
+                        chat_goal = meczup_intent.tarif(db, vaat)
+                        named = meczup_intent._match_work(work_context.folded(vaat), meczup_intent.works_for(db))
+                    intent = {**intent, 'kind': 'ask', 'work': named['id'] if named else intent.get('work', ''), 'reason': 'Meczup açılmamış işi açılmış sandı.'}
                 if model_answered and isinstance(answer, str):  # M17-d2: doğal cümleden kayıt (aynı çağrı)
                     with database() as db:
                         bound_work = meczup_routing.chat_binding(db)['context_work']
@@ -5936,7 +5950,7 @@ class Handler(BaseHTTPRequestHandler):
                                            goal=chat_goal or meczup_intent.goal_from(data.get('message')), reason=intent['reason'])
                     elif intent and intent['kind'] == 'ask':
                         meczup_intent.link(db, done['id'], intent='ask', state='offered', work=intent['work'],
-                                           goal=meczup_intent.goal_from(data.get('message')), reason=intent['reason'])
+                                           goal=chat_goal or meczup_intent.goal_from(data.get('message')), reason=intent['reason'])
                     if intent and intent['kind'] != 'chat':
                         done['launch'] = meczup_intent.for_turns(db, [done['id']]).get(done['id'])
                 if model_answered and not actions and not launched:  # GEL-027 §4.2: cevabın kısa özü kasaya (0 token)

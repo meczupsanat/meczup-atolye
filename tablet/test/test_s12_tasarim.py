@@ -55,7 +55,8 @@ class IntentTests(unittest.TestCase):
         for text in ('evet', 'Evet.', 'evet başlat', 'başlat', 'olur', 'evet lütfen'):
             self.assertEqual(meczup_intent.affirmation(text, WORKS), {'work': ''}, text)
         self.assertEqual(meczup_intent.affirmation('evet, Tecrit', WORKS), {'work': 'b'})
-        for text in ('evet ama önce konuşalım', 'tamam', 'evet, şunu da ekleyelim', 'Eşik için klip hazırla'):
+        self.assertEqual(meczup_intent.affirmation('tamam', WORKS), {'work': '', 'son': True})  # ADR-074: yalnız en son soruya
+        for text in ('evet ama önce konuşalım', 'evet, şunu da ekleyelim', 'Eşik için klip hazırla'):
             self.assertIsNone(meczup_intent.affirmation(text, WORKS), text)
 
 

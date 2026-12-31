@@ -122,6 +122,9 @@ def durum_sozu(text):
     return len(folded) < 500 and bool(_DURUM_SOZU.search(folded))
 
 
+_ODAYA_VER = re.compile(r'\b(?:oda|atolye|masa|ekib|ekip|medya)\w*\W+(?:ver|ilet|gonder|aktar|yolla)' + _IMPERATIVE + _TAIL)
+
+
 def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False,
              defter=None):
     """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}.
@@ -144,6 +147,8 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         ' '.join(_without_path_tail(s) for s in _sentences(text)), defter['fiiller'])
     if defter['istek'] == 'sohbet' and order != 'kesin':
         return result
+    if _ODAYA_VER.search(last) and not asking:  # ADR-074: "taslakları Yazı Atölyesi ve Sosyal Medya odalarına ver"
+        order = 'kesin'
     imperative = order == 'kesin'
     polite = bool(_POLITE.search(folded) or _POLITE_SPLIT.search(folded))
     soft = any(_SOFT_END.search(s) and not _is_question(s) for s in sentences)
@@ -212,12 +217,14 @@ def affirmation(message, works=()):
         return None
     match = _AFFIRM.match(folded)
     if not match:
-        return None
+        return {'work': '', 'son': True} if onay(message) else None  # geniş onay yalnız en son soruya sayılır
     rest = (match.group('rest') or '').strip(' ,')
     if not rest:
         return {'work': ''}
     matched = _match_work(rest, list(works or ()))
     if not matched:
+        if onay(message):
+            return {'work': '', 'son': True}
         return None  # "evet ama önce şunu konuşalım" gibi: onay değil, sohbet.
     leftover = rest.replace(work_context.folded(matched['title']).strip(), ' ')
     if re.sub(r'\b(icin|eseri|eserine|ve|baslat|basla|lutfen|hadi)\b|[\s,]', '', leftover):
@@ -489,10 +496,80 @@ def which_work_reply():
             'son eser, başka eser ya da yeni eser / araştırma.')
 
 
-def pending_offer(db):
-    """Son iki sohbet turundaki en yeni "İş olarak başlatayım mı?" sorusu (cevapsız kalanlar düşer)."""
+# ------------------------------------------------------------------ ADR-074: Meczup'un kendi iş teklifi ve sahibin cevabı
+
+_TEKLIF_FIIL = r'(?P<kok>ver|aç|başlat|hazırla|yaz|çiz|çıkar|üret|araştır|topla|derle|kayded|çevir|kurgula|tasarla)'
+_TEKLIF = (re.compile(r'\b' + _TEKLIF_FIIL + r'y?[ae]y[ıi]m\s+m[ıi]\s*\?\s*$', re.I),
+           re.compile(r'\b' + _TEKLIF_FIIL + r'm[ae]m[ıi]\s+ister\s+misin\s*\?\s*$', re.I))
+_ODA_SOZU = re.compile(r'\b(?:oda\w*|atolye\w*|masasi\w*|sosyal medya\w*|ekip\w*|is olarak)\b')
+_ONAY_SOZ = frozenset('evet evt olur tamam tamamdir aynen tabii tabi elbette hadi haydi ver ac baslat basla yap hazirla yaz ciz uret kaydet cikar arastir topla gonder hallet bitir'.split())
+_ONAY_EK = frozenset('lan ya yahu be abi amk aq artik hizli hizlica hemen simdi lutfen bi bir an once ise isi iste bunu onu sunu bakalim sana dedim diyorum gitsin de da kardesim dostum canim guzel iyi'.split())
+_SITEM = re.compile(r'\b(?:neden|niye|hala|daha)\b.*\b(?:baslat|basla|ac|ver|yap|hazirla|yaz)(?:il)?ma(?:din|di|mis|yor)\w*|\b(?:neden|niye|hala|daha)\b.*\bvermedin\b')
+
+
+def teklif(answer):
+    """Meczup'un cevabı bir iş teklifiyle bitiyorsa işin emir hâli ("… odalarına vereyim mi?" → "… odalarına ver"); değilse ''."""
+    text = re.sub(r'[*_`]+', '', str(answer or '')).strip()
+    last = (_sentences(text) or [''])[-1]
+    found = next((m for m in (p.search(last) for p in _TEKLIF) if m), None)
+    if not found or 'yoksa' in last.lower():
+        return ''
+    folded, kok = work_context.folded(last), found.group('kok')
+    if not _ODA_SOZU.search(folded) and (work_context.folded(kok) in ('ver', 'ac', 'baslat', 'kayded') or not WORK_NOUNS.search(folded) and 'yazi' not in folded):
+        return ''  # "pencereyi açayım mı", "anlatayım mı": iş değildir
+    return last[:found.start('kok')] + ('kaydet' if kok.lower() == 'kayded' else kok)
+
+
+def onay(message):
+    """Az önceki teklife söylenen "ver", "aç lan artık", "tamam hadi": bütün sözleri onaydan ibaret. "Neden hâlâ başlatmadın?" da başla demektir."""
+    folded = work_context.folded(str(message or '')).strip()
+    if not folded or len(folded) > 120:
+        return False
+    if _SITEM.search(folded):
+        return True
+    words = re.findall(r'[a-z0-9]+', folded)
+    return '?' not in folded and bool(words) and len(words) <= 8 and all(w in _ONAY_SOZ or w in _ONAY_EK for w in words) and any(w in _ONAY_SOZ for w in words)
+
+
+def teklifim(db, message):
+    """Son sözü iş teklifi olan Meczup'a sahip "ver" dediyse açılacak iş: {'goal', 'work'}; değilse None. Araya bildirim girebilir."""
+    if not onay(message):
+        return None
+    row = db.execute("SELECT id,message,answer FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC,rowid DESC LIMIT 1").fetchone()
+    order = teklif(row['answer']) if row else ''
+    if not order or db.execute('SELECT 1 FROM meczup_chat_launches WHERE turn=?', (row['id'],)).fetchone():
+        return None  # tura bağlı soru zaten var: o yol (pending_offer) yürür
+    named = _match_work(work_context.folded(order), works_for(db))
+    work = named['id'] if named else meczup_routing.chat_binding(db, message=order)['context_work']
+    return {'goal': tarif(db, order), 'work': work}
+
+
+def tarif(db, order):
+    """İşin tarifi: ilk satır işin kendisi, altında konuşma (sahibin asıl ne istediği orada)."""
+    rows = [dict(r) for r in db.execute("SELECT message,answer FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC,rowid DESC LIMIT 4")][::-1]
+    talk = conversation_goal([{**r, 'speaker': 'Meczup'} for r in rows if not onay(r['message'])])
+    return (order.strip() + ('\n\n' + talk if talk else ''))[:4000]
+
+
+# Açılmamış işe verilen söz: "… devreye alıyorum", "odalarına veriyorum", "işi başlattım", "taslaklar çıkmak üzere".
+_BOS_VAAT = re.compile(r'\b(?:devreye (?:aliyorum|aldim)|(?:oda\w*|atolye\w*|medya\w*|ekib\w*|is\w*|calisma\w*)\W+(?:\w+\W+){0,2}(?:veriyorum|verdim|aciyorum|actim|baslatiyorum|baslattim|iletiyorum|ilettim|aktariyorum|aktardim)|'
+                       r'\w+ (?:cikmak|gelmek|bitmek) uzere)\b')
+_INKAR = re.compile(r'\b(?:baslatma\w*|acma\w*|verme\w*|yok|degil|demis\w*|deyip|dedi\w*)\b')
+
+
+def bos_vaat(answer):
+    """Cevapta açılmamış bir iş açılmış gibi söyleniyorsa o cümle; "veriyorum demiştim ama açılmadı" itiraftır, sayılmaz."""
+    for sentence in _sentences(re.sub(r'[*_`]+', '', str(answer or ''))):
+        folded = work_context.folded(sentence)
+        if '?' not in sentence and _BOS_VAAT.search(folded) and not _INKAR.search(folded):
+            return sentence
+    return ''
+
+
+def pending_offer(db, son=False):
+    """Son iki sohbet turundaki en yeni "İş olarak başlatayım mı?" sorusu (cevapsız kalanlar düşer). ``son``: yalnız son tur."""
     turns = [r[0] for r in db.execute("SELECT id FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC,id DESC LIMIT 2")]
-    for turn in turns:
+    for turn in turns[:1 if son else 2]:
         row = db.execute("SELECT * FROM meczup_chat_launches WHERE turn=? AND state='offered'", (turn,)).fetchone()
         if row:
             return dict(row)

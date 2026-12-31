@@ -944,6 +944,25 @@ Açık kalan: cevap akarken satır bir an görünebilir, cevap bitince kalkar.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_s20_s21_scope_and_errors`, `test_m2b_meczup_sureci`, `test_m3_sahibin_yolu`.
 İlgili sonraki iş: GitHub tam takımı, sahibin onayıyla `main`.
 
+## ADR-074 — 2027-01-01 — Meczup verdiği sözü tutar
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027, 00:32: "Bir yıl başı mesajı paylaşamadım"; "yap" onayının süren işi).
+
+Bağlam / sorun: Meczup "odalara vereyim mi?" diye soruyor, "ver" cevabına "veriyorum" diyor ama iş açılmıyordu. Soruyu model kendi cümlesiyle sorunca Atölye onu bir teklif olarak görmüyordu; onay sözü de yalnız "evet, olur, başlat" idi. "… odalarına ver" emir sayılmıyordu. Sinirle söylenen "Aç lan artık" kendisi iş oldu. Güncel dalda denenen bütün sözlerde aynen üretildi.
+
+Karar:
+
+1. Meczup'un son cevabı iş teklifiyle bitiyorsa ("vereyim mi", "açmamı ister misin") sahibin onay sözü işi doğrudan açar (`meczup_intent.teklifim`, 0 token). İşin adı teklifin kendisidir, sahibin onay sözü değil; konuşma tarife eklenir.
+2. Onay, bütün sözleri onaydan ibaret kısa sözdür; "neden hâlâ başlatmadın" da başla demektir. Koşullu söz ("ver ama…") onay değildir. Paylaşma ve silme teklifleri bu yola girmez.
+3. "… odalarına ver" emirdir. Adı söylenen eser serbest sohbette de bulunur.
+4. Model, açılmamış işi açılmış gibi söylerse söz sahibe gitmez: "Daha başlatmadım. Bunu iş olarak başlatayım mı?" (`bos_vaat`).
+
+Açık kalan: gerçek Gemini'nin başka biçimde kurduğu vaat cümlesi kaçabilir.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar` (yeni).
+İlgili sonraki iş: sahibin onayıyla `main`.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:
