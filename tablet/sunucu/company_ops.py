@@ -563,35 +563,3 @@ def publication_source(db, data, root):
     project_center.verify_bundle(db,root,job,version)
     delivery_lineage.publication(db,job,version,root)
     return job, version
-
-
-def management(db):
-    return {
-        'works': studio.rows(db.execute("""
-            SELECT w.id,w.title,
-              (SELECT COUNT(*) FROM company_jobs j WHERE j.work=w.id AND j.state IN ('Açık','Düzeltme istendi')) AS active,
-              (SELECT COUNT(*) FROM company_jobs j WHERE j.work=w.id AND j.state='Onay bekliyor') AS reviews,
-              (SELECT COALESCE(SUM(cents),0) FROM company_costs c WHERE c.work=w.id) AS spent,
-              (SELECT limit_cents FROM company_budgets b WHERE b.work=w.id) AS budget
-            FROM works w ORDER BY w.created DESC
-        """)),
-        'deadlines': studio.rows(db.execute("""
-            SELECT j.title,j.due,j.state,w.title AS work_title
-            FROM company_jobs j JOIN works w ON w.id=j.work
-            WHERE j.due IS NOT NULL AND j.state IN ('Açık','Düzeltme istendi','Onay bekliyor')
-            ORDER BY j.due,j.created LIMIT 20
-        """)),
-        'publication_attention': db.execute("""
-            SELECT COUNT(*) FROM publication
-            WHERE status IN ('Teslim durumu belirsiz','YouTube yüklemesi doğrulanmadı')
-        """).fetchone()[0],
-        'publications': studio.rows(db.execute("""
-            SELECT p.id,p.title,p.platform,p.due,p.status,p.result,s.next_check,s.check_failures
-            FROM publication p LEFT JOIN publication_social s ON s.publication=p.id
-            WHERE p.status IN ('Onay bekliyor','Planlandı','Bağlantı bekliyor',
-                'Teslim durumu belirsiz','Platform işliyor','Durum sorgulanıyor','Gönderiliyor',
-                'YouTube yüklemesi doğrulanmadı','Yayın hatası','Hata','Yayın saati geçti')
-            ORDER BY CASE WHEN p.status IN ('Teslim durumu belirsiz','YouTube yüklemesi doğrulanmadı')
-                THEN 0 WHEN p.status='Yayın saati geçti' THEN 1 ELSE 2 END, p.due LIMIT 20
-        """)),
-    }

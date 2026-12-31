@@ -66,7 +66,7 @@
       'Only the selected work’s and agent’s previously approved skills. Local demo does not run the skill with a real model.',
     'Yayın takvimi':'Publishing calendar', 'Yeni QR oluştur':'Create new QR', 'Yeni talimat':'New instruction',
     'Yeni çalışma notu':'New work note', 'Yerel demo':'Local demo', 'Yerel demo · örnek ajan yanıtları':'Local demo · sample agent replies',
-    'Yönetim':'Management', 'ZIP yedeği al':'Take ZIP backup',
+    'ZIP yedeği al':'Take ZIP backup',
     'https://cihaz.tailnet.ts.net veya http://100.x.y.z:8766':'https://device.tailnet.ts.net or http://100.x.y.z:8766',
     'Çalışma biçimi':'Working mode', 'Çalışma odaları':'Work rooms', 'Örn. Eşik · Klip girişi':'E.g. Eşik · Clip intro',
     'İş Akışı':'Workflow', 'Şu an çalışan odalar, ajanlar ve işler; dokununca ayrıntı':'Rooms, agents and jobs running now; tap for details',

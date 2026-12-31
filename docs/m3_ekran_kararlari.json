@@ -924,6 +924,10 @@
   {
    "adım": "ADR-041 (haber başına tek paylaşım kartı)",
    "sayı": 603
+  },
+  {
+   "adım": "ADR-063 (Yönetim ve Dosya biçimleri kalktı)",
+   "sayı": 596
   }
  ],
  "butce": [
@@ -965,9 +969,9 @@
   },
   {
    "sürüm": "0.87-test.6",
-   "pencere": 46,
+   "pencere": 44,
    "form": 94,
-   "not": "2026-12-30 sürüm yükseltmesi."
+   "not": "2026-12-30 sürüm yükseltmesi. 31 Aralık: Yönetim ve Dosya biçimleri kalktı (ADR-063; pencere 46 → 44)."
   }
  ]
 }

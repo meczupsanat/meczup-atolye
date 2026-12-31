@@ -241,11 +241,6 @@ SERVER_PORT = 8765  # OAuth dönüş adresi (127.0.0.1) bu porttan
 STATION_PORT = None  # S8: bilgisayar istasyonunun bağlanacağı port (tablette telefon portu)
 phone_presence_lock = threading.Lock()
 last_phone_seen = None
-publication_health_lock = threading.Lock()
-publication_health = {
-    'started_at': None, 'last_success': None, 'last_error_at': None, 'last_error': None,
-    'consecutive_errors': 0,
-}
 X_LOCK = threading.Lock()
 X_TOKEN = ''
 X_ACCOUNT = None
@@ -256,7 +251,7 @@ GEMINI_REMEMBERED = False
 YOUTUBE = PrivateTest()
 YOUTUBE_UPLOAD = threading.Lock()
 SOCIAL = social_posts.Sessions()
-STUDIO_GET = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/yonetim', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
+STUDIO_GET = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eserler', '/api/eser', '/api/sohbet', '/api/yayin', '/api/kaynak-tara', '/api/kampanya', '/api/ekip', '/api/model-kullanimi', '/api/uretim', '/api/oda-dosyalari', '/api/eser-muhasebe', '/api/eser-olcumleri', '/api/firsatlar', '/api/bugun', '/api/ajan-gorevi'}
 STUDIO_POST = {'/api/talimat-parcalari', '/api/otonom-hedef', '/api/masa-notlari', '/api/eser', '/api/eser-baglanti', '/api/eser-dosya', '/api/sohbet-onizle', '/api/sohbet',
                '/api/ekip-islem', '/api/ekip-islem-onizle', '/api/ekip-islem-calistir', '/api/ekip-islem-sonuc',
                '/api/telefon-eslestir',
@@ -326,7 +321,6 @@ STUDIO_GET.add('/api/rutinler')
 STUDIO_POST.add('/api/rutin-islem')
 STUDIO_GET.add('/api/finans-denetim')
 STUDIO_POST.add('/api/finans-islem')
-STUDIO_GET.add('/api/yetenekler')
 STUDIO_GET.update(('/api/kurgu-webm-arsiv','/api/kurgu-webm-kontrol'))
 STUDIO_POST.update(('/api/kurgu-webm-onizle','/api/kurgu-webm-bagla'))
 STUDIO_GET.update(('/api/orkestra','/api/devir-ozeti','/api/trend-radar','/api/cinecode','/api/youtube-ek','/api/seri-buyume'))
@@ -835,6 +829,8 @@ def initialize():
     started_db = DB
     threading.Timer(5, lambda: kick_suno() if DB == started_db else None).start()
     music_generation.recover_all(database, asset_root())
+    with database() as db:
+        music_generation.bildir(db, asset_root())  # kapanırken yarıda kalan müzik isteği
     production_results.recover_all(database, asset_root())
     warning = YOUTUBE.restore(DB.parent)
     if warning:
@@ -3560,7 +3556,6 @@ class Handler(BaseHTTPRequestHandler):
                 return learning_loop.listing(db,studio.field(query,'work',32),studio.field(query,'room',30),studio.field(query,'agent',100))
             if path=='/api/proje-merkez':return project_center.hub(db,studio.field(query,'work',32),asset_root())
             if path=='/api/rutinler':return studio_automation.listing(db)
-            if path=='/api/yetenekler':return {'formats':{'wav':'Yerel 16-bit PCM okuma/kurgu','mp3/m4a/aac/ogg/flac':'FFmpeg varsa doğrulanan PCM WAV türevi, yoksa araç engeli','mp4/webm':'Yerel WebM kart kurgusu; FFmpeg ile sahne görselleri + ses + doğrulanmış SRT’den MP4, sanatsal kabul ayrı','srt/vtt':'UTF-8 üretim ve indirme','txt/md/docx':'Metin okuma, sürüm, DOCX/HTML çıktı','pdf':'Metin katmanı; pdftoppm + Tesseract varsa seçili 1–20 sayfa OCR'}}
             if path=='/api/finans-denetim':return finance_audit.listing(db,studio.field(query,'work',32))
             if path in PHONE_TEAM_READ:
                 db.execute('BEGIN')
@@ -3590,16 +3585,8 @@ class Handler(BaseHTTPRequestHandler):
                         'approvals': onay_sayisi.total(queued['items'], onay_sayisi.room_cards(db, brief))}
             if path == '/api/ajan-gorevi':
                 return task_details(db, studio.field(query, 'id', 32))
-            if path == '/api/yonetim':
-                return {**company_ops.management(db), 'youtube': YOUTUBE.account(),
-                        'music_requests': music_generation.listing(db, asset_root()),
-                        'publication_worker': publication_worker_status(), **model_usage.management(db),
-                        'gemini_waiting': db.execute(
-                            "SELECT COUNT(*) FROM tasks WHERE state='Kuyrukta' AND mode='gemini'"
-                        ).fetchone()[0] if not API_KEY else 0,
-                        'interrupted_tasks': studio.rows(db.execute(
-                            "SELECT id,title,created,result,mode FROM tasks WHERE state='Hata' AND result=? "
-                            "ORDER BY created DESC LIMIT 20", (INTERRUPTED_TASK,)))}
+            if path == '/api/model-kullanimi':  # Kurallar ve kurulum: model bütçesi ve kullanımı
+                return model_usage.management(db)
             if path == '/api/talimat-parcalari':
                 work = studio.field(query, 'work', 32)
                 studio.work_row(db, work)
@@ -3678,7 +3665,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/gelisim-kayitlari':
                 return development_register.listing(db)
             if path == '/api/gelisim-durumu':
-                return model_learning.status_summary(db)
+                return {**model_learning.status_summary(db), 'youtube': YOUTUBE.account()}
             if path == '/api/eserler':
                 return {'works': studio.list_works(db), 'rooms': studio.ROOMS, 'gemini': bool(API_KEY),
                         'series_names': memory_unify.series_names(db),
@@ -8180,11 +8167,6 @@ def publication_tick():
                                message + ' Yeni işlem başlatmadan önce platformu kontrol et.')
 
 
-def publication_worker_status():
-    with publication_health_lock:
-        return publication_health.copy()
-
-
 def calendar_tick():
     """S30-3: saatte bir Google Takvim eşitlemesi (izin yoksa hiçbir şey yapmaz); hata yayın işçisini durdurmaz."""
     try:
@@ -8202,25 +8184,14 @@ def calendar_tick():
 
 
 def publication_worker_cycle():
-    with publication_health_lock:
-        publication_health['started_at'] = studio.stamp()
     try:
         publication_tick()
         calendar_tick()
     except sqlite3.Error as exc:
-        error = 'Takvim veritabanı işlemi tamamlanamadı.'
         background_failure('Yayın takvimi', exc, location='publication_worker')
     except Exception as exc:
         # Error text from a provider can include account or request details (kayıt ayıklanarak yazılır).
-        error = 'Beklenmeyen işçi hatası · ' + type(exc).__name__
         background_failure('Yayın ve takvim işçisi', exc, location='publication_worker')
-    else:
-        with publication_health_lock:
-            publication_health.update(started_at=None, last_success=studio.stamp(), consecutive_errors=0)
-        return
-    with publication_health_lock:
-        publication_health.update(started_at=None, last_error_at=studio.stamp(), last_error=error)
-        publication_health['consecutive_errors'] += 1
 
 
 def publication_worker(stop=None):

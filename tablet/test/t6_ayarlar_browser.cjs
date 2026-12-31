@@ -1,8 +1,8 @@
-// Tur 6 (Ö4): Ayarlar'da yalnız ayar durur, üç başlık altında yedi satır. Bakılıp okunan üç pencere (Haftalık plan, Gündem ve Fırsatlar,
-// Google raporları) "Çalışma araçları"ndadır, "Dosya biçimleri" Yönetim'in içinden açılır. Hiçbiri kaybolmaz, hepsi eskisi gibi açılır.
+// Tur 6 (Ö4): Ayarlar'da yalnız ayar durur, üç başlık altında altı satır. Bakılıp okunan üç pencere (Haftalık plan, Gündem ve Fırsatlar,
+// Google raporları) "Çalışma araçları"ndadır. Yönetim ve Dosya biçimleri kalktı (ADR-063); Yönetim'de duran bölümler Gelişim'dedir.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
-const DUZEN=[['Bağlantı',['Bağlantılar','Telefon bağlantısı']],['Meczup nasıl çalışsın',['Kurallar ve kurulum','Sohbet ve görev']],['Atölye',['Dil','Sunucu ve yedekleme','Yönetim']]];
+const DUZEN=[['Bağlantı',['Bağlantılar','Telefon bağlantısı']],['Meczup nasıl çalışsın',['Kurallar ve kurulum','Sohbet ve görev']],['Atölye',['Dil','Sunucu ve yedekleme']]];
 (async()=>{
  const kusur=[];const bak=(tamam,soz)=>{console.log((tamam?'  tamam · ':'  KUSUR · ')+soz);if(!tamam)kusur.push(soz);};
  const fixture=spawn('python3',['-u','-W','ignore','-c',`
@@ -52,11 +52,9 @@ with Atolye() as a:
     bak(sonuc==='tamam',`${ad}: Çalışma araçları → ${baslik} · ${sonuc}`);
     await page.evaluate(()=>{const d=document.getElementById('desk-dialog');if(d.open)document.getElementById('desk-close').click();document.querySelector('.secondary-tools').open=false;});
    }
-   let bicim='tamam';
-   try{await ayarlar();await page.locator('#desk-settings #open-management').click();const icinde=page.locator('#desk-dialog[open] #open-formats');await icinde.waitFor({timeout:4000});await icinde.click();
-    await page.getByRole('heading',{name:'Dosya biçimleri',exact:true}).waitFor();await page.locator('.studio-back-btn').click();await page.locator('#desk-dialog[open] h2').filter({hasText:'Yönetim'}).waitFor();
-   }catch(e){bicim=e.message.split('\n')[0];}
-   bak(bicim==='tamam',`${ad}: Yönetim → Dosya biçimleri → geri · ${bicim}`);
+   const gelisim=await page.evaluate(async()=>{await showDevelopmentAudit();return [...document.querySelectorAll('#desk-dialog[open] summary')].map(n=>n.textContent);});
+   bak(['Oda karnesi','Sonraki tur','Hata kaydı','Kabul sihirbazı'].every(ad=>gelisim.some(x=>x.startsWith(ad))),`${ad}: Yönetim'deki bölümler Gelişim'de · ${gelisim.join(' | ')}`);
+   bak(await page.evaluate(()=>!document.getElementById('open-management')&&typeof showManagement==='undefined'&&typeof showFileFormats==='undefined'),`${ad}: Yönetim ve Dosya biçimleri yok`);
    await context.close();
   }
   assert.deepEqual(errors,[]);assert.deepEqual(kusur,[]);

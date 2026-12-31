@@ -25,7 +25,7 @@ class BatchAcceptanceTest(unittest.TestCase):
         return self.fx.api('/api/proje-islem',{'work':self.work,'action':action,'request_id':uuid.uuid4().hex,**values})
 
     def test_paired_phone_has_no_project_archive_or_finance_authority(self):
-        for path in ('/api/proje-merkez?work='+self.work,'/api/rutinler','/api/finans-denetim?work='+self.work,'/api/yetenekler'):
+        for path in ('/api/proje-merkez?work='+self.work,'/api/rutinler','/api/finans-denetim?work='+self.work):
             self.e.phone.rejected(path,status=404)
         for path in ('/api/proje-islem','/api/arsiv-islem','/api/finans-islem','/api/dokum-calistir'):
             self.e.phone.rejected(path,{'work':self.work,'action':'export'},status=403)

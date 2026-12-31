@@ -304,7 +304,7 @@ _SINIF = re.compile(r'^\s*[A-Za-z_][\w.]*(?:Error|Exception|Timeout|Exceeded|War
 
 
 def adi(row):
-    """Hatanın olduğu yer: "Gece yedeği", "Ekran · Yönetim"."""
+    """Hatanın olduğu yer: "Gece yedeği", "Ekran · Gelişim"."""
     head = str(row['message']).split(':', 1)[0].strip()
     if ':' in str(row['message']) and row['origin'] in ('server', 'worker') and not _SINIF.match(head + ':') and len(head) <= 60:
         return head

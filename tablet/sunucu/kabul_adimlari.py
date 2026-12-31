@@ -261,7 +261,7 @@ STEPS = [
      'do': 'Rutin yanıtın altına olumsuz yorum gelince o platformun rutin ayarına bak.',
      'see': 'Yalnız o platformda rutin yanıt yeniden onaya döndü (olmadıysa “Sonra”).'},
     {'id': 's18-karne', 'group': 'S18', 'device': 'tablet', 'source': '5a S1 (6)',
-     'do': 'Yönetim → Oda karnesi’ni aç.',
+     'do': 'Çalışma araçları → Gelişim → Oda karnesi’ni aç.',
      'see': 'Oda/ajan başına onay %, düzeltme, süre, maliyet görünüyor.'},
     {'id': 'k9-yasayan', 'group': 'K9', 'device': 'tablet', 'source': 'K9, 6n',
      'do': 'Yayın takvimi → “Taslaklar, öneriler ve yorumlar”da günlük nota, Ayarlar → Kurallar ve kurulum → “Gündem kaynakları ve özel günler”de takvime bak.',
@@ -407,10 +407,10 @@ STEPS = [
 
     # ------------------------------------------------------------------ Kayıtlar
     {'id': 's20-kayit', 'group': 'S20', 'device': 'tablet', 'source': 'S20', 'evidence': 'errors',
-     'do': 'Yönetim → Hata kaydı’nı aç.',
+     'do': 'Çalışma araçları → Gelişim → Hata kaydı’nı aç.',
      'see': 'Kabul boyunca yakalanan hatalar sürüm, ekran ve son adımlarla listeleniyor; yazdığım metinler kayda girmemiş.'},
     {'id': 's21-kutu', 'group': 'S21', 'device': 'tablet', 'source': 'S21',
-     'do': 'Yönetim → Sonraki tur kutusunu aç.',
+     'do': 'Çalışma araçları → Gelişim → Sonraki tur kutusunu aç.',
      'see': 'Meczup ve odaların özellik önerileri burada; hiçbiri iş açmamış.'},
     {'id': 's16-surdur', 'group': 'S16', 'device': 'tablet', 'source': 'S16',
      'do': 'Atölye bir sonraki açılışında sihirbazın kaldığı adımdan sürdüğüne kendisi bakar.',

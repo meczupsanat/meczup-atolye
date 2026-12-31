@@ -222,6 +222,28 @@ async function inspirationManual(panel, library, selected, reload) {
   }
 }
 
+// M3b-5b: kanalın son 28 günü; bölüm açılınca kendiliğinden okunur (salt okuma, 0 token). ADR-063: Yönetim'den buraya geldi.
+function youtubeSummary(account) {
+  const analytics = companyDetails('YouTube performansı · son 28 gün');
+  const report = element('div');
+  let loaded = false;
+  analytics.addEventListener('toggle', () => {
+    if (!analytics.open || loaded) return;
+    loaded = true;
+    report.replaceChildren(element('p', 'YouTube okunuyor…', 'sub'));
+    api('/api/youtube-analiz', {account:account.id}).then(result => {
+      const metrics = result.metrics;
+      report.replaceChildren(element('p', result.account.title + ' · ' + result.start + ' – ' + result.end));
+      report.append(element('p', metrics ?
+        metrics.views + ' görüntülenme · ' + metrics.estimatedMinutesWatched + ' dakika izlenme · ' +
+        metrics.subscribersGained + ' kazanılan, ' + metrics.subscribersLost + ' kaybedilen abone' :
+        'YouTube bu aralık için veri döndürmedi.'));
+    }, error => { loaded = false; report.replaceChildren(element('p', error.message, 'studio-error')); });
+  });
+  analytics.append(report);
+  return analytics;
+}
+
 async function showDevelopmentAudit() {
   const data = await api('/api/gelisim-durumu');
   const panel = studioSection('Atölye gelişimi');
@@ -246,10 +268,12 @@ async function showDevelopmentAudit() {
   for (const notice of data.notices || []) {
     ladder.append(element('p', notice.label + ' · ' + notice.text, 'sub'));
   }
+  if (data.youtube) panel.append(youtubeSummary(data.youtube));
   panel.append(ladder);
   if (typeof renderScorecardSection === 'function') panel.append(renderScorecardSection());
   if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
   if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
+  if (typeof renderAcceptanceSection === 'function') panel.append(renderAcceptanceSection());  // ADR-063: Yönetim kalktı; rapor ve hata taslakları burada
 }
 
 byId('open-guide').addEventListener('click',()=>studioAction(byId('open-guide'),showGuide));

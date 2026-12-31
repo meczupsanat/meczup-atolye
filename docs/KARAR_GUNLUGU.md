@@ -780,6 +780,15 @@ Risk ve bedeli: Tablette kartın videosu yapılamadığından Instagram'a kart �
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_takvim_sohbet`, `test_kart_yeri`, `test_paylasim_sozu`, `test_sohbet_gorseli`, `test_yayin_haberi`.
 İlgili sonraki iş: Tablette gerçek hesapla bir paylaşımı geri almak ve yayımlamak.
 
+## ADR-063 — 2026-12-31 — Yönetim ekranı kalktı
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 14:26: "Kaldır"). Kaldırılması önerilen ekranlar tek tek sorulur; bu birincisi.
+Bağlam / sorun: Yönetim, Eserler'in, Yayın takvimi'nin, Bugün'ün ve Gelişim'in tekrarıydı.
+Karar: Ekran ve düğmesi kalktı. Yalnız orada duranlar taşındı: kanalın son 28 günü ve Kabul sihirbazı bölümü (rapor, hata taslakları, baştan başla) Gelişim'e; sonucu gelmeyen müzik isteğinin uyarısı Meczup'un sohbetine (`music_generation.bildir`). Dosya biçimleri sayfası ve içindeki isteğe bağlı kullanım ölçümü tamamen kalktı. Kayıt silinmedi. `/api/yonetim` ve `/api/yetenekler` uçları kalktı; model bütçesi `/api/model-kullanimi`nden okunur.
+Risk ve bedeli: Eser başına gider toplamı tek listede görünmez, eserin Muhasebe bölümünde durur.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `t6_ayarlar_browser.cjs`, `test_generation_safety`.
+İlgili sonraki iş: Haftalık plan, Gündem ve Fırsatlar, Bugün'ün sayaç satırları, eser adı kutusu.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık

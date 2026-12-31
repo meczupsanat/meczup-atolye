@@ -58,9 +58,9 @@ window.addEventListener('unhandledrejection', event => {
 
 // ------------------------------------------------------------------ S21
 
-// Yol haritası 28: Bugün'deki "Paketi aç" Yönetim'i açar ve Sonraki tur kutusuna götürür.
+// Yol haritası 28: Bugün'deki "Paketi aç" Gelişim'i açar ve Sonraki tur kutusuna götürür.
 async function openNextRound() {
-  if (typeof showManagement === 'function') await showManagement();
+  if (typeof showDevelopmentAudit === 'function') await showDevelopmentAudit();
   const box = [...document.querySelectorAll('details')]
     .find(node => node.querySelector('summary')?.textContent.startsWith('Sonraki tur'));
   if (!box) return null;

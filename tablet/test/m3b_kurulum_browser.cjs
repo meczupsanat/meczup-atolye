@@ -2,7 +2,7 @@
 // Gerçek sunucu + Chromium; Gemini ve YouTube sahte (dış çağrı yok):
 //  - Döküm: paylaşım onayı + önizle + onay kutusu + başlat yerine tek karar; sağlayıcıya tam 1 çağrı.
 //  - Performans: "sorgula ve kaydet" + "Günlük takibi aç" yerine tek adım; video takibe girer.
-//  - Yönetim: "Son 28 günü sorgula" yok; bölüm açılınca kanal özeti kendiliğinden gelir; kurulum formu yok.
+//  - Gelişim: "Son 28 günü sorgula" yok; bölüm açılınca kanal özeti kendiliğinden gelir; kurulum formu yok.
 //  - Ayarlar → Kurallar ve kurulum: kurallar, tek aylık bütçe, gündem ve özel günler, yedek, MP4 istasyonu tek yerde.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -110,11 +110,10 @@ finally:
     await content.getByRole('button', {name: 'Takibi durdur', exact: true}).waitFor();
     assert.equal(await content.getByRole('button', {name: 'Günlük takibi aç', exact: true}).count(), 0);
 
-    // 3. Yönetim: elle sorgu yok, açınca kendiliğinden; kurulum formları yok.
+    // 3. Gelişim (Yönetim kalktı, ADR-063): elle sorgu yok, açınca kendiliğinden; kurulum formları yok.
     await page.locator('#desk-close').click();
-    await page.locator('#open-settings').click();
-    await page.locator('#desk-settings:not([inert]) #open-management').click();
-    await page.getByRole('heading', {name: 'Yönetim', exact: true}).waitFor();
+    await page.evaluate(() => showDevelopmentAudit());
+    await page.getByRole('heading', {name: 'Atölye gelişimi', exact: true}).waitFor();
     for (const old of ['Son 28 günü sorgula', 'Kuralları kaydet', 'Model bütçesini kaydet', 'Model sınırını kaldır'])
       assert.equal(await content.getByRole('button', {name: old, exact: true}).count(), 0, old);
     await content.locator('details.scorecard-section').waitFor();

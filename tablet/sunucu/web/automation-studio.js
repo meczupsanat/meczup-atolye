@@ -78,7 +78,7 @@ function renderAutonomySettingsSection(onReload) {
       k4Form.action
     );
     k4Card.append(k4Form.form);
-    host.append(k4Card, renderTrustSection());  // M3b-5b: oda karnesi rapor; Yönetim'de
+    host.append(k4Card, renderTrustSection());  // M3b-5b: oda karnesi rapor; Gelişim'de
 
     // L20 (Ö57): ev dışından telefon adresi yalnız "Telefonu eşleştir" penceresinde; cihaz yeteneği bilgisi MP4 istasyonunda.
   };

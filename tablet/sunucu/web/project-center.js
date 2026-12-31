@@ -3,11 +3,6 @@
 // Daily production uses the existing delivery, approval and local media controls.
 function projectText(value, rows=3) { return studioControl('textarea',{value:value||'',rows}); }
 function projectInput(value='',type='text') { return studioControl('input',{value,type}); }
-function projectUX(event) {
-  if(localStorage.getItem('meczup-ux-optin')!=='yes')return;
-  const events=JSON.parse(localStorage.getItem('meczup-ux-events')||'[]');events.push({event,at:new Date().toISOString()});
-  localStorage.setItem('meczup-ux-events',JSON.stringify(events.slice(-100)));
-}
 // M9 (İ2): ham JSON ekrana gelmez. Kayıt, bilinen alanlarıyla Türkçe satırlar olarak gösterilir; iç alanlar
 // (kimlik, istek anahtarı, ham yük) gösterilmez. Gösterilecek bir şey yoksa boş döner.
 const PROJECT_ALAN={title:'Başlık',name:'Ad',state:'Durum',status:'Durum',created:'Oluşturuldu',updated:'Güncellendi',
@@ -69,7 +64,6 @@ function projectForm(section,label,fields,handler) {
 function projectLabel(control,label) {control.dataset.label=label;return control;}
 
 async function showProjectCenter(id, keepOtherOpen=false) {
-  projectUX('eser-merkezi-açıldı');
   const [hub,list,team,webmArchive,episode,episodeStatus]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api('/api/eserler'),api(queryPath('/api/ekip',{work:id})),api(queryPath('/api/kurgu-webm-arsiv',{work:id})),api(queryPath('/api/bolum-paketi',{work:id})),api(queryPath('/api/bolum-durum',{work:id}))]);
   const work={...list.works.find(w=>w.id===id),companyRooms:list.rooms,reviewModels:team.evaluation_models};
   const panel=studioSection(work.title+' · Eser merkezi');panel.dataset.project=id;
@@ -358,14 +352,6 @@ async function showStudioRoutines(work='',savedMsg='') {
 
 // L19 (Ö58): sağlayıcı durumları elle doldurulmaz; Atölye bağlantıların durumunu Bağlantılar'da kendisi gösterir.
 // Burada yalnız dosya biçimleri ve isteğe bağlı yerel kullanım ölçümü kaldı.
-async function showFileFormats() {
-  const data=await api('/api/yetenekler');const panel=studioSection('Dosya biçimleri');
-  for(const [kind,note] of Object.entries(data.formats))panel.append(element('p',kind+' · '+note));
-  panel.append(element('p','Android: yerel sunuculu uygulama. Windows/macOS/Linux: başlangıç betikleri. iOS ve diğer tarayıcılar: çalışan Atölye’ye eşleştirilmiş telefon ekranı.','sub'));
-  const telemetry=projectInput('','checkbox');telemetry.checked=localStorage.getItem('meczup-ux-optin')==='yes';telemetry.addEventListener('change',()=>localStorage.setItem('meczup-ux-optin',telemetry.checked?'yes':'no'));
-  panel.append(studioField('İsteğe bağlı yerel kullanım ölçümü (yalnız bu tarayıcıda, eser metni içermez)',telemetry),element('p',JSON.parse(localStorage.getItem('meczup-ux-events')||'[]').length+' yerel kullanım olayı kayıtlı.','sub'),studioButton('Yerel kullanım ölçümünü sil',()=>localStorage.removeItem('meczup-ux-events')));
-}
-
 async function showFinanceAudit(work,files) {
   const [data,routines]=await Promise.all([api(queryPath('/api/finans-denetim',{work:work.id})),api('/api/rutinler')]);const panel=studioSection('Finans ve belge denetimi · '+work.title);
   const act=(action,v,r)=>api('/api/finans-islem',{work:work.id,action,...v,request_id:r});panel.append(studioButton('Esere dön',()=>showWork(work.id)),element('p',data.live_execution));

@@ -2211,6 +2211,7 @@ body.acceptance-reserve.acceptance-on-right:not(.phone) #desk-stage { margin-lef
   color: var(--text); background: #19232e; border: 1px solid var(--gold); border-radius: 16px;
   box-shadow: 0 10px 34px #0009; padding: .7rem .8rem;
 }
+body:has(.secondary-tools[open]) .acceptance-dock { z-index: 1; }  /* açılan Çalışma araçları listesi panelin altında kalmasın */
 .acceptance-dock.acceptance-right { left: auto; right: var(--acceptance-right, 12px); }
 /* L14 (K2): açık pencere kabul panelinin şeridini boş bırakır (kabul.js acceptanceReserve). */
 body.acceptance-reserve:not(.phone) #desk-dialog[open]:not(.window-positioned) {

@@ -56,6 +56,17 @@ class GenerationSafetyTest(unittest.TestCase):
     def quote_row(self, identity):
         return next(item for item in self.api('/api/uretim?' + urlencode({'work': self.work}))['quotes'] if item['id'] == identity)
 
+    def test_gelmeyen_muzigi_meczup_soyler(self):  # ADR-063: Yönetim ekranındaki uyarının yeri sohbet
+        data, _ = self.preview()
+        with patch.object(music_generation, 'render', side_effect=RuntimeError('Sağlayıcı cevap vermedi.')):
+            self.assertEqual(self.api('/api/muzik-uret', data)['state'], 'Belirsiz')
+        with atolye.database() as db:
+            music_generation.bildir(db, atolye.asset_root())  # ikinci bakışta yeniden söylenmez
+            said = [r[0] for r in db.execute("SELECT answer FROM meczup_conversation WHERE mode='bildirim' AND answer LIKE '%müziği%'")]
+        self.assertEqual(len(said), 1, said)
+        self.assertIn('“Eşik deneme” müziği gelmedi: Sağlayıcı cevap vermedi.', said[0])
+        self.assertIn('Kendim yeniden istemedim', said[0])
+
     def test_music_preview_consent_fingerprint_and_replay(self):
         data, preview = self.preview()
         self.assertEqual((preview['tool'], preview['model'], preview['estimate']),
