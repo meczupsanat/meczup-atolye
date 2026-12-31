@@ -13,6 +13,7 @@ import test_yer_secimi
 from deneme_duzeni import Atolye
 
 GUN = 'Dünya su günü'
+TR = timezone(timedelta(hours=3))  # gün Türkiye'de döner; UTC günüyle 00.00–03.00 arası düşüyordu
 BILGI = 'Dünya su günü, tatlı suyun önemini hatırlatmak için her yıl kutlanan uluslararası bir gündür.'
 KALIP = ('Kömür karanlığ', 'uzmanı yok', 'odası', 'Unutmadık', 'kulak ve gönül', 'dikkatle not aldık', 'güzel soru için', 'Gürültünün içinde')
 
@@ -32,7 +33,7 @@ class Sohbetten(unittest.TestCase):
                 {'remote_comment_id': '2', 'author': 'Takipçi', 'body': 'Yeni bölüm ne zaman gelecek?'},
                 {'remote_comment_id': '3', 'author': 'Kafe', 'body': 'Konser için iş birliği teklifimiz var.'}]})
             istek = flow(action='generate', topic='Merkez Bankası faizi sabit tuttu', platforms=['X', 'Instagram'], use_ai=True)
-            today = datetime.now(timezone.utc).strftime('%m-%d')
+            today = datetime.now(TR).strftime('%m-%d')
             flow(action='special_day', title=GUN, month_day=today, platforms=['X', 'Threads'])
             flow(action='run_cycle')
             # Aynı günü raporlama işçisi de o an ele almış olabilir; öyleyse kartı o açar, ansiklopediye bakması biter bitmez.
@@ -60,7 +61,8 @@ class Sunucusuz(test_yer_secimi.KartDuzeni):
     def gun(self, days, title=GUN):
         now = datetime.now(timezone.utc)
         with atolye.database() as db:
-            character_engine.add_special_day(db, {'title': title, 'month_day': (now + timedelta(days=days)).strftime('%m-%d'), 'platforms': ['X', 'Threads']})
+            db.execute('UPDATE character_special_days SET enabled=0')  # takvimin kendi günü (1 Ocak) araya girmesin
+            character_engine.add_special_day(db, {'title': title, 'month_day': (now.astimezone(TR) + timedelta(days=days)).strftime('%m-%d'), 'platforms': ['X', 'Threads']})
         return now
 
     def bilgi(self, metin):
