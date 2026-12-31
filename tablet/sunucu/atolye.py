@@ -128,6 +128,7 @@ import eposta_teslim
 import platform_metni
 import sohbet_gorseli
 import takvim_sohbet
+import yayin_haberi
 import yayin_plani
 import yayin_vakti
 import ret_dersi
@@ -8087,6 +8088,7 @@ def check_social_publication(entry):
 def finish_publication(db, identity, status, result):
     db.execute("UPDATE publication SET status=?,result=? WHERE id=? "
                "AND status IN ('Gönderiliyor','Durum sorgulanıyor')", (status, result, identity))
+    yayin_haberi.bildir(db)  # K6
 
 
 def reschedule_social_check(db, entry, exc):
@@ -8123,6 +8125,7 @@ def publication_tick():
         db.execute('BEGIN IMMEDIATE')
         hak_kapisi.hold_publications(db)  # L10 (K13): yayın döngüsü de hak kapısından geçer
         entry = studio.advance_publications(db)
+        yayin_haberi.bildir(db)  # K6: saati geçen de söylenir
         check = False
         if not entry:
             entry = db.execute(

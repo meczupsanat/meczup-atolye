@@ -170,6 +170,7 @@ class FakeGemini:
     `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
     `platform`: (platform, istem → o platformun metni, {'soz': …, 'metin': …} ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
     `denetim`: (istem → {platform: neden}): Meczup'un yayından önceki okumasında kalan metinler; verilmezse hepsi geçer.
+    `ret`: (platforma giden yol → HTTP kodu ya da 0): platform gönderiyi kabul etmesin diye.
     `gorsel`: (istem → sahibin eklediği görselin tarifi): işe verilen görsel sözle anlatılırken.
     `yer`: (istem → {'yer_nedeni': …, 'konu_turu': …}): Meczup yerini kendi seçerken yazdığı neden ve konunun türü.
     `tepki`: (model → (kaç saniye sonra, HTTP kodu)): modelin kendisi geç kalsın ya da hata versin diye.
@@ -181,7 +182,7 @@ class FakeGemini:
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
         self.tepki, self.modeller, self.dusunce = None, MODELS, None
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = self.denetim = None
-        self.gorsel = None
+        self.gorsel = self.ret = None
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
 
@@ -204,6 +205,8 @@ class FakeGemini:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])) or b'{}')
                 if self.path == '/sosyal':
+                    if outer.ret and outer.ret(body['yol']):  # platform gönderiyi geri çevirir
+                        return self._send(outer.ret(body['yol']), b'{}')
                     return self._send(200, json.dumps(outer._sosyal(body['yol'], body['body'] or {})).encode())
                 prompt = '\n'.join(p.get('text', '') for c in body.get('contents', []) for p in c.get('parts', []))
                 model, action = self.path.split('/')[-1].split(':', 1)
