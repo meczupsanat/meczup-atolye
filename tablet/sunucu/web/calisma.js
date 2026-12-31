@@ -1054,7 +1054,20 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   panel.append(header, agentsBar, ...(financeHost ? [financeHost] : []), transcript, tools.draft, tools.strip, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
-
+  // ADR-069: iş bitince sonuç açık pencereye kendiliğinden düşer. Sahip yazarken, seçerken ya da önizlerken beklenir.
+  const stateOf = value => JSON.stringify([value.turns, value.launches]);
+  const shown = stateOf(state);
+  const watch = degisinceCalistir(async () => {
+    const typing = panel.contains(document.activeElement) && document.activeElement.matches('input,textarea') && document.activeElement.value.trim();
+    if (typing || message.readOnly || !preview.hidden || memory.open || settings.open || panel.querySelector('.chat-select-strip:not([hidden]), .chat-turn-menu[open]')) {
+      setTimeout(() => watch.simdi(), 3000);
+      return;
+    }
+    const next = await api(queryPath('/api/sohbet', scope));
+    if (stateOf(next) === shown || !panel.isConnected || message.readOnly) return;
+    watch.durdur();
+    await showConversation(room, agent, scope.work, job, '', true);
+  }, {enAz: 3000, dugum: panel});
 }
 
 function publicResearchTools(saveSource) {

@@ -62,6 +62,7 @@ const chatWorkspace = (() => {
         const notice = frame.querySelector('#notice');
         if (notice) document.querySelector('main').prepend(notice);  // uyarı pencereyle birlikte kaybolmaz
         frame.remove();
+        degisimDinleyicileri.forEach(dinle => dinle.bak());  // kapanan sohbetin yenileyicisi hemen durur
         entry.geometry?.birak();  // kapanan pencere ekran boyunu dinlemeyi bırakır (25)
       });
       close.setAttribute('aria-label', title + ' sohbetini kapat');
@@ -95,6 +96,7 @@ const chatWorkspace = (() => {
     heading.hidden = true;
     panel.append(heading);
     entry.body.replaceChildren(panel);
+    degisimDinleyicileri.forEach(dinle => dinle.bak());
     return panel;
   }
 

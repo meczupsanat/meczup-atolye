@@ -4,7 +4,7 @@ yeniden dener, gerçekten yapamıyorsa yalnız tek satır neden.
 Bir oda adımı düşünce (kota, zaman aşımı, ağ, model yok…) koşu "durdu" olur ve neden kaydedilir. Burada (0 token):
 
 * Ücretsiz katmanda (ücretli anahtar yok; çift ücret olamaz) her geçici neden — kota/hız sınırı, zaman aşımı, ağ
-  kopması, boş cevap — **sessizce** yeniden denenir: 10, 20, 40, 80, 160 dakika arayla en çok 5 kez. Ara haber
+  kopması, boş cevap — **sessizce** yeniden denenir: 10, 20, 40, 80, 160 dakika arayla en çok 5 kez; kotada 1, 3, sonra 10 dakikada bir ve model cevap verince hemen (ADR-069). Ara haber
   yok (M26 ana ilkesi: ara durum raporu yok); satırın durumu "Takıldı · yeniden deniyorum".
 * Ücretli anahtar varken yalnız isteğin işlenmediği kesin olan neden (429/503) kendiliğinden denenir; zaman
   aşımı ve ağda istek işlenmiş olabilir (çift ücret), karar sahibin (Bugün'de Yeniden dene / Geri al).
@@ -73,8 +73,26 @@ def retryable(db, reason):
     return owner_actions.retry_free_allowed(db, reason)
 
 
-def delay(tries):
+KOTA_ARA = (1, 3, 10)  # dakika; dakikalık kota bir dakikada, günlük kota gece yenilenir. Geri çevrilen istek işlenmez, ücret doğurmaz.
+
+
+def delay(tries, reason=''):
+    """ADR-069: kota ve hız sınırında sık bakılır; öteki nedenlerde ara her denemede ikiye katlanır."""
+    if transient(reason):
+        return timedelta(minutes=KOTA_ARA[min(max(0, int(tries)), len(KOTA_ARA) - 1)])
     return timedelta(minutes=RETRY_MINUTES * (2 ** max(0, int(tries))))
+
+
+def max_tries(reason=''):
+    """Günlük kota yenilenene kadar (26 saat) vazgeçilmez."""
+    return 26 * 60 // KOTA_ARA[-1] if transient(reason) else MAX_TRIES
+
+
+def model_geldi(row, now):
+    """Kota yüzünden bekleyen satır yazıldıktan sonra model cevap verdi mi?"""
+    import model_hali
+    answered = model_hali.cevap_ani(now)
+    return bool(answered and transient(row['reason']) and answered > datetime.fromisoformat(row['updated']) + timedelta(seconds=1))
 
 
 def reason_text(error):
@@ -139,15 +157,15 @@ def cycle(db, now=None):
                 db.execute("UPDATE stopped_runs SET state='resumed',updated=? WHERE run=?", (stamp, run))
                 out.append(('retried', run))
             continue
-        if retryable(db, row['error']) and tries < MAX_TRIES:
+        if retryable(db, row['error']) and tries < max_tries(row['error']):
             if not saved or saved['state'] == 'resumed':
-                nxt = (now + delay(tries)).isoformat(timespec='microseconds')
+                nxt = (now + delay(tries, row['error'])).isoformat(timespec='microseconds')
                 db.execute('INSERT INTO stopped_runs VALUES(?,?,?,?,?,?) ON CONFLICT(run) DO UPDATE SET '
                            "next_try=excluded.next_try,state='waiting',reason=excluded.reason,updated=excluded.updated",
                            (run, tries, nxt, 'waiting', reason, stamp))
                 out.append(('waiting', run))  # M26: sessiz; sohbete ara haber gitmez
                 continue
-            if saved['next_try'] <= stamp:
+            if saved['next_try'] <= stamp or model_geldi(saved, now):
                 goal_state = db.execute('SELECT state FROM autonomous_goals WHERE id=?', (row['goal_id'],)).fetchone() \
                     if _has(db, 'autonomous_goals') else None
                 if goal_state and goal_state[0] != 'running':

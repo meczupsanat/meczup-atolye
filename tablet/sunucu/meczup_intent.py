@@ -317,10 +317,11 @@ def for_turns(db, turn_ids):
         elif item['state'] == 'waiting' and item['run'].startswith(WAIT_PREFIX):
             import meczup_planner  # M13: arka planda hemen kurulan plan "bekliyor" değil, "planlıyor"
             wait = meczup_planner.get_wait(db, item['run'][len(WAIT_PREFIX):])
-            if wait and not wait['tries']:
-                item['label'] = 'Meczup planlıyor · birazdan başlar'
+            if wait:  # ADR-069: satır o anki gerçek durumu söyler; saklanan "birazdan başlar" gösterilmez
+                import model_hali
+                item['label'] = model_hali.bekleme() or ('Plan bekliyor · ' + meczup_planner.waiting_line(wait['note']) if wait['tries'] else 'Meczup planlıyor · birazdan başlar')
                 item['summary'] = ''
-                item['deferred'] = True
+                item['deferred'] = not wait['tries']
     choice = None
     for item in result.values():
         # Eseri belirsiz soru: tek satır "son eser · başka eser · yeni eser / araştırma".
@@ -425,8 +426,12 @@ def launched_reply(work_title, summary, why='', waiting=False, deferred=False, k
     if kitap:  # başlayamayacağı baştan belli: "başlıyorum, getireceğim" denmez
         return (f'İşi aldım ama şimdi başlayamam. “{work_title}” senin kitabından metin taşıyor; onu ücretsiz modele göndermem. '
                 'Ücretli Gemini anahtarı ya da yerel model bağlanınca kendim başlar, sonucu buraya getiririm. ' + _offer_question(summary)).strip()
+    import model_hali
+    kapali = '' if waiting and not deferred else model_hali.bekleme()  # ADR-069: kota doluyken "başlıyorum" denmez
     if why == meczup_routing.NAMED_WHY:
         note = named_note(work_title)
+        if kapali:
+            return f'İşi aldım. {kapali} {note} Sonucu buraya getireceğim.'
         if deferred:
             return f'Tamam, başlıyorum. {note} Sonucu buraya getireceğim.'
         if waiting:
@@ -434,6 +439,8 @@ def launched_reply(work_title, summary, why='', waiting=False, deferred=False, k
         return (f'Tamam, işi başlattım. {note} {_offer_question(summary)}Sonucu buraya getireceğim. '
                 'Yanlış anladıysam “Geri al”a dokun.')
     eser = f'{work_title} ({why})' if why else work_title
+    if kapali:
+        return f'İşi aldım. {kapali} Eser: {eser}. Sonucu buraya getireceğim.'
     if deferred:  # M13: plan arka planda kuruluyor; M26: ara rapor yok, sonuç buraya gelir
         return f'Tamam, başlıyorum. Eser: {eser}. Sonucu buraya getireceğim.'
     if waiting:

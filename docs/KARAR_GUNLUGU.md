@@ -852,7 +852,20 @@ Karar:
 7. Alttaki Meczup kutusu taşan yazıyı kendisi keser. Tabletteki taşma burada üretilemedi; tablette görülecek.
 Risk ve bedeli: Kesilen her cevap bir ek ücretsiz istek harcar.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_oneri_tek_is` (yeni), `test_t2_yarim_metin`, `test_m1_hydrogen_hata`, `test_l20_oda`, `t8_tablet_ekrani` ekran denemesi. Yerelde bütün Python ve 78 ekran denemesi koştu; eski davranışı bekleyen iki Python, üç ekran denemesi uyarlanıp yeniden geçti. Gerçek Gemini, tablet ve GitHub takımı denenmedi.
-İlgili sonraki iş: kalan orta bulgular (1, 3 takvim dışı, 4, 5, 7, 9, 10, 12, 13).
+İlgili sonraki iş: ADR-069.
+
+## ADR-069 — 2026-12-31 — Kota beklemesi, açık oda sohbeti ve değişmeyen düzeltme
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 19:03: "Yap").
+Bağlam / sorun: İncelemenin orta bulguları 3, 4, 5.
+Karar:
+1. Kota ya da model kapalıyken verilen işte Meczup bunu söyler (`model_hali.bekleme`); iş satırı saklanan "birazdan başlar" yerine o anki durumu gösterir.
+2. Kotada bekleyen plan ve iş 1, 3, sonra 10 dakikada bir denenir; bir model cevap verince sırasını beklemeden sürer (`uyandir`, `model_geldi`). Günlük kota yenilenene kadar, 26 saat, vazgeçilmez. Öteki nedenlerde M26 aralıkları (10–160 dakika, 5 kez) değişmedi.
+3. Açık oda sohbeti değişiklikte kendisi yenilenir. Sahip yazarken, seçerken ya da önizlerken beklenir, taslağı durur.
+4. Düzeltme turunun yazısı öncekiyle aynıysa sonuç diye sunulmaz; Meczup değişmediğini söyler ve neresinin değişeceğini sorar (`chain_keeper.degismedi`). Dosyalı ya da seçimli sonuçta bu denetim yapılmaz.
+Risk ve bedeli: Kota doluyken on dakikada bir geri çevrilen istek; ücret doğurmaz.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bekletmeyen` ve `oda_sonucu` ekran denemesi (yeni). Yerelde bütün Python ve 79 ekran denemesi koştu; ekranda düşen üçü (ikisi bu işten, biri zamanlama) düzeltilip ya da yeniden koşulup geçti. Gerçek Gemini, tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: kalan orta bulgular (1, 7, 9, 10, 12, 13).
 
 ## Yeni karar şablonu
 ```md

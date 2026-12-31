@@ -3747,6 +3747,7 @@ class Handler(BaseHTTPRequestHandler):
                 tests = studio.rows(db.execute('SELECT * FROM strategy_test WHERE work=? ORDER BY created DESC LIMIT 12', (work,))) if (work and room == 'finance') else []
                 for test in tests:
                     test['result'] = json.loads(test['result'])
+                chain_voice.sync(db)  # ADR-069: biten işin sonucu açık oda penceresine de düşer
                 turns = studio.conversation_rows(db, work, room, agent)
                 return {'memory': studio.list_memory(db, work, room, agent), 'tests':tests,
                         'turns': turns, 'launches': meczup_intent.for_turns(db, [t['id'] for t in turns]),
@@ -7787,6 +7788,7 @@ def plan_wait_cycle():
     başlar, sohbet satırı "çalışıyor"a döner ve Meczup aynı sohbette tek satırla haber verir."""
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
+        meczup_planner.uyandir(db)
         rows=meczup_planner.claim_due(db)  # L7 (K11): satırı yalnız bir yürütücü alır
     for row in rows:
         try:

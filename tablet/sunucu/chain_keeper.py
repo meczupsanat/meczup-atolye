@@ -276,6 +276,15 @@ def result_message(found):
     return text
 
 
+def degismedi(db, run_id, round_no):
+    """ADR-069: düzeltme turunun yazısı bir önceki turla aynı mı? Yalnız yazıda bakılır; dosyalı ya da seçimli sonuçta içerik değişmiş olabilir."""
+    if int(round_no or 1) < 2 or not _has(db, 'chain_results'):
+        return False
+    rows = db.execute('SELECT content,files,choices FROM chain_results WHERE run=? AND round IN (?,?)', (run_id, int(round_no) - 1, int(round_no))).fetchall()
+    plain = [' '.join(r['content'].split()) for r in rows if json.loads(r['files'] or '[]') == json.loads(r['choices'] or '[]') == []]
+    return len(plain) == 2 and bool(plain[0]) and plain[0] == plain[1]
+
+
 def decided_in_chat(db, run_id, round_no):
     """Sahip bu turun sonucuna sohbette cevap verdiyse "onaylandı" haberi ayrıca gelmez."""
     return bool(_has(db, 'chain_results') and db.execute(

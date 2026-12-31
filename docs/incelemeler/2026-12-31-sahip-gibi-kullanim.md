@@ -45,9 +45,9 @@ K4'e ek: Instagram'a otomatik yayın yalnız MP4 ile yapılıyor (`character_eng
 ## Orta (çalıştırıp görüldü)
 1. Bugün'de karar bekleyenler ilk ekranda görünmüyor; önünde sayaç satırları ve piyasa kartı var.
 2. "… kartını reddet, bu konu ilgimi çekmiyor": kart yerinde kaldı. Nedensiz "kartını reddet" çalışıyor. (Gerçek modelin bu sözü nasıl anlayacağı denenmedi.)
-3. Düzeltme metni hiç değiştirmeden dönerse yeni sonuç diye sunuluyor.
-4. Oda sohbeti açıkken işin sonucu pencereye düşmüyor; kapatıp açınca geliyor.
-5. Kota doluyken verilen iş "birazdan başlar" diyor; kota açılınca da sıradaki deneme on dakikada bir.
+3. **(kapandı, ADR-069)** Düzeltme metni hiç değiştirmeden dönerse yeni sonuç diye sunuluyor.
+4. **(kapandı, ADR-069)** Oda sohbeti açıkken işin sonucu pencereye düşmüyor; kapatıp açınca geliyor.
+5. **(kapandı, ADR-069)** Kota doluyken verilen iş "birazdan başlar" diyor; kota açılınca da sıradaki deneme on dakikada bir.
 6. Aralarında boş satır olan numaralı liste ekranda 1, 1, 1 diye görünüyor.
 7. Oda sohbeti açıkken Ayarlar açılınca sohbet Ayarlar'ın üstünü kapatıyor.
 8. Bugün'deki "Sıradaki yayın" saati üç saat geri (UTC): 01:16 yerine 22:16.

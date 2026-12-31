@@ -182,6 +182,11 @@ def _packages(db, titles, since):
         found = chain_keeper.result(db, row['run'], row['revision_round'])
         text = chain_keeper.result_message(found)
         key = f"paket:{row['run']}:{row['revision_round']}"
+        ayni = bool(text) and chain_keeper.degismedi(db, row['run'], row['revision_round'])
+        if ayni:  # ADR-069: aynı yazı yeni sonuç diye sunulmaz
+            import anlama
+            text = (f"“{anlama.is_adi(db, row['run'])}” düzeltmesini denedim ama yazı öncekiyle aynı kaldı. "
+                    'Neresi nasıl değişsin, biraz daha açık söylersen yeniden denerim.')
         if text:
             # L7 (K9): oda/ajan sohbetinden verilen işin sonucu yalnız o sohbete döner (Meczup sohbetine ikinci kez değil).
             if _room_scope(db, row['run']) is not None:
@@ -189,6 +194,8 @@ def _packages(db, titles, since):
                     posted += 1
             elif post(db, key, text, limit=chain_keeper.RESULT_LIMIT + 1500, kind=RESULT):
                 posted += 1
+            if ayni:
+                continue
             import usta  # GEL-026-C3: sonuçtan sonra Meczup'un usta gözü (okuma bittiyse, bir kez)
             if usta.offer(db, row['run'], row['revision_round']):
                 posted += 1
