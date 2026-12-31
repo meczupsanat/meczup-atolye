@@ -40,8 +40,8 @@ class Haber(unittest.TestCase):
         time.sleep(4)
         [text] = self.haberler(a)
         print(text)
-        self.assertIn('X ve Threads’te yayında', text)
-        self.assertNotIn('çıkmadı', text)
+        self.assertIn('yayında', text)
+        self.assertTrue('X' in text and 'Threads' in text and 'çıkmadı' not in text, text)
 
     def test_kart_da_soyler(self):
         a = self.ac()

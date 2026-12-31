@@ -46,6 +46,7 @@ _goster_sozu = _soz(r'(?:göster|getir|oku|aç)(?:s[ae]n[ae])?|ne|neler|nedir|ha
 _zayif = re.compile(r'ne|neler|nedir|hangileri|var|m[ıi]|aç|tekrar|yeniden|bekliyor|buraya')  # "açık iş var mı": paylaşım sorulmuyor
 # Yeni iş, kayıt ya da genel kural sözü karta söylenmemiştir (``platform_metni.cevap`` ile aynı ölçü).
 _BASKA = re.compile(r'\b(?:hazırla|tasarla|araştır|oluştur|üret)\w*|\bhep\b|her (?:yerde|zaman|gönderi|paylaşım)|bundan sonra|\bkarar\b|\bseri|\bdefter')
+_RET_NEDENI = re.compile(r'\bkonu|ilgi|istemiyorum|istemem|sevm|beğenm|gereksiz|bana göre değil|uygun değil|bize göre değil|sıkıcı|yanlış|eski')
 _KIBAR = re.compile(r'(\w{2,}?)(?:y?[ae]bil[ıi]r|[ıiuüae]?r) m[ıiuü]s[ıiuü]n(?:[ıi]z)?\s*[?.!]*\s*$')
 _DOLU = (anlama._DOLGU | anlama._ONAY_SOZU | platform_metni._BAG | platform_metni._OVGU
          | frozenset('bekleyen bekleyenler son şu bugünkü dünkü günün yeni gündem haberi haberinin haber ile olan için et ediver edin ediyorum '
@@ -98,6 +99,9 @@ def _adi(words, cards):
 def _istek(kalan, card_platforms, baglam, adli=True):
     """Adı çıkarılmış söz → (istek, platformlar). ``baglam``: kart az önce gösterildi; ``adli``: "paylaşım" sözü geçti. Belirsizse ('', [])."""
     low = anlama.kucuk(kalan).strip()
+    bas, ayrac, neden = (re.split(r'([,;:.!]|\bçünkü\b)', kalan, maxsplit=1) + ['', ''])[:3]
+    if ayrac and _RET_NEDENI.search(anlama.kucuk(neden)) and not neden.strip().endswith('?') and _istek(bas, card_platforms, baglam, adli)[0] == 'reddet':
+        return 'reddet', []  # "reddet, bu konu ilgimi çekmiyor"
     words = [w for w, _, _, _ in anlama.kelimeler(kalan)]
     named = platform_metni.platformlar(kalan)
     extra = [w for w in words if not platform_metni._ad(w) and w not in _DOLU and not _ad(w)]
@@ -420,7 +424,9 @@ def _uygula(db, act, arac):
         op = 'göster'
     if op == 'reddet' or op == 'çıkar' and set(posts) <= set(act['yerler']):
         ids = [p['id'] for p in card['posts']]
-        yer_secimi.karar(db, {'id': ids[0], 'decision': 'reject', 'note': act['note'][:1000], 'komut': True}, **arac)
+        neden = re.split(r'[,;:.!]|\bçünkü\b', act['note'], maxsplit=1)  # nedeni söylendiyse ondan öğrenir
+        neden = neden[1].strip() if len(neden) > 1 and _RET_NEDENI.search(anlama.kucuk(neden[1])) else ''
+        yer_secimi.karar(db, {'id': ids[0], 'decision': 'reject', 'note': (neden or act['note'])[:1000], 'komut': not neden}, **arac)
         _yaz(db, act, 'geri', [_secenek(card, cikan=ids)])
         return f"“{card['etiket']}” paylaşımını reddettim; hiçbir yere gitmeyecek. İstersen “geri al” de."
     if op == 'çıkar' or op == 'yalnız':

@@ -1195,7 +1195,7 @@ def undo_post(db, pid):
 
 
 def upcoming_special_days(db, *, days_ahead=14, now=None):
-    ref = now or datetime.now(timezone.utc)
+    ref = (now or datetime.now(timezone.utc)).astimezone(timezone(timedelta(hours=3)))  # gün Türkiye'de döner
     rows = [dict(r) for r in db.execute('SELECT * FROM character_special_days WHERE enabled=1 ORDER BY month_day')]
     upcoming = []
     for r in rows:

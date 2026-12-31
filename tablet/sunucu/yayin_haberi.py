@@ -62,8 +62,8 @@ def bildir(db):
             groups.setdefault(('kart', post['kart']), [])
     said = 0
     for kind, identity in groups:
-        rows = db.execute("SELECT p.*,'' AS onay FROM publication p JOIN chain_publications c ON c.publication=p.id WHERE c.run=?" if kind == 'is' else
-                          "SELECT p.*,s.state AS onay FROM publication p JOIN character_posts s ON s.publication_id=p.id WHERE COALESCE(NULLIF(s.card,''),s.id)=?",
+        rows = db.execute("SELECT p.*,'' AS onay FROM publication p JOIN chain_publications c ON c.publication=p.id WHERE c.run=? ORDER BY p.rowid" if kind == 'is' else
+                          "SELECT p.*,s.state AS onay FROM publication p JOIN character_posts s ON s.publication_id=p.id WHERE COALESCE(NULLIF(s.card,''),s.id)=? ORDER BY p.rowid",
                           (identity,)).fetchall()
         soon = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat(timespec='microseconds')
         if any(r['status'] in SURUYOR or r['status'] == 'Planlandı' and r['due'] <= soon and r['mode'] != 'manual' for r in rows):

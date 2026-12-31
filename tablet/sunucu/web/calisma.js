@@ -2328,7 +2328,8 @@ async function refreshToday(force = false) {
 }
 
 if (!isPhone) {
-  byId('today-date').textContent = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
+  const bugunYaz = () => { byId('today-date').textContent = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date()); };
+  bugunYaz(); setInterval(bugunYaz, 60000);  // gece yarısı açık duran masada gün döner
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
   byId('today-grid').addEventListener('pointerdown', () => { todayTarget = null; });
   byId('open-today').addEventListener('click', () => { todayTarget = null; });

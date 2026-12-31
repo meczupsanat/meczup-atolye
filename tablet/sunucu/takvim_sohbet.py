@@ -266,7 +266,9 @@ def _duzelt(db, act, card, posts, arac):
                 digerleri={p['platform']: p['body'] for p in card['posts'] if p not in posts})
         except (ValueError, OSError, RuntimeError):
             fresh = {}
-    changed = [p for p in posts if fresh.get(p['platform'])]
+    changed = [p for p in posts if fresh.get(p['platform']) and fresh[p['platform']].strip() != p['body'].strip()]
+    if fresh and not changed:
+        return f"“{card['etiket']}”: yeniden yazdım ama metin aynı kaldı; takvimdeki yerinde. Ne değişsin, biraz daha açık söyler misin?"
     if not changed:
         return f"“{card['etiket']}”: metni şimdi yeniden yazamadım; takvimdeki eskisi duruyor."
     for p in changed:

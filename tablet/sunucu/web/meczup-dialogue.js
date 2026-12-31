@@ -84,13 +84,13 @@ function meczupMarkdown(text) {
     }
     const head = line.match(/^\s{0,3}#{1,4}\s+(.*)$/);
     const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
-    const number = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    const number = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
     if (head) { flush(); list = null; const h = element('p', '', 'meczup-md-head'); const b = document.createElement('strong'); b.append(meczupInline(head[1])); h.append(b); box.append(h); }
     else if (bullet || number) {
       flush();
       const tag = bullet ? 'UL' : 'OL';
       if (!list || list.tagName !== tag) { list = document.createElement(tag.toLowerCase()); box.append(list); }
-      const li = document.createElement('li'); li.append(meczupInline((bullet || number)[1])); list.append(li);
+      const li = document.createElement('li'); li.append(meczupInline(bullet ? bullet[1] : number[2])); if (number) li.value = Number(number[1]); list.append(li);  // aralarında boş satır olsa da sıra sürer
     } else if (!line.trim()) { flush(); list = null; }
     else { list = null; para.push(line); }
   }

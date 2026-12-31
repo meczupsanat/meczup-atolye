@@ -25,7 +25,7 @@ class Takvim(unittest.TestCase):
         self.assertNotIn('hata', out, out)
 
     def kartlar(self, a):
-        return a.api('/api/karakter-akisi')['cards']
+        return [c for c in a.api('/api/karakter-akisi')['cards'] if c['topic'] in ('Yağmur', 'Çay')]  # Meczup'un o gün kendi yazdığı kart karışmasın
 
     def yayin(self, a):
         return a.oku("SELECT platform,status,body FROM publication WHERE status!='İptal edildi' ORDER BY title,platform")

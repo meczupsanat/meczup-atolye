@@ -221,7 +221,8 @@ def daily_brief(db, now=None):
         "SELECT title,platform,due FROM publication WHERE status IN ('Onaylandı','Planlandı','Onay bekliyor') "
         "AND due>? ORDER BY due LIMIT 1", (stamp,)).fetchone() if _has(db, 'publication') else None
     if publication:
-        lines.append(f"Sıradaki yayın: {publication['title']} · {publication['platform']} · {publication['due'][:16].replace('T', ' ')}.")
+        import meczup_self  # saat Türkiye saatidir
+        lines.append(f"Sıradaki yayın: {publication['title']} · {publication['platform']} · {meczup_self.tr_time(publication['due'])}.")
     if _has(db, 'memory_agenda'):
         agenda = db.execute("SELECT title FROM memory_agenda WHERE state='active' AND expires>? "
                             "ORDER BY created DESC LIMIT 2", (stamp,)).fetchall()
