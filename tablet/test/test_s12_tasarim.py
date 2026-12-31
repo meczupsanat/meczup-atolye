@@ -162,31 +162,28 @@ class ChatLaunchTests(unittest.TestCase):
 
     def test_unclear_work_starts_under_a_name_atolye_gives_and_owner_can_rename(self):
         # Yol haritası 8 (sahibin kararı, 14 Aralık): eser belirsizse iş başlar, adını Atölye verir,
-        # sahibe adı ve nerede göreceği söylenir; ad satırdan tek dokunuşla değişir.
+        # sahibe adı ve nerede göreceği söylenir; ad sözle değişir (ADR-067).
         tecrit = self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})['id']
         before = self.runs()
         named = self.say('klip girişi hazırla')  # iki eser var, hangisi belli değil
         line = named['launch']
         self.assertEqual(line['state'], 'launched')
         self.assertNotIn(line['work'], {tecrit, self.fx.work})
-        self.assertEqual((line['work_title'], line['auto_named']), ('Klip girişi', True))
         self.assertIn('Bu işe “Klip girişi” adını verdim; Eserler penceresinde görebilirsin.', named['reply'])
         self.assertEqual(self.runs(), before + 1)
-        renamed = self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_rename', 'turn': named['id'],
-                                                      'title': '  Eşik giriş klibi '})
-        self.assertEqual(renamed['title'], 'Eşik giriş klibi')
+        renamed = self.say('Klip girişi eserinin adını “Eşik giriş klibi” yap')  # ADR-067
+        self.assertIn('artık “Eşik giriş klibi”', renamed['reply'])
+        self.assertEqual(self.runs(), before + 1)
         with atolye.database() as db:
             row = db.execute('SELECT title,kind FROM works WHERE id=?', (line['work'],)).fetchone()
             self.assertEqual(tuple(row), ('Eşik giriş klibi', 'Video'))
-            self.assertFalse(meczup_intent.for_turns(db, [named['id']])[named['id']].get('auto_named'))
-        with self.assertRaises(Exception):
-            self.fx.api('/api/hiyerarsi-islem', {'action': 'chat_rename', 'turn': named['id'], 'title': '  '})
 
     def test_name_atolye_gives_does_not_hide_the_room_signal(self):
         # Atölye'nin talimattan verdiği ad ("Kapak") ad sayılıp silinmez; oda yine işten seçilir.
         self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})
-        cover = self.say('kapak hazırla')['launch']
-        self.assertEqual((cover['work_title'], cover['summary']), ('Kapak', 'Seçilen odalar: Görsel ve Kurgu (kapak)'))
+        said = self.say('kapak hazırla')
+        self.assertIn('Bu işe “Kapak” adını verdim', said['reply'])
+        self.assertEqual(said['launch']['summary'], ('Seçilen odalar: Görsel ve Kurgu (kapak)'))
 
     def test_ambiguous_request_is_offered_then_dismissed_or_started(self):
         self.fx.api('/api/eser', {'title': 'Tecrit', 'kind': 'Video', 'rooms': ['Kurgu', 'Tasarı']})

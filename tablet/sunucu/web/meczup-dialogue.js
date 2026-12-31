@@ -158,17 +158,6 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
       box.append(workChoiceLine(launch.choice, start, 'chat-select-ask work-choice'));
     }
   }
-  if (launch.auto_named && launch.work && launch.state !== 'undone') {
-    // Yol haritası 8: işe adını Atölye verdi; ad satırda görünür ve tek dokunuşla değişir.
-    const name = element('div', '', 'chat-launch-name');
-    const field = element('input');
-    field.value = launch.work_title || '';
-    field.maxLength = 110;
-    field.setAttribute('aria-label', 'Eserin adı');
-    name.append(element('span', 'Eser adını Atölye verdi:', 'sub'), field,
-      act('Adını değiştir', 'chat_rename', {get title() { return field.value; }}));
-    box.append(name);
-  }
   return box;
 }
 

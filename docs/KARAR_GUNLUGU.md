@@ -822,7 +822,21 @@ Karar:
 4. Özetin söyleyeceği yoksa kutusu çizilmez; Onay bekliyor bölümü üste çıkar.
 Risk ve bedeli: Günlük dokunuş sayısı artık hiçbir ekranda yok.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bugun_ozeti` (yeni), `test_m4_dokunus_dongusu`, `test_m2c_ogrenme_inisi`, `m4`, `m2c`, `haber_listesi` ve `yazi_ve_takvim` ekran denemeleri. Yerelde ilgili 42 Python dosyası ve 78 ekran denemesi geçti; bütün Python takımı ve GitHub takımı bu uçta koşturulmadı.
-İlgili sonraki iş: eser adı kutusu. Bulgu: sohbette "Bu eserin adını … yap" demek adı değiştirmiyor, yeni iş açıyor (taklit modelle görüldü).
+İlgili sonraki iş: ADR-067.
+
+## ADR-067 — 2026-12-31 — Eser adı kutusu kalktı, ad sözle değişir
+Durum: kabul (yol haritası 8'in "ad satırdan tek dokunuşla değişir" bölümünün yerine geçer)
+Kararı veren: sahip (31 Aralık 2026, 17:03: "yap").
+Bağlam / sorun: Atölye'nin ad verdiği her işin altında yazı kutusu ve "Adını değiştir" düğmesi duruyordu. "Bu eserin adını … yap" sözü ise adı değiştirmiyor, yeni iş açıyor ya da yazıyı düzeltmeye kalkıyordu.
+Karar:
+1. Kutu, düğme ve `chat_rename` ucu kalktı. Eserler'deki düzenleme duruyor.
+2. `eser_adi` sözü modelsiz okur: adıyla anılan ya da konuşulan eserin adı değişir; hangisi belli değilse Meczup sorar. Kalıba uymayan sözü model anlayabilsin diye gizli kayıt satırına "eser adı" türü eklendi.
+3. "geri al" eski ada döner. Ad sonradan bir daha değiştiyse dokunmaz, söyler.
+4. Metnin içindeki ad ("kahramanın adı Ali olsun", "şarkının adını … yap") ve tarif ("daha kısa yap") eserin adı sayılmaz.
+5. Eser planla birlikte açıldığı için, plan sürerken söylenen ad saklanır ve eser o adla açılır.
+Risk ve bedeli: "şarkının adını … yap" modele kalır; gerçek Gemini'yle denenmedi.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_eser_adi` (yeni), `test_s12_tasarim`, `test_l6_eser_yapismasi`, `s25a_oda_secimi` ve `duran_is` ekran denemeleri. Yerelde bütün Python ve 78 ekran denemesi geçti; tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: 31 Aralık tablet görüntülerinden çıkanlar (`docs/incelemeler/2026-12-31-sahip-gibi-kullanim.md`).
 
 ## Yeni karar şablonu
 ```md

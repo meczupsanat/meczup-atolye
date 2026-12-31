@@ -578,21 +578,21 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/masa.js:108 | düğme | Sil | karar | G38 |
 | web/meczup-dialogue.js:117 | düğme | «label» | istek | G34 |
 | web/meczup-dialogue.js:156 | düğme | Başlat | karar | G38 |
-| web/meczup-dialogue.js:188 | düğme | Sesle söyle | istek | G34 |
-| web/meczup-dialogue.js:308 | düğme | ◉ «…» | istek | G34 |
-| web/meczup-dialogue.js:320 | düğme | Son eser () «…» | istek | G34 |
-| web/meczup-dialogue.js:325 | düğme | Bu esere geç | gezinme | G10 |
-| web/meczup-dialogue.js:327 | düğme | Yeni eser / araştırma | istek | G34 |
-| web/meczup-dialogue.js:328 | düğme | Serbest sohbet | vazgeç | G39 |
-| web/meczup-dialogue.js:329 | düğme | Meczup seçsin | vazgeç | G39 |
-| web/meczup-dialogue.js:367 | düğme | Aç | gezinme | G10 |
-| web/meczup-dialogue.js:372 | düğme | Şimdilik değil | vazgeç | G39 |
-| web/meczup-dialogue.js:550 | düğme | Yeniden dene | karar | G38 |
-| web/meczup-dialogue.js:553 | düğme | Bırak | vazgeç | G39 |
-| web/meczup-dialogue.js:648 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
-| web/meczup-dialogue.js:704 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
-| web/meczup-dialogue.js:711 | düğme | Sohbete dön | gezinme | G10 |
-| web/meczup-dialogue.js:765 | düğme | Dosya ekle | istek | G34 |
+| web/meczup-dialogue.js:177 | düğme | Sesle söyle | istek | G34 |
+| web/meczup-dialogue.js:297 | düğme | ◉ «…» | istek | G34 |
+| web/meczup-dialogue.js:309 | düğme | Son eser () «…» | istek | G34 |
+| web/meczup-dialogue.js:314 | düğme | Bu esere geç | gezinme | G10 |
+| web/meczup-dialogue.js:316 | düğme | Yeni eser / araştırma | istek | G34 |
+| web/meczup-dialogue.js:317 | düğme | Serbest sohbet | vazgeç | G39 |
+| web/meczup-dialogue.js:318 | düğme | Meczup seçsin | vazgeç | G39 |
+| web/meczup-dialogue.js:356 | düğme | Aç | gezinme | G10 |
+| web/meczup-dialogue.js:361 | düğme | Şimdilik değil | vazgeç | G39 |
+| web/meczup-dialogue.js:539 | düğme | Yeniden dene | karar | G38 |
+| web/meczup-dialogue.js:542 | düğme | Bırak | vazgeç | G39 |
+| web/meczup-dialogue.js:637 | form | Meczup’a sohbet mesajı gönder | istek | G34 |
+| web/meczup-dialogue.js:693 | düğme | Bu içeriği modele gönder | sonraki · M12 | G27 |
+| web/meczup-dialogue.js:700 | düğme | Sohbete dön | gezinme | G10 |
+| web/meczup-dialogue.js:754 | düğme | Dosya ekle | istek | G34 |
 | web/pazarlama.js:32 | form | Kampanya brifini kaydet | istek | G34 |
 | web/pazarlama.js:56 | form | Sonucu esere bağla | istek | G34 |
 | web/pazarlama.js:80 | düğme | Eserlere git | gezinme | G10 |

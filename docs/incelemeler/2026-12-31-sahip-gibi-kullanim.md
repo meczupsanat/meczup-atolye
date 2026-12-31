@@ -59,10 +59,18 @@ K4'e ek: Instagram'a otomatik yayın yalnız MP4 ile yapılıyor (`character_eng
 13. Tablette: sohbetteki sözler "İş olarak başlatayım mı?" diye onaya birikiyor; iş satırında açılmayan odalar tek tek sayılıyor; "Sonraki tur önerisi" satırı cevabın içinde görünüyor; sohbet küçükken yazı kutusundan taşıyor.
 
 ## Kaldırılması önerilenler (karar sahibin)
-~~Yönetim~~ **kalktı (31 Aralık, ADR-063)** · ~~Haftalık plan~~ **kalktı (31 Aralık, ADR-064)** · ~~Gündem ve Fırsatlar~~ **kalktı (31 Aralık, ADR-065; son günü Meczup söylüyor)** · ~~Bugün'deki dokunuş, teslim, harcama ve model çağrısı satırları~~ **kalktı (31 Aralık, ADR-066; harcama yalnız %80'den sonra)** · her işteki "Eser adını Atölye verdi" kutusu.
+~~Yönetim~~ **kalktı (31 Aralık, ADR-063)** · ~~Haftalık plan~~ **kalktı (31 Aralık, ADR-064)** · ~~Gündem ve Fırsatlar~~ **kalktı (31 Aralık, ADR-065; son günü Meczup söylüyor)** · ~~Bugün'deki dokunuş, teslim, harcama ve model çağrısı satırları~~ **kalktı (31 Aralık, ADR-066; harcama yalnız %80'den sonra)** · ~~her işteki "Eser adını Atölye verdi" kutusu~~ **kalktı (31 Aralık, ADR-067; ad sözle değişiyor)**.
 
 ## Çalışan
 İş verme, adıyla düzeltme, silme ve geri alma, metni platforma göre düzelttirme, kart onayı ve reddi, kapak çizimi, kota doluyken cevap. İşin ortasında öldürülen uygulama açılınca iş kendiliğinden sürdü, kayıp olmadı.
 
 ## Denenmedi
 Burada gerçek Gemini, gerçek hesaplar ve MatePad (tablettekiler sahibin ekranlarından), telefon paneli, Suno, Flow ve video, gece yedeği.
+
+## 31 Aralık 16:15–17:06 tablet görüntüleri (tablette eski sürüm; güncel dalda karşılıkları)
+1. **Çalıştırıp görüldü, açık:** Araştırma önerisi onaylanınca iki kayıt açılıyor: odanın yürüttüğü iş (`launch_chain`) ve ona bağlı olmayan bir ekip işi (`decide_pitch` → `make_job`). İkincisi asıl iş onaylandıktan sonra da "Açık" kalıyor; elle teslim formu onun penceresi.
+2. **Kodda okundu, açık:** "Cevabı yarıda kesti (çıktı sınırı doldu)" nedeninde yeniden deneme aynı sınırla yapılıyor.
+3. **Kodda okundu, açık:** Oda ekranında "Son bulgular" haber başlıklarını diziyor (`oda_karti._findings`).
+4. **Kodda okundu, açık:** "Çalışmanın durumu" penceresi iç durumu gösteriyor ("Hedef · Çalışıyor", "Son durum · Engel var", üç "Ajan taslağı · Sırada") ve engeli sahibe giderttiriyor.
+5. **Burada üretilemedi:** Alttaki Meczup kutusunun yazısı tablette kutunun dışına taşıyor.
+6. Bugün'ün tarihi eski günde kalıyor: bu dalda düzeltildi (orta 11), kurulum bekler.

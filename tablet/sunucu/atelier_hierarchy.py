@@ -1817,7 +1817,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 work_id, work_source = picked['work'], picked
                 create = not work_id
             if create and not work_id:
-                w_title = (studio.field(data, 'create_work_title', 110, False)
+                import eser_adi
+                given_title = studio.field(data, 'create_work_title', 110, False) or eser_adi.bekleyen_ad(db, wait_id)  # ADR-067
+                w_title = (given_title
                            or meczup_routing.new_work_title(goal_text))
                 w_kind = (studio.field(data, 'create_work_kind', 40, False)
                           or meczup_routing.new_work_kind(goal_text, work_choice))
@@ -1825,7 +1827,7 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 # L6 (K9): yeni esere yalnız işin odaları bağlanır (aşağıda ``needed_rooms``); 10 odanın hepsi değil.
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
                            (work_id, w_title, w_kind, '[]', studio.stamp()))
-                if studio.field(data, 'create_work_title', 110, False):
+                if given_title:
                     work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
                 else:
                     # Yol haritası 8: adı talimattan Atölye verdi; sahibe söylenir, tek dokunuşla değişir.
