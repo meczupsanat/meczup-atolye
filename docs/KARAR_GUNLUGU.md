@@ -796,7 +796,20 @@ Bağlam / sorun: Pencere, Bugün'deki tarihli işlerin adını ve gününü yeni
 Karar: Pencere ve düğmesi kalktı, bir şey taşınmadı. Paylaşımlar Yayın takvimi'nin haftalık tablosunda, tarihli öteki işler Bugün'dedir. Rutinler'deki "Haftalık iş yükü" ayrı bir rutindir, ona dokunulmadı.
 Risk ve bedeli: Yok; bilgi iki yerde de duruyor.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `t6_ayarlar_browser.cjs`, `test_l12_sabit_metin`.
-İlgili sonraki iş: Gündem ve Fırsatlar, Bugün'ün sayaç satırları, eser adı kutusu.
+İlgili sonraki iş: ADR-065.
+
+## ADR-065 — 2026-12-31 — Gündem ve Fırsatlar penceresi kalktı, son günü Meczup söylüyor
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026: "YAP").
+Bağlam / sorun: Pencere yalnız Fırsat takibi'ne götüren bir ara duraktı. Son gün hatırlatması Rutinler'e bağlıydı; Rutinler kapalıyken hiç çalışmıyordu. Haberden yakalanan fırsat tarihsiz kaydediliyordu, yani Rutinler açıkken de hatırlatılamazdı.
+Karar:
+1. Pencere kalktı. Düğmenin adı "Fırsatlar"; doğrudan Fırsat takibi'ni açar. Fırsat kayıtlarına dokunulmadı.
+2. `opportunities.hatirlat` 7, 3, 1 gün kala ve son gün, 08–22 arasında, Meczup sohbetinde tek bildirim yazar. Her eşik bir kez söylenir (`firsat_haberi`). Rutinler'e bağlı değildir. `studio_automation` içindeki eski hatırlatma kalktı.
+3. Haberde son başvuru günü açıkça yazıyorsa `opportunities.son_gun` onu kaydeder; tarih yoksa, geçmişse ya da iki ayrı tarih varsa boş bırakır. Haberden okunan tarihte Meczup "Başvurmadan önce tarihi kaynağından doğrula." der.
+4. Süresi geçen kayıt silinmez; listenin altına iner ve "Süresi geçti" yazar.
+Risk ve bedeli: Tarihi haberde yazmayan fırsat hatırlatılamaz.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_firsat_hatirlatma`, `test_anti_hallucination_and_handoff`, `test_l12_sabit_metin`, `t6_ayarlar_browser.cjs`. Yerelde bütün Python ve 78 ekran denemesi koştu. `test_gel025` sabit tarihi bugün 30 günü doldurduğu için düştü (bu işle ilgisiz), tarih bugüne bağlandı. Gerçek haber, tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: Bugün'ün sayaç satırları, eser adı kutusu.
 
 ## Yeni karar şablonu
 ```md

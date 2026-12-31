@@ -66,7 +66,7 @@ finally:info and None
    }
   }
   await closeDialog();
-  const settingTools=['open-connections','open-google-reports','open-setup','open-bulletin'];
+  const settingTools=['open-connections','open-google-reports','open-setup','open-opportunities'];
   for(const id of settingTools){
    await closeDialog();
    await settle();

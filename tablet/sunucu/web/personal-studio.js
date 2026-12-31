@@ -545,7 +545,7 @@ if(!isPhone){
   details.append(element('summary','Çalışma araçları'));
   const menu=element('div','','secondary-tools-menu');
   // Tur 6 (Ö4): bakılıp okunan pencereler ayar değildir; Ayarlar'dan buraya geldiler.
-  for(const id of ['open-guide','open-atlas','open-development','open-publication','open-bulletin','open-google-reports']){
+  for(const id of ['open-guide','open-atlas','open-development','open-publication','open-opportunities','open-google-reports']){
     const btn=byId(id);
     if(btn){
       btn.addEventListener('click',()=>{details.open=false;});

@@ -1710,7 +1710,7 @@ async function showOpportunities() {
       head.append(element('span', priorityLabels[entry.priority], 'priority-badge is-' + entry.priority));
     }
     card.append(head,
-      element('p', [entry.due && 'Son başvuru ' + entry.due, 'Kontrol ' + entry.checked,
+      element('p', [entry.due && (entry.due < checked.value ? 'Süresi geçti · ' : '') + 'Son başvuru ' + entry.due, 'Kontrol ' + entry.checked,
         entry.archived && 'Arşivde'].filter(Boolean).join(' · ')), element('p', entry.note),
       element('p', 'Kaynak tarihi · ' + (entry.source_date || 'Belirtilmedi')),
       element('p', 'Sorumlu oda · ' + (roomNames[entry.room] || entry.room || 'Belirtilmedi')),

@@ -1,4 +1,4 @@
-// Sahip haber okumaz (8 Aralık: yalnız sonuç). Taramanın seçtiği haber Bugün'de, Rutinler'de ve Gündem ve Fırsatlar'da başlık ya da sayı olarak
+// Sahip haber okumaz (8 Aralık: yalnız sonuç). Taramanın seçtiği haber Bugün'de, Rutinler'de ve Fırsatlar'da başlık ya da sayı olarak
 // dizilmez; sahibe yalnız dönüştüğü şey (kart, öneri, fırsat) gelir. Sahibin kendi eklediği kaynak yerinde durur.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -34,10 +34,9 @@ with Atolye(ag=True) as a:
   temiz('Bugün',await page.locator('.today-brief').innerText());  // karta dönüşen haber kart olarak durur
   await page.evaluate(()=>showStudioRoutines());await page.locator('.rutin-listesi').waitFor();
   const rutin=await page.locator('#desk-content').innerText();temiz('Rutinler',rutin);
-  await page.evaluate(()=>showAgenda());
-  await page.waitForFunction(()=>!/Yükleniyor/.test(document.getElementById('resource-status').textContent));
-  temiz('Gündem ve Fırsatlar',await page.locator('#room-resource').evaluate(n=>n.textContent));
-  assert.deepEqual(sonuc,{'Bugün':[],'Rutinler':[],'Gündem ve Fırsatlar':[]});
+  await page.evaluate(()=>showOpportunities());await page.getByRole('heading',{name:'Fırsat takibi',exact:true}).waitFor();
+  temiz('Fırsatlar',await page.locator('#desk-content').innerText());
+  assert.deepEqual(sonuc,{'Bugün':[],'Rutinler':[],'Fırsatlar':[]});
   assert.match(rutin,/Diğer kaynaklar \(1\)/);  // yalnız sahibin eklediği
   assert.deepEqual(errors,[]);
   console.log('PASS haber_listesi');

@@ -22,6 +22,7 @@ KURAL = ("Masan: 'bugünde_bekleyenler' sahibin Bugün sayfasında onayını bek
          "deme. Burada olmayan bir şeyi bekliyor gibi anlatma. Onayı sen veremezsin; karar sahibin kartındadır. "
          "'takvimdekiler' sahibin onayladığı, yayına girmeyi bekleyen paylaşımlardır; metinleri ve saatleri elindedir, metni sahipten isteme. Sahip "
          "\"takvimdeki … paylaşımını geri al / yarın 9'a al / kısalt\" derse Atölye yapar; sen yaptım deme. "
+         "'yaklaşan_fırsatlar' son başvurusuna bir hafta ya da daha az kalan çağrılardır; tarihini sahibe sen hatırlattın. "
          "'aksayanlar' Atölye'de o an çalışmayan işlerdir; sorulursa ya da konu oysa düz söyle, başka zaman açma.")
 
 
@@ -229,7 +230,10 @@ def istem(db, message='', metin=True):
     import autonomy_policy
     import takvim_sohbet
     planned = takvim_sohbet.istem(db, lambda body, work: '' if not metin else KORUNUYOR if work and autonomy_policy.text_protected(db, work) else _kes(db, body, HARF))
-    return {'bugünde_bekleyenler': bekleyenler(db, message, metin), **({'takvimdekiler': planned} if planned else {}), 'aksayanlar': aksayanlar(db)}
+    import opportunities
+    calls = opportunities.yaklasan(db)
+    return {'bugünde_bekleyenler': bekleyenler(db, message, metin), **({'takvimdekiler': planned} if planned else {}), **({'yaklaşan_fırsatlar': calls} if calls else {}),
+            'aksayanlar': aksayanlar(db)}
 
 
 def soruyor(message):

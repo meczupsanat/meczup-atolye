@@ -74,7 +74,7 @@
   },
   {
    "dosya": "index.html",
-   "etiket": "^(Görevler|Eserler|Esin Atlası|Gelişim|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Yönetim|Kurallar ve kurulum|Haftalık plan|Gündem ve Fırsatlar|Bağlantılar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
+   "etiket": "^(Görevler|Eserler|Esin Atlası|Gelişim|Yayın takvimi|Meczup’un Hafızası|Bugün|Ayarlar|Onay \\d+|Onaylar|Meczup|Tümü|Notlar|İş Akışı|Meczup’la konuş|Ekip akışları|Google raporları|Yönetim ve bütçe|Yönetim|Kurallar ve kurulum|Haftalık plan|Gündem ve Fırsatlar|Fırsatlar|Bağlantılar|Model ve platform bağlantıları|Eser muhasebesi|Kampanyalar|Performans|← Tüm odalar|Tüm tarihler|Sohbet et|Odayla konuş)( #.*)?$",
    "karar": "gezinme",
    "gerekce": "Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. (Eser içindekiler M11'de sadeleşir, pencereler M17'de sayfa içine iner.)"
   },
@@ -932,6 +932,10 @@
   {
    "adım": "ADR-064 (Haftalık plan kalktı)",
    "sayı": 595
+  },
+  {
+   "adım": "ADR-065 (Gündem ve Fırsatlar kalktı)",
+   "sayı": 594
   }
  ],
  "butce": [

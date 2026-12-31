@@ -1,12 +1,15 @@
 """Atölye fırsat arşivi."""
+import re
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timezone
 
+import vade
 import workspace_tools as studio
 
 
 PRIORITIES = ('', 'acil', 'incelemeye_deger', 'bekle')
 ALERT_DAYS = (7, 3, 1, 0)
+OTOMATIK = 'Otomatik'  # taramanın yakaladığı kaydın ``signal_scope`` başı
 
 
 def initialize(db):
@@ -25,32 +28,85 @@ def initialize(db):
     ):
         if name not in columns:
             db.execute(f"ALTER TABLE opportunities ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+    db.execute('CREATE TABLE IF NOT EXISTS firsat_haberi(firsat TEXT NOT NULL, due TEXT NOT NULL, esik INTEGER NOT NULL, created TEXT NOT NULL, '
+               'PRIMARY KEY(firsat,due,esik))')
+    for row in db.execute("SELECT id,title,note FROM opportunities WHERE due='' AND archived=0 AND signal_scope LIKE ?", (OTOMATIK + '%',)).fetchall():
+        due = son_gun(f"{row['title']}. {row['note']}")  # önceden yakalanmış çağrılar
+        if due:
+            db.execute('UPDATE opportunities SET due=? WHERE id=?', (due, row['id']))
 
 
 def list_items(db):
     items = studio.rows(db.execute("""
-        SELECT * FROM opportunities ORDER BY archived,
+        SELECT * FROM opportunities ORDER BY archived, (due!='' AND due<?),
           CASE priority WHEN 'acil' THEN 0 WHEN 'incelemeye_deger' THEN 1 WHEN 'bekle' THEN 2 ELSE 3 END,
           due='', due, checked DESC LIMIT 100
-    """))
+    """, (vade.today().isoformat(),)))
     for item in items:
         item['tasks'] = studio.rows(db.execute(
             'SELECT work,job,campaign FROM opportunity_campaigns WHERE opportunity=?', (item['id'],)))
     return items
 
 
-def upcoming_alerts(db, today_iso):
-    """Return active opportunities whose deadline is exactly 7, 3, 1, or 0 days away."""
-    today = date.fromisoformat(str(today_iso)[:10])
-    alerts = []
-    for row in db.execute("SELECT * FROM opportunities WHERE archived=0 AND due!=''"):
+_SON = r'son\s+(?:başvuru|katılım|teslim|tarih|gün)\w*'
+_TARIH = re.compile(r'\b(?:20\d\d-\d\d-\d\d|\d{1,2}[./]\d{1,2}[./]20\d\d|\d{1,2}\s+(?:' + '|'.join(vade.MONTHS) + r')(?:\s+20\d\d)?)', re.I)
+
+
+def son_gun(text, now=None):
+    """Haberde açıkça yazan son başvuru günü ("son başvuru 5 Ocak", "15 Ocak'a kadar") → 'YYYY-AA-GG' ya da ''. Geçmişse ya da iki ayrı tarih
+    varsa tahmin edilmez."""
+    low, found = vade._lower(text), set()
+    for m in _TARIH.finditer(low):
+        before, after = low[max(0, m.start() - 45):m.start()], low[m.end():m.end() + 30]
+        if re.search(_SON + r'[^.;!?\n]*$', before) or re.match(r"['’]?\w{0,3}(?:\s+\w+(?:ne|na))?\s+(?:kadar|dek|değin)\b", after):
+            when = vade._date(m.group(0), now)
+            if when:
+                found.add(when)
+    one = found.pop() if len(found) == 1 else None
+    return one.isoformat() if one and one >= vade.today(now) else ''
+
+
+def _acik(db, now):
+    today, out = vade.today(now), []
+    for row in db.execute("SELECT * FROM opportunities WHERE archived=0 AND due!='' ORDER BY due").fetchall():
         try:
-            days_left = (date.fromisoformat(row['due']) - today).days
+            left = (date.fromisoformat(row['due']) - today).days
         except ValueError:
             continue
-        if days_left in ALERT_DAYS:
-            alerts.append({**dict(row), 'days_left': days_left})
-    return alerts
+        if 0 <= left <= max(ALERT_DAYS):
+            out.append((row, left))
+    return out
+
+
+def yaklasan(db, now=None):
+    """Meczup isteminin ``yaklaşan_fırsatlar`` bölümü: hatırlattığının ne olduğunu bilsin."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='opportunities'").fetchone():
+        return []
+    return [{'ne': r['title'], 'son_başvuru': r['due'], 'neden': studio.clip(r['reason'], 160), 'koşullar': studio.clip(
+        ' · '.join(p for p in (r['note'], r['fee'] and 'Ücret: ' + r['fee'], r['ai_policy'] and 'AI: ' + r['ai_policy']) if p), 260), 'adres': r['url']}
+        for r, _ in _acik(db, now)[:5]]
+
+
+def hatirlat(db, now=None):
+    """ADR-065: son günü yaklaşanı Meczup sohbette söyler (0 token). Her eşikte bir kez; o gün kapalıysa açılınca. Gece söylenmez."""
+    import chain_voice
+    from oda_verisi import AYLAR
+    if not 8 <= (now or datetime.now(timezone.utc)).astimezone(vade._istanbul()).hour < 22:
+        return 0
+    lines, marks = [], []
+    for row, left in _acik(db, now):
+        esik = min(d for d in ALERT_DAYS if d >= left)
+        if db.execute('SELECT 1 FROM firsat_haberi WHERE firsat=? AND due=? AND esik<=?', (row['id'], row['due'], esik)).fetchone():
+            continue
+        due = date.fromisoformat(row['due'])
+        when = 'bugün son gün' if not left else 'yarın son gün' if left == 1 else f'{left} gün kaldı'
+        line = f"“{studio.clip(row['title'], 90)}” için son başvuru {due.day} {AYLAR[due.month - 1]}; {when}."
+        lines.append(line + (' Başvurmadan önce tarihi kaynağından doğrula.' if row['signal_scope'].startswith(OTOMATIK) else ''))
+        marks.append((row['id'], row['due'], esik, studio.stamp()))
+    if lines:
+        db.executemany('INSERT OR IGNORE INTO firsat_haberi VALUES(?,?,?,?)', marks)
+        chain_voice.post(db, 'firsat:' + ','.join(f'{m[0]}:{m[1]}:{m[2]}' for m in marks), '\n'.join(lines) + '\nAyrıntısı Çalışma araçları → Fırsatlar’da.')
+    return len(lines)
 
 
 def change(db, data):

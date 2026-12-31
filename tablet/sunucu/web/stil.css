@@ -194,14 +194,10 @@ body:not(.phone) .intro { display: none; }
   grid-template-rows: auto;
   align-items: start;
 }
-.studio-sidebar { grid-area: sidebar; display: grid; gap: .9rem; min-width: 0; }
 .map { padding: .75rem; background: #171f29; }
 .map > .section-head { padding: .35rem .25rem 0; }
-.studio-sidebar .panel { background: #19232e; }
-.studio-sidebar .queue { margin: 0; }
 .compose .section-head { margin: 0; }
 .compose #task-form { margin-top: .85rem; }
-.phone .studio-sidebar { display: block; }
 .phone #toggle-composer { display: none; }
 @media (max-width: 800px) {
   .overview { grid-template-columns: minmax(0,1fr); grid-template-areas: "map" "sidebar"; }
@@ -301,12 +297,6 @@ body:not(.phone) .intro { display: none; }
 .room-graph.is-narrow { height: 690px; }
 .room-graph.is-focused.is-narrow .graph-room:not(.open-room) { width: min(92px, 18%); }
 .room-shortcuts { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
-.room-resource #resource-status { color: var(--muted); font-size: .82rem; margin: .4rem 0 .6rem; }
-#resource-items { max-height: 20rem; overflow: auto; }
-.resource-entry { padding: .65rem 0; border-top: 1px solid var(--line); }
-.resource-entry h3 { font-size: 1.25rem; }
-.resource-entry p { margin: .32rem 0; color: var(--muted); font-size: .83rem; }
-.resource-entry a { color: var(--gold); text-decoration: underline; font-size: .82rem; }
 @media (max-width: 520px) {
   .graph-signature { font-size: 2.4rem; padding: .12rem .48rem .25rem; }
   .room-graph.is-focused .graph-signature { font-size: 2rem; }
@@ -317,7 +307,6 @@ body:not(.phone) .intro { display: none; }
 
 body:not(.phone) main { max-width: none; padding-top: .85rem; padding-bottom: 1rem; }
 body:not(.phone) .overview { display: block; }
-body:not(.phone) .studio-sidebar { display: none; }
 .desk-dock {
   display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
   margin-top: .65rem; padding: .45rem;
@@ -331,7 +320,6 @@ body:not(.phone) .studio-sidebar { display: none; }
 }
 #desk-dialog::backdrop { background: #0b1119af; }
 #desk-content > .panel { box-shadow: none; background: transparent; border: 0; margin: 0; }
-#desk-content #resource-items { max-height: 52vh; }
 .agent-bubble {
   position: absolute; left: var(--agent-left); top: var(--agent-top);
   width: min(280px, calc(100% - 18px)); max-height: calc(100% - 18px);

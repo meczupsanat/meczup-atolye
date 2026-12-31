@@ -8187,6 +8187,8 @@ def publication_worker_cycle():
     try:
         publication_tick()
         calendar_tick()
+        with database() as db:
+            opportunities.hatirlat(db)  # ADR-065
     except sqlite3.Error as exc:
         background_failure('Yayın takvimi', exc, location='publication_worker')
     except Exception as exc:

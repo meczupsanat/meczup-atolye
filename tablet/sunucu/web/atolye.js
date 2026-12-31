@@ -107,7 +107,7 @@ if (isPhone) {
 } else {
   byId('desk-dock').hidden = false;
   byId('desk-bottom').hidden = false;
-  for (const panel of document.querySelectorAll('#room-resource, #queue')) {
+  for (const panel of document.querySelectorAll('#queue')) {
     panel.hidden = true;
     byId('desk-content').append(panel);
   }
@@ -1301,48 +1301,6 @@ window.addEventListener('resize', positionAgentBubble);
 
 // M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
 
-// L12 (K10): 11 Kasım tarihli gündem arşivi kalktı; pencere canlı veriden: açık fırsatlar (haber başlıkları dizilmez).
-// Haftalık plan kalktı (ADR-064): paylaşımlar Yayın takvimi'nde, tarihli öteki işler Bugün'de.
-const RESOURCE_LIMIT = 8;
-const dayName = value => new Intl.DateTimeFormat(ekranYereli(), {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
-
-async function agendaEntries() {
-  const {items} = await api('/api/firsatlar');
-  const today = new Date().toISOString().slice(0, 10);
-  return items.filter(o => !o.archived && (!o.due || o.due >= today)).slice(0, RESOURCE_LIMIT)
-    .map(o => ({title:o.title, note:o.due ? 'Son gün: ' + dayName(o.due + 'T12:00:00Z') : 'Son günü belirtilmemiş',
-                first:o.reason || o.note || '', source:'Kaynağı aç', url:o.url}));
-}
-
-async function showAgenda() {
-  const list = byId('resource-items');
-  const status = byId('resource-status');
-  byId('resource-title').textContent = 'Gündem ve Fırsatlar';
-  status.textContent = 'Yükleniyor…';
-  list.replaceChildren();
-  let entries = [];
-  try {
-    entries = await agendaEntries();
-  } catch (error) {
-    status.textContent = error.message;
-    return;
-  }
-  status.textContent = entries.length ? 'Açık fırsatlar' : 'Şu an açık fırsat yok.';
-  list.replaceChildren(...entries.map(entry => {
-    const card = element('article', '', 'resource-entry');
-    card.append(element('h3', entry.title));
-    if (entry.note) card.append(element('p', entry.note));
-    if (entry.first) card.append(element('p', entry.first));
-    if (entry.url?.startsWith('https://')) {
-      const source = element('a', entry.source || 'Kaynak');
-      source.href = entry.url;
-      card.append(source);
-    }
-    return card;
-  }));
-  list.prepend(studioButton('Fırsat takibini aç', showOpportunities));
-}
-
 byId('graph-hub').addEventListener('click', () => {
   // L20: haritanın ortasındaki Meczup'a dokununca sohbeti açılır; oda açıkken önce bütün odalara dönülür.
   if (selectedRoom === 'Meczup') chatWorkspace.meczupWindow(true);
@@ -1454,10 +1412,7 @@ if (!isPhone) {
       render();
     }
   }).observe(byId('room-graph'));
-  byId('open-bulletin').addEventListener('click', () => {
-    showAgenda();
-    openDesk(byId('room-resource'), byId('resource-title').textContent);
-  });
+  byId('open-opportunities').addEventListener('click', () => studioAction(byId('open-opportunities'), showOpportunities));
   byId('open-tasks').addEventListener('click', showTasks);
   byId('agent-history').addEventListener('toggle', positionAgentBubble);
   document.addEventListener('click', event => {

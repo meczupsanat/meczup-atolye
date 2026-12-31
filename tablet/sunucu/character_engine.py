@@ -3405,7 +3405,7 @@ def _capture_opportunity(db, ev, route_info, reason, work, ref):
     try:
         opp_mod.change(db, {
             'action': 'save', 'title': ev['title'][:155], 'url': ev['url'][:1950], 'checked': today,
-            'source_date': source_date, 'due': '', 'note': body[:1400], 'work': work or '',
+            'source_date': source_date, 'due': opp_mod.son_gun(f"{ev['title']}. {body}", ref), 'note': body[:1400], 'work': work or '',
             'room': route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis',
             'reason': reason or 'Meczup gündemde yarışma/çağrı/ödül sinyali yakaladı.',
             'proposed': 'Şartname, son tarih ve AI/telif koşullarını inceleyip uygun eser için başvuru brifi aç.',
@@ -3727,7 +3727,7 @@ def _agenda_research_cycle(
                             'url': ev['url'][:1950],
                             'checked': today_prefix,
                             'source_date': source_date,
-                            'due': '',
+                            'due': opp_mod.son_gun(f"{ev['title']}. {body}"),
                             'note': body[:1400],
                             'work': w_opt['id'] if w_opt else '',
                             'room': route_info['room'] if route_info['room'] in studio.ROOMS else 'analysis',

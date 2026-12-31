@@ -205,7 +205,7 @@ class AntiHallucinationAndHandoffTests(unittest.TestCase):
             'action': 'save',
             'title': 'MESAM 40. Yıl Beste Yarışması',
             'url': 'https://yarisma.mesam.org.tr/sartname.pdf',
-            'due': '2026-11-30',
+            'due': '2126-11-30',
             'checked': '2026-11-23',
             'source_date': '2026-11-10',
             'work': self.work,
@@ -224,7 +224,7 @@ class AntiHallucinationAndHandoffTests(unittest.TestCase):
             'action': 'save',
             'title': 'Kemal Özer Şiir Ödülü',
             'url': 'https://www.edebiyathaber.net/kemal-ozer-siir-odulu/',
-            'due': '2027-01-31',
+            'due': '2127-01-31',
             'checked': '2026-11-23',
             'priority': 'bekle',
         })
@@ -233,20 +233,15 @@ class AntiHallucinationAndHandoffTests(unittest.TestCase):
         self.assertIn('AI yasak', listed[0]['ai_policy'])
         self.assertEqual(listed[0]['fee'], '500 TL')
 
+        # ADR-065: rutinler açıkken de ikinci bir bildirim yok; Meczup eşikte bir kez söyler (test_firsat_hatirlatma.py).
+        from datetime import datetime
         with atolye.database() as db:
             db.execute("UPDATE studio_settings SET enabled=1 WHERE id=1")
-            alerts = opportunities.upcoming_alerts(db, '2026-11-23')
-            self.assertEqual(len(alerts), 1)
-            self.assertEqual(alerts[0]['days_left'], 7)
-
-        # Two consecutive cycles on day -7 must create exactly ONE deduplicated notice!
-        studio_automation.cycle(atolye.database, atolye.asset_root(), now='2026-11-23T09:00:00+03:00')
-        studio_automation.cycle(atolye.database, atolye.asset_root(), now='2026-11-23T10:00:00+03:00')
+        studio_automation.cycle(atolye.database, atolye.asset_root(), now='2126-11-23T09:00:00+03:00')
         with atolye.database() as db:
-            notices = db.execute("SELECT title,body FROM studio_notices WHERE dedupe LIKE 'opp-due:%:7d'").fetchall()
-        self.assertEqual(len(notices), 1)
-        self.assertIn('7 gün kaldı', notices[0]['title'])
-        self.assertIn('AI yasak', notices[0]['body'])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM studio_notices WHERE kind='deadline'").fetchone()[0], 0)
+            self.assertEqual(opportunities.hatirlat(db, datetime.fromisoformat('2126-11-23T09:00:00+03:00')), 1)
+            self.assertEqual(opportunities.hatirlat(db, datetime.fromisoformat('2126-11-23T10:00:00+03:00')), 0)
 
     # --- Direct room & agent chat without requiring a work first ---
 
