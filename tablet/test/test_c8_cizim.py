@@ -4,7 +4,9 @@ durur, gerçek çizim ``s17_cizim_browser.cjs``'dedir."""
 import contextlib
 import json
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 import acik_veri
 import atolye
@@ -192,6 +194,48 @@ class Kart(unittest.TestCase):
         finally:
             for d, k in ((ANSIKLOPEDI, 'pusula'), (CEVIRI, 'pusula'), (ARSIV, 'compass')):
                 d.pop(k, None)
+
+
+class AyniAnda(unittest.TestCase):
+    def test_uc_isci_ayni_kartin_gorselini_bir_kez_arar(self):
+        """GitHub koşusu 53033653941: iki işçi aynı kartı hazırlayınca ikinci arşiv görseli sahipsiz kalıyordu."""
+        import sqlite3
+        import threading
+        import time
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        yol = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'a.sqlite3'
+
+        @contextmanager
+        def database():
+            db = sqlite3.connect(yol, timeout=20)
+            db.row_factory = sqlite3.Row
+            try:
+                with db:
+                    yield db
+            finally:
+                db.close()
+        tarif = json.dumps({'arsiv': True, 'kart': {'baslik': 'Pusula', 'vurgu': '#cc8800', 'zemin': ['#111111', '#222222', '#333333']}})
+        with database() as db:
+            cizim.initialize(db)
+            columns = [r[1] for r in db.execute('PRAGMA table_info(cizim_istek)')]
+            row = {'id': 'a' * 32, 'tur': 'kart', 'state': 'hazirlanacak', 'tarif': tarif, 'created': '1', 'updated': '1'}
+            row = {c: row.get(c, '[]' if c == 'asset' else 0 if c == 'hata' else '') for c in columns}
+            db.execute(f"INSERT INTO cizim_istek({','.join(row)}) VALUES({','.join('?' * len(row))})", tuple(row.values()))
+        arandi = []
+
+        def arsiv(*_):
+            arandi.append(1)
+            time.sleep(.3)
+        with patch.object(cizim, '_arsivden', arsiv), patch.object(cizim, 'sahne', return_value=(None, None)), patch.object(cizim, 'konu', return_value=['pusula']):
+            isciler = [threading.Thread(target=cizim.hazirla, args=(database, None)) for _ in range(3)]
+            for t in isciler:
+                t.start()
+            for t in isciler:
+                t.join()
+        self.assertEqual(len(arandi), 1)
+        with database() as db:
+            self.assertEqual(db.execute('SELECT state FROM cizim_istek').fetchone()[0], 'bekliyor')
 
 
 class Sozler(unittest.TestCase):

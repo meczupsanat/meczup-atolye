@@ -17,6 +17,7 @@ import math
 import os
 import random
 import re
+import threading
 import time
 
 import anlama
@@ -640,7 +641,20 @@ def kart_iste(db, asset, title, body, platform, look, *, work='', sanat_mi=False
     db.execute("INSERT OR REPLACE INTO cizim_istek(id,tur,hedef,work,tarif,state,created,updated) VALUES(?,'kart',?,?,?,'hazirlanacak',?,?)", (asset, asset, work or '', json.dumps(recipe, ensure_ascii=False), now, now))
 
 
+_HAZIRLIK = threading.Lock()
+
+
 def hazirla(database, root):
+    """Kartı bir işçi hazırlar: üçü aynı anda arşive çıkarsa fazla görsel sahipsiz kalır."""
+    if not _HAZIRLIK.acquire(blocking=False):
+        return False
+    try:
+        return _hazirla(database, root)
+    finally:
+        _HAZIRLIK.release()
+
+
+def _hazirla(database, root):
     """Arka plan turu: sırası gelen kartın görselini bulur (ağ, kilit dışında). Kartın sahnesi bilinmiyorsa kart yazıyla kalır, model çağrılmaz."""
     with database() as db:
         row = db.execute("SELECT * FROM cizim_istek WHERE state='hazirlanacak' AND tur='kart' ORDER BY created LIMIT 1").fetchone()
