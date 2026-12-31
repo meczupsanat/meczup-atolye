@@ -170,6 +170,7 @@ class FakeGemini:
     `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
     `platform`: (platform, istem → o platformun metni, {'soz': …, 'metin': …} ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
     `denetim`: (istem → {platform: neden}): Meczup'un yayından önceki okumasında kalan metinler; verilmezse hepsi geçer.
+    `gorsel`: (istem → sahibin eklediği görselin tarifi): işe verilen görsel sözle anlatılırken.
     `yer`: (istem → {'yer_nedeni': …, 'konu_turu': …}): Meczup yerini kendi seçerken yazdığı neden ve konunun türü.
     `tepki`: (model → (kaç saniye sonra, HTTP kodu)): modelin kendisi geç kalsın ya da hata versin diye.
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar.
@@ -180,6 +181,7 @@ class FakeGemini:
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
         self.tepki, self.modeller, self.dusunce = None, MODELS, None
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = self.denetim = None
+        self.gorsel = None
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
 
@@ -211,6 +213,7 @@ class FakeGemini:
                     return self._send(429, b'{}')  # faturalama denetimi: ücretsiz anahtarın projesinde Pro yoktur
                 with outer.lock:
                     outer.calls.append({'model': model, 'prompt': prompt,
+                                        'gorsel': sum('inlineData' in p for c in body.get('contents', []) for p in c.get('parts', [])),
                                         'dusunme': (body.get('generationConfig') or {}).get('thinkingConfig'),
                                         'ucretsiz': self.headers.get('x-goog-api-key') == FREE_KEY})
                 if outer.delay:
@@ -242,6 +245,8 @@ class FakeGemini:
                                            **(outer.yer(prompt) if outer.yer else {})}, ensure_ascii=False)
                     else:
                         text = json.dumps(own_text, ensure_ascii=False)
+                if outer.gorsel and prompt.startswith('GÖRSEL TARİFİ'):
+                    text = outer.gorsel(prompt)
                 if prompt.startswith('ÇİZİM TARİFİ'):
                     text = outer.cizim
                 if prompt.startswith('PAYLAŞIM DENETİMİ'):

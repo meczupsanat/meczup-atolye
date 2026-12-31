@@ -905,8 +905,14 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
             skills_txt.append({'ajan': ag, 'beceri': sk['name'], 'adimlar': sk['instructions'][
                 :1600 if learning_loop.ORNEK in sk['instructions'] else 900]})  # B13: örneğin "sonra"sı kesilmesin
     assets = [dict(r) for r in db.execute(
-        'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC', (work,)
+        'SELECT id,name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC', (work,)
     ) if not bilgi_kasasi._INTERNAL.match(r['name'] or '')][:20]
+    import sohbet_gorseli
+    seen = sohbet_gorseli.tarifler(db, [r['id'] for r in assets])  # K8: sahibin iş için verdiği görselde ne olduğu
+    for r in assets:
+        told = seen.get(r.pop('id'))
+        if told:
+            r['gorselde_ne_var'] = told
     import autonomy_policy
     work_perm = autonomy_policy.work_permission(db, work)
     full_text_allowed = bool(work_perm.get('allow_full_text_ai', True))

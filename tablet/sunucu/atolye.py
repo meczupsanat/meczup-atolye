@@ -126,6 +126,7 @@ import kitap_metni
 import dijital_urun
 import eposta_teslim
 import platform_metni
+import sohbet_gorseli
 import takvim_sohbet
 import yayin_plani
 import yayin_vakti
@@ -3184,6 +3185,63 @@ class Handler(BaseHTTPRequestHandler):
                                dosyalar=claim['context']['shared'], yapistirilan=bool(pasted), donebilir=donebilir)
         return found['metin'], intent, found['sakla']
 
+    def gorsel_cevabi(self, data, claim, gorsel, model):
+        """K8: eklenen görsele bakıp cevap verir; iş açılmaz. Model kapalıysa söz görseliyle bekler (K9)."""
+        parts = sohbet_gorseli.parcalar(asset_root(), gorsel['dosyalar'])
+        kapali = ''
+        if gorsel.get('korunan'):
+            answer = 'Bu görsel, metni korunan bir eserde; onu modele göndermiyorum, bu yüzden içini okuyamam.'
+        elif not parts:
+            answer = 'Görseli açamadım: dosya büyük (en çok 7 MB) ya da artık yerinde değil. Yeniden ekler misin?'
+        else:
+            try:
+                with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):
+                    answer = ask_gemini(model, claim['context']['prompt'] + sohbet_gorseli.KURAL, subject=claim['request_id'],
+                                        purpose='Meczup serbest sohbet', media_parts=parts)
+                answer = sohbet_eylem.parse_tags(anlama.modelden(karakter.ayikla(answer)[0])[0])[0]
+            except (GeminiHTTPError, RuntimeError) as exc:
+                kapali = modelsiz.kapali(exc)
+                if not kapali:
+                    raise
+                why, when = modelsiz.NEDEN[kapali]
+                answer = f'Görseli aldım. {why}; {when[0].lower() + when[1:]} bakıp cevabını buraya yazarım.'
+                claim = {**claim, 'model': tekrar.KAYITTAN}
+        if any(f['yer'] == 'bekleyen' for f in gorsel['dosyalar']) and not kapali:
+            answer = answer.rstrip() + '\n\n' + sohbet_gorseli.SAKLA
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            done = meczup_dialogue.complete(db, claim, meczup_self.screen_text(answer))
+            sohbet_gorseli.soruyu_tasi(db, gorsel['dosyalar'], done['id'])
+            if kapali:
+                modelsiz.sakla(db, done['id'], data.get('message', ''), dahil=claim['context']['shared'], tur='gorsel',
+                               work=json.dumps(gorsel['dosyalar'], ensure_ascii=False))
+        return done
+
+    def gorselle_is(self, message, gorsel, work):
+        """K8: görselle verilen işte odalar görseli sözle okur → işin talimatı ('' : olduğu gibi). Anlatılamazsa iş yine başlar."""
+        with database() as db:
+            left = sohbet_gorseli.tarifsiz(db, gorsel['dosyalar'])
+        for f in left:
+            parts = sohbet_gorseli.parcalar(asset_root(), [f])
+            if not parts:
+                continue
+            try:
+                with paid_scope('meczup'):
+                    text = ask_gemini(meczup_chat_model(), sohbet_gorseli.TARIF, purpose='Görsel tarifi', media_parts=parts)
+            except (GeminiHTTPError, RuntimeError) as exc:
+                background_failure('Görsel tarifi', exc, location='meczup_sohbet')
+                break
+            with database() as db:
+                sohbet_gorseli.tarif_yaz(db, f['kimlik'], text)
+        goal = meczup_intent.goal_from(message)
+        away = [f for f in gorsel['dosyalar'] if f['eser'] and f['eser'] != work]
+        if not away or cizim.istek(goal):  # eserdeki görselin tarifi dosyasının yanında gider; çizim kendi yolunu izler
+            return ''
+        with database() as db:
+            told = sohbet_gorseli.tarifler(db, [f['kimlik'] for f in away])
+        lines = [f"Sahibin gösterdiği görsel ({f['ad']}): {told[f['kimlik']]}" for f in away if f['kimlik'] in told]
+        return (goal + '\n\n' + '\n'.join(lines))[:4000] if lines else ''
+
     def once_kendisi(self, data, claim, known):
         """ADR-047: modele gitmeden önce Meczup'un kendi bulduğu (``cevap_sirasi.once``) ya da None. Her gönderimi önizleyen sahibin
         onayladığı isteme bir şey eklenmez; aynı soruya verdiği kaynaklı cevap varsa yeniden aranmaz."""
@@ -5596,6 +5654,12 @@ class Handler(BaseHTTPRequestHandler):
                 return claim['existing']
             try:
                 actions = []  # sohbetten yapılan ya da cevap bekleyen kayıtlar (sohbet_eylem.remember)
+                with database() as db:  # K8: sahibin az önce eklediği (ya da "görselde…" dediği) görsel
+                    gorsel = sohbet_gorseli.bul(db, data.get('message', '')) if mode == 'gemini' and data.get('k4_direct') is True else None
+                    if gorsel and sohbet_gorseli.korunan(db, gorsel['dosyalar']):
+                        gorsel = {**gorsel, 'dosyalar': [], 'korunan': True}
+                if gorsel and gorsel['oku']:
+                    return self.gorsel_cevabi(data, claim, gorsel, model)
                 with database() as db:  # C4: "yalnız bunda", "hep böyle olsun", "Yazar'ın defterinden … sil" (0 token)
                     db.execute('BEGIN IMMEDIATE')
                     notebook_reply = defterler.soz(db, data.get('message', ''), kayit=actions)
@@ -5745,6 +5809,8 @@ class Handler(BaseHTTPRequestHandler):
                         answer = 'İşi başlatamadım: ' + str(exc)[:300]
                         intent = None
                 elif intent and intent['kind'] == 'instruction':
+                    if gorsel and not chat_goal:
+                        chat_goal = self.gorselle_is(data.get('message'), gorsel, intent['work'])
                     try:
                         launched = self.launch_from_chat(chat_goal or meczup_intent.goal_from(data.get('message')), intent['work'],
                                                          work_choice='' if intent['work'] else 'new',
@@ -5772,10 +5838,17 @@ class Handler(BaseHTTPRequestHandler):
                     answer = bulunan['metin']
                     claim = {**claim, 'model': tekrar.KAYITTAN}
                 elif mode=='gemini':
+                    with database() as db:  # K9: model kapalıyken söylediği söz cevabını bekliyorsa bu cevaba girer
+                        soz_eki, sozler = modelsiz.bekleyen_soz(db) if data.get('k4_direct') is True else ('', [])
+                    parts = sohbet_gorseli.parcalar(asset_root(), gorsel['dosyalar']) if gorsel else []
                     try:
                         with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'), gemini_sohbet():  # L5: kota bitince Meczup'un payı
-                            answer=ask_gemini(model,claim['context']['prompt']+(bulunan['ek'] if bulunan else ''),subject=claim['request_id'],purpose='Meczup serbest sohbet')
+                            answer=ask_gemini(model,claim['context']['prompt']+(bulunan['ek'] if bulunan else '')+soz_eki+(sohbet_gorseli.KURAL if parts else ''),
+                                              subject=claim['request_id'],purpose='Meczup serbest sohbet',**({'media_parts':parts} if parts else {}))
                         model_answered = True
+                        if sozler:
+                            with database() as db:
+                                modelsiz.soz_cevaplandi(db, sozler)
                     except (GeminiHTTPError, RuntimeError) as exc:  # B9: kota dolu, ağ yok…: hata yerine kendi bildiğiyle cevap
                         kapali = modelsiz.kapali(exc)
                         if not kapali:
@@ -5831,7 +5904,7 @@ class Handler(BaseHTTPRequestHandler):
                     if yol and not (launched or offer or result_act or repeat or intent and intent['kind'] == 'ask') and modelsiz.soru_mu(data.get('message', '')):
                         cevap_sirasi.say(db, yol)
                     if donus:
-                        tur = {'tur': 'karar', 'work': meczup_routing.chat_binding(db)['context_work']} if donus == 'karar' else {}
+                        tur = {'tur': 'karar', 'work': meczup_routing.chat_binding(db)['context_work']} if donus == 'karar' else {'tur': 'söz'} if donus == 'söz' else {}
                         modelsiz.sakla(db, done['id'], data.get('message', ''), dahil=claim['context']['shared'], **tur)
                     elif model_answered:
                         modelsiz.cevaplandi(db, data.get('message', ''))
@@ -7656,19 +7729,21 @@ def soru_tick():
         if not modelsiz.bekliyor(db):
             return False
 
-    def sor(soru, dahil, kural, ham=False):
+    def sor(soru, dahil, kural, ham=False, gorsel=None):
+        parts = sohbet_gorseli.parcalar(asset_root(), gorsel) if gorsel else []
         with database() as db:
             if not (API_KEY or API_KEY_PAID) or not autonomy_policy.get_policy(db).get('layer1_auto', True):
                 return None
             model = meczup_chat_model()
             ctx = meczup_dialogue.context(db, {'message': soru, 'include_shared': dahil, 'mode': 'gemini', 'k4_direct': True},
                                           asset_root(), {**meczup_env(), 'model': model}, kural)
-        bulunan = None if ham else cevap_sirasi.once(database, soru, dosyalar=dahil)  # ADR-047
+        bulunan = None if ham or parts else cevap_sirasi.once(database, soru, dosyalar=dahil)  # ADR-047
         if bulunan and bulunan['metin']:
             return bulunan['metin']
         try:
             with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'), gemini_sohbet():
-                text = ask_gemini(model, ctx['prompt'] + (bulunan['ek'] if bulunan else ''), subject='bekleyen-soru', purpose='Meczup serbest sohbet · dönüş')
+                text = ask_gemini(model, ctx['prompt'] + (bulunan['ek'] if bulunan else '') + (sohbet_gorseli.KURAL if parts else ''), subject='bekleyen-soru',
+                                  purpose='Meczup serbest sohbet · dönüş', **({'media_parts': parts} if parts else {}))
         except (GeminiHTTPError, RuntimeError) as exc:
             if modelsiz.kapali(exc):
                 return None
