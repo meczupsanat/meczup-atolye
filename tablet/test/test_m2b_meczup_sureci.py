@@ -99,8 +99,8 @@ class MeczupPlansTheProcess(unittest.TestCase):
         self.assertIn("Meczup'un notu: Bütün sahneler gece.", kurgu['focus'])
         line = contract['room_plan']['line']
         self.assertTrue(line.startswith('Meczup planı (Pro): Yazı Atölyesi (Bölüm 2 şiir bölümü)'), line)
-        self.assertIn('Açılmayan: Sosyal Medya (14 bölüm bitmeden yayın yok), Müzik Atölyesi (beste 12. bölümde)',
-                      line)
+        self.assertNotIn('Açılmayan', line)  # ADR-073: açılmayan odalar iş satırında sayılmaz, planın kaydında durur
+        self.assertEqual([s[0] for s in contract['room_plan']['planner']['skipped']], ['social', 'Müzisyen'])
         # Sohbette tek satır; iç anahtar ya da model kimliği yok. L8 (Ö13): plan ve model durumu sohbette değil,
         # iş satırında (launch summary).
         self.assertNotIn('Meczup planı', reply['reply'])

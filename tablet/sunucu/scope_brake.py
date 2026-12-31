@@ -108,6 +108,20 @@ def ayir(text):
     return re.sub(r'\n{3,}', '\n\n', _MARKED.sub('', raw)).strip(), '\n'.join(ideas)
 
 
+_ICINDE = re.compile(r'[ \t]*\**[ \t]*' + re.escape(MARKER[:-1]) + r'[ \t]*\**[ \t]*:[ \t]*\**[ \t]*([^\n]*)', re.I)
+
+
+def sohbete(text):
+    """ADR-073: işaretli öneri kutuya düştü, cevabın içinde bir daha yazılmaz. Cevabın asıl sözü öneriyse (sahip Atölye'ye ne
+    ekleneceğini sormuştur) öneri kalır, yalnız işareti düşer."""
+    raw = str(text or '')
+    if not _ICINDE.search(raw):
+        return text
+    left = re.sub(r'\n{3,}', '\n\n', re.sub(r'(?m)^[ \t]*[-*•][ \t]*$\n?', '', _ICINDE.sub('', raw))).strip()
+    ideas = sum(len(m.group(1)) for m in _ICINDE.finditer(raw))
+    return left if len(left) > ideas else _ICINDE.sub(lambda m: (' ' if m.group(0)[:1] in ' \t' and m.start() and raw[m.start() - 1] != '\n' else '') + m.group(1), raw).strip()
+
+
 def _fingerprint(idea):
     words = re.findall(r'[a-z0-9]{3,}', _fold(idea))
     return hashlib.sha256(' '.join(words[:24]).encode()).hexdigest()[:32]

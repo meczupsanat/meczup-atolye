@@ -535,12 +535,12 @@ def save_turn(db, context, answers):
             finance_desk.capture(db, answer.get('text', ''), source='sohbet', origin=turn, agent=answer.get('agent') or 'Makro Analist')
     import meczup_self
     # L8: sohbette ham satır görünmez — Finans'ta ÖNGÖRÜ → yerine "kayda geçti" (Ö49); SUNO →/FLOW → hiç (Ö32).
-    shown = [{**a, 'text': meczup_self.hide_production_lines(
-                 finance_desk.plain(a.get('text', ''), db) if room == 'finance' else a.get('text', ''))}
+    import scope_brake
+    shown = [{**a, 'text': scope_brake.sohbete(meczup_self.hide_production_lines(
+                 finance_desk.plain(a.get('text', ''), db) if room == 'finance' else a.get('text', '')))}
              if isinstance(a, dict) else a for a in answers]
     db.execute('INSERT INTO conversation VALUES (?,?,?,?,?,?,?,?)',
                (turn, work, room, agent, message, json.dumps(shown), json.dumps(refs), stamp()))
-    import scope_brake
     scope_brake.capture_answers(db, answers, source='Oda sohbeti', work=work, room=room)  # S21
     import agent_skills
     agent_skills.record_conversation(db, turn, work, room, agent, context[6].get('skills', []))

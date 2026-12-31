@@ -51,8 +51,9 @@ def listing(db):
     turns=[dict(row) for row in db.execute("""SELECT id,request_id,message,answer,mode,model,created
       FROM meczup_conversation ORDER BY created DESC,id DESC LIMIT ?""",(MAX_TURNS,))]
     import meczup_self  # M9: eski kayıtlarda kaçmış iç anahtar ve kimlikler de ekrana insan diliyle gelir.
+    import scope_brake
     for turn in turns:
-        turn['answer'] = meczup_self.screen_text(turn['answer']) if turn['answer'] else turn['answer']
+        turn['answer'] = scope_brake.sohbete(meczup_self.screen_text(turn['answer'])) if turn['answer'] else turn['answer']
         if turn['answer'] and turn['mode'] == 'bildirim':  # L8 (Ö32): eski kayıtlarda kalmış ham Suno/Flow satırı
             turn['answer'] = meczup_self.hide_production_lines(turn['answer'])
     k4_direct = False
@@ -456,7 +457,8 @@ def complete(db,claim,answer,shown_result=False):
     identity=studio.identifier()
     if not shown_result:
         finance_desk.capture(db,text,source='meczup',origin=identity,agent='Meczup')  # S10: öngörüler karneye
-    shown=text if shown_result else finance_desk.plain(text,db)  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
+    import scope_brake
+    shown=text if shown_result else scope_brake.sohbete(finance_desk.plain(text,db))  # L8 (Ö49): ham ÖNGÖRÜ → satırı yerine "kayda geçti"; kayıt ham metinden
     ctx=claim['context']
     import yedek_sorusu  # L9: sohbete yazılan yedek parolası sohbet kaydına düşmez
     hidden=yedek_sorusu.redact(ctx['message'])
@@ -471,7 +473,6 @@ def complete(db,claim,answer,shown_result=False):
     meczup_routing.note_turn(db,identity)  # serbest sohbet turu eser bağlamı sayılmaz
     if shown_result:
         return {'id':identity,'reply':shown,'created_task':False}
-    import scope_brake
     scope_brake.capture(db,text,source='Meczup')  # S21: özellik önerileri Sonraki tur kutusuna
     import meczup_self  # M2c: "Karakter önerisi:" satırı sahibe tek satır (Ekle / Hayır)
     meczup_self.capture_character(db,text,source='sohbet, '+meczup_self.tr_time(studio.stamp()))

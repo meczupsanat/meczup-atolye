@@ -727,9 +727,6 @@ def line(stages, model_plan, names=None):
     tail = meczup_routing.wait_line(stages, names)
     if tail:
         parts.append(tail)
-    if model_plan.get('skipped'):
-        parts.append('Açılmayan: ' + ', '.join(
-            names.get(k, k) + (f' ({why})' if why else '') for k, why in model_plan['skipped']))
     if model_plan.get('suggestion'):
         parts.append(model_plan['suggestion'])
     if model_plan.get('note'):

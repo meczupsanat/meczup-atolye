@@ -927,6 +927,23 @@ Açık kalan: gerçek GitHub'a gönderim denenmedi.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_hata_bildirimi` (yeni). Tam Python ve 80 ekran denemesi yerelde geçti.
 İlgili sonraki iş: gerçek Gemini'yle deneme.
 
+## ADR-073 — 2026-12-31 — İş satırı ve cevap sadeleşir
+
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 23:17: "yap").
+
+Bağlam / sorun: 13. bulgudan kalan iki parça. İş satırı açılmayan odaları nedenleriyle sayıyordu; modelin "Sonraki tur önerisi:" satırı sahibe giden cevabın içinde duruyordu.
+
+Karar:
+
+1. İş satırı yalnız açılan odaları ve bekleme sırasını yazar. Açılmayanlar ve nedenleri planın kaydında durur.
+2. İşaretli öneri kutuya düşer, cevaptan çıkar. Cevabın kendisi öneriyse (sahip bunu sormuştur) öneri kalır, yalnız işareti düşer.
+
+Açık kalan: cevap akarken satır bir an görünebilir, cevap bitince kalkar.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_s20_s21_scope_and_errors`, `test_m2b_meczup_sureci`, `test_m3_sahibin_yolu`.
+İlgili sonraki iş: GitHub tam takımı, sahibin onayıyla `main`.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

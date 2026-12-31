@@ -677,10 +677,6 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
             plan['owner_path'] = True
             if path['rooms'] and plan['mode'] == 'selected':
                 plan['line'] = plan['line'].replace('Seçilen odalar:', 'Senin yolun:', 1)
-            if path['excluded']:
-                import owner_path
-                plan['line'] += ' · Açılmayan: ' + ', '.join(
-                    f"{room_files.ROOM_NAMES.get(r, r)} ({owner_path.EXCLUDED_WHY})" for r in path['excluded'])
     return plan
 
 

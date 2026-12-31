@@ -63,7 +63,7 @@ K10 ve K11'in etiket okuması işlev düzeyinde, taklit haber sonuçlarıyla ür
 
 11. Tablette: Bugün'ün tarihi gece yarısından sonra eski günde kalıyor (sayfa açılırken bir kez yazılıyor); özel gün sayacı UTC gününe bakıyor, 00.00–03.00 arası bir gün fazla.
 12. **(kapandı, ADR-070)** Tablette: Meczup'un "Model şu an cevap vermiyor" cümlesi "Talimata çevir" simgesiyle işe döndü; o cümleyle eser açıldı, oda sahipten konu istedi.
-13. **(büyük bölümü kapandı, ADR-070)** Tablette: sohbetteki sözler "İş olarak başlatayım mı?" diye onaya birikiyor; iş satırında açılmayan odalar tek tek sayılıyor; "Sonraki tur önerisi" satırı cevabın içinde görünüyor; sohbet küçükken yazı kutusundan taşıyor.
+13. **(kapandı, ADR-070, ADR-073)** Tablette: sohbetteki sözler "İş olarak başlatayım mı?" diye onaya birikiyor; iş satırında açılmayan odalar tek tek sayılıyor; "Sonraki tur önerisi" satırı cevabın içinde görünüyor; sohbet küçükken yazı kutusundan taşıyor.
 
 ## Kaldırılması önerilenler (karar sahibin)
 ~~Yönetim~~ **kalktı (31 Aralık, ADR-063)** · ~~Haftalık plan~~ **kalktı (31 Aralık, ADR-064)** · ~~Gündem ve Fırsatlar~~ **kalktı (31 Aralık, ADR-065; son günü Meczup söylüyor)** · ~~Bugün'deki dokunuş, teslim, harcama ve model çağrısı satırları~~ **kalktı (31 Aralık, ADR-066; harcama yalnız %80'den sonra)** · ~~her işteki "Eser adını Atölye verdi" kutusu~~ **kalktı (31 Aralık, ADR-067; ad sözle değişiyor)**.
