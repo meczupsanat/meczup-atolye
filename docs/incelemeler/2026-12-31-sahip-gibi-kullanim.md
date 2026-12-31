@@ -42,21 +42,28 @@ K7'ye ek (sahip, 02:26): onayladığı paylaşımı takvimde ne düzeltebildi ne
 
 K4'e ek: Instagram'a otomatik yayın yalnız MP4 ile yapılıyor (`character_engine._schedule_publication`). Görselli kart, hesap bağlı olsa da "Elle yayın"a düşüyor.
 
+## Yeni kritikler (sahip, 31 Aralık 20:08–20:10; açık)
+K10 ve K11'in etiket okuması işlev düzeyinde, taklit haber sonuçlarıyla üretildi. Tabletteki kartın kaydı görülmedi.
+
+- **K10 · Etiket yanlış konuya bağlanıyor.** "#Susuzyaz" dizinin adı, susuzluk haberi de aynı etikete uyuyor. `meczup_sesi._kokler` dört harften kısa sözü atıyor ("yaz"), kalanı beş harfe kesiyor ("susuz").
+- **K11 · Taziye sözü başka acıya bağlanıyor.** "#BaşımızSağOlsun" için eski yılın 6 Şubat haberi de bugünkü kaza da uyuyor. `meczup_sesi.baglam` ve `oku` haberin gününe bakmıyor. Özel gün takvimi neden değil: o yalnız iki gün kala yazar.
+- **K12 · Bildirilen düzeltme GitHub'a kendiliğinden gitmiyor.** Sohbetteki bildirim hata kaydına yazılır; GitHub'a ancak kayıttaki "GitHub'a gönder" düğmesiyle gider. Atölye'den gelen son kayıtlar 29 Aralık 22:52 (57–64).
+
 ## Orta (çalıştırıp görüldü)
-1. Bugün'de karar bekleyenler ilk ekranda görünmüyor; önünde sayaç satırları ve piyasa kartı var.
+1. **(kapandı, ADR-070)** Bugün'de karar bekleyenler ilk ekranda görünmüyor; önünde sayaç satırları ve piyasa kartı var.
 2. "… kartını reddet, bu konu ilgimi çekmiyor": kart yerinde kaldı. Nedensiz "kartını reddet" çalışıyor. (Gerçek modelin bu sözü nasıl anlayacağı denenmedi.)
 3. **(kapandı, ADR-069)** Düzeltme metni hiç değiştirmeden dönerse yeni sonuç diye sunuluyor.
 4. **(kapandı, ADR-069)** Oda sohbeti açıkken işin sonucu pencereye düşmüyor; kapatıp açınca geliyor.
 5. **(kapandı, ADR-069)** Kota doluyken verilen iş "birazdan başlar" diyor; kota açılınca da sıradaki deneme on dakikada bir.
 6. Aralarında boş satır olan numaralı liste ekranda 1, 1, 1 diye görünüyor.
-7. Oda sohbeti açıkken Ayarlar açılınca sohbet Ayarlar'ın üstünü kapatıyor.
+7. **(kapandı, ADR-070)** Oda sohbeti açıkken Ayarlar açılınca sohbet Ayarlar'ın üstünü kapatıyor.
 8. Bugün'deki "Sıradaki yayın" saati üç saat geri (UTC): 01:16 yerine 22:16.
-9. İçinde "şifre" geçen haberin kartı "Hesap ayarı ya da silme" nedeniyle onaya düşüyor.
-10. Onaylanmış işin ayrıntısında hâlâ "okuyup karar ver" yazıyor; sonuç balonunda işin adı yok; her işte ad değiştirme kutusu ve model ayrıntısı çıkıyor.
+9. **(kapandı, ADR-070)** İçinde "şifre" geçen haberin kartı "Hesap ayarı ya da silme" nedeniyle onaya düşüyor.
+10. **(kapandı, ADR-070)** Onaylanmış işin ayrıntısında hâlâ "okuyup karar ver" yazıyor; sonuç balonunda işin adı yok; her işte ad değiştirme kutusu ve model ayrıntısı çıkıyor.
 
 11. Tablette: Bugün'ün tarihi gece yarısından sonra eski günde kalıyor (sayfa açılırken bir kez yazılıyor); özel gün sayacı UTC gününe bakıyor, 00.00–03.00 arası bir gün fazla.
-12. Tablette: Meczup'un "Model şu an cevap vermiyor" cümlesi "Talimata çevir" simgesiyle işe döndü; o cümleyle eser açıldı, oda sahipten konu istedi.
-13. Tablette: sohbetteki sözler "İş olarak başlatayım mı?" diye onaya birikiyor; iş satırında açılmayan odalar tek tek sayılıyor; "Sonraki tur önerisi" satırı cevabın içinde görünüyor; sohbet küçükken yazı kutusundan taşıyor.
+12. **(kapandı, ADR-070)** Tablette: Meczup'un "Model şu an cevap vermiyor" cümlesi "Talimata çevir" simgesiyle işe döndü; o cümleyle eser açıldı, oda sahipten konu istedi.
+13. **(büyük bölümü kapandı, ADR-070)** Tablette: sohbetteki sözler "İş olarak başlatayım mı?" diye onaya birikiyor; iş satırında açılmayan odalar tek tek sayılıyor; "Sonraki tur önerisi" satırı cevabın içinde görünüyor; sohbet küçükken yazı kutusundan taşıyor.
 
 ## Kaldırılması önerilenler (karar sahibin)
 ~~Yönetim~~ **kalktı (31 Aralık, ADR-063)** · ~~Haftalık plan~~ **kalktı (31 Aralık, ADR-064)** · ~~Gündem ve Fırsatlar~~ **kalktı (31 Aralık, ADR-065; son günü Meczup söylüyor)** · ~~Bugün'deki dokunuş, teslim, harcama ve model çağrısı satırları~~ **kalktı (31 Aralık, ADR-066; harcama yalnız %80'den sonra)** · ~~her işteki "Eser adını Atölye verdi" kutusu~~ **kalktı (31 Aralık, ADR-067; ad sözle değişiyor)**.

@@ -372,9 +372,52 @@ function degisinceCalistir(yenile, {yedek = 30000, enAz = 1500, canli = null, du
   return {durdur, simdi: calistir};
 }
 
+// ADR-070: metnin içindeki uzun adres yer kaplamaz; sitenin adı yazar, dokununca kaynak açılır. Kısa adresler (kurulum, yerel) olduğu gibi kalır.
+const UZUN_ADRES = /https?:\/\/[^\s<>"“”]+/g;
+function kaynakAdi(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^(www|m|amp)\./, '');
+    return host === 'news.google.com' ? 'Google Haberler' : host;
+  } catch { return 'kaynak'; }
+}
+function adresParcalari(text) {
+  const out = [];
+  let at = 0;
+  for (const found of text.matchAll(UZUN_ADRES)) {
+    const url = found[0].replace(/[.,;:!?)\]]+$/, '');
+    if (url.length <= 48) continue;
+    if (found.index > at) out.push(text.slice(at, found.index));
+    out.push({url});
+    at = found.index + url.length;
+  }
+  if (out.length && at < text.length) out.push(text.slice(at));
+  return out;
+}
+const kisaAdres = text => adresParcalari(text).map(part => part.url ? kaynakAdi(part.url) : part).join('') || text;
+function adresliYaz(node, text) {
+  const parts = adresParcalari(text);
+  if (!parts.length) { node.append(document.createTextNode(text)); return node; }
+  for (const part of parts) {
+    if (!part.url) { node.append(document.createTextNode(part)); continue; }
+    const link = document.createElement('a');
+    link.textContent = kaynakAdi(part.url);
+    link.href = link.title = part.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.dataset.ceviri = 'yok';
+    node.append(link);
+  }
+  return node;
+}
+
 function element(tag, value, className) {
   const node = document.createElement(tag);
-  if (value) node.textContent = ekranMetni(value);
+  if (value) {
+    const text = ekranMetni(value);
+    if (typeof text !== 'string' || !text.includes('://')) node.textContent = text;
+    else if (/^(p|li|div|blockquote|dd|td)$/.test(tag)) adresliYaz(node, text);
+    else node.textContent = /^(a|strong|span|small|summary|button|h[1-6])$/.test(tag) ? kisaAdres(text) : text;
+  }
   if (className) node.className = className;
   return node;
 }

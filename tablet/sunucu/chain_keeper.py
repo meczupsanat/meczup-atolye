@@ -276,6 +276,21 @@ def result_message(found):
     return text
 
 
+def is_adlari(db, turns):
+    """Sohbetteki sonuç mesajları hangi işin: {mesaj kimliği: işin adı} (ADR-070)."""
+    import hashlib
+    import anlama
+    wanted = {t for t in turns if str(t or '').startswith('bildirim:')}
+    if not wanted or not _has(db, 'chain_results'):
+        return {}
+    out = {}
+    for r in db.execute('SELECT run,round FROM chain_results ORDER BY created DESC LIMIT 120').fetchall():
+        marker = 'bildirim:' + hashlib.sha256(f"paket:{r['run']}:{r['round']}".encode()).hexdigest()[:40]
+        if marker in wanted:
+            out[marker] = anlama.is_adi(db, r['run'])
+    return out
+
+
 def degismedi(db, run_id, round_no):
     """ADR-069: düzeltme turunun yazısı bir önceki turla aynı mı? Yalnız yazıda bakılır; dosyalı ya da seçimli sonuçta içerik değişmiş olabilir."""
     if int(round_no or 1) < 2 or not _has(db, 'chain_results'):

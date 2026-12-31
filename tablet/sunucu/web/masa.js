@@ -22,6 +22,8 @@ if (!isPhone) {
     const panel = byId(control.getAttribute('aria-controls'));
     if (!open && panel.contains(document.activeElement)) control.focus();
     panel.inert = !open;
+    if (open) chatWorkspace.raise(control.parentElement);  // açık oda sohbeti panelin üstünü kapatmaz
+    else control.parentElement.style.zIndex = '';
     if (open && control.id === 'open-today') refreshToday(true);
   }
   for (const control of rails) {

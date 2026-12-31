@@ -3014,7 +3014,9 @@ def list_chains(db, work='', root=None):
             dna_res = audit_text_against_dna(db, row['work'], row['final_summary'] or '')
             item['owner_package'] = {
                 'meczup_note': row['final_summary'] or 'Tüm oda teslimleri Meczup denetiminden geçti.',
-                'brief': (item['orchestra']['brief'] or {}).get('lines') or [],
+                # ADR-070: karar verilmiş işte "okuyup karar ver" ve seçenekler gösterilmez
+                'brief': [line for line in (item['orchestra']['brief'] or {}).get('lines') or []
+                          if item['state'] in ('awaiting_owner_approval', 'awaiting_owner') or not line.startswith(('Sıradaki adım:', 'Karar:'))],
                 'dna_audit': dna_res,
                 'deliverables': [
                     {

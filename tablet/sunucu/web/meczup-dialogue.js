@@ -56,14 +56,14 @@ function meczupInline(text) {
   const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
   let at = 0, m;
   while ((m = re.exec(text))) {
-    if (m.index > at) out.append(document.createTextNode(text.slice(at, m.index)));
+    if (m.index > at) adresliYaz(out, text.slice(at, m.index));
     if (m[1]) out.append(element('code', m[1].slice(1, -1)));
     else if (m[2]) { const b = document.createElement('strong'); b.append(meczupInline(m[2].slice(2, -2))); out.append(b); }
     else if (m[3]) { const i = document.createElement('em'); i.append(meczupInline(m[3].slice(1, -1))); out.append(i); }
     else { const a = element('a', m[4]); a.href = m[5]; a.target = '_blank'; a.rel = 'noopener noreferrer'; out.append(a); }
     at = re.lastIndex;
   }
-  if (at < text.length) out.append(document.createTextNode(text.slice(at)));
+  if (at < text.length) adresliYaz(out, text.slice(at));
   return out;
 }
 function meczupMarkdown(text) {
@@ -495,7 +495,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
     // L8 (Ö12): işin sonucu bildirimden ayrı: "Meczup · sonuç" (sunucu `model` sütununa 'sonuc' yazar).
     if (turn.mode === 'bildirim' && turn.model === 'sonuc') {
-      const result = renderTurn('Meczup · sonuç', turn.answer, turn.id, 'answer');
+      const result = renderTurn('Meczup · sonuç' + (state.isler?.[turn.request_id] ? ' · ' + state.isler[turn.request_id] : ''), turn.answer, turn.id, 'answer');
       result.classList.add('is-result');
       const film = state.videos?.[turn.request_id];  // L17: kurgulanan klip burada izlenir
       if (film && !isPhone) result.append(resultVideo(film));
@@ -778,7 +778,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   }
   if (!isPhone) {
     const last = state.turns.at(-1);
-    const said = String(last?.answer || last?.message || '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+    const said = kisaAdres(String(last?.answer || last?.message || '')).replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
     chatWorkspace.meczupPeek(last?.id || '', state.unresolved_requests?.length ? 'Yarım kalan' : last?.model === 'sonuc' ? 'Meczup · sonuç' : 'Meczup',
       said.slice(0, 160) || 'Sohbeti aç');
   }

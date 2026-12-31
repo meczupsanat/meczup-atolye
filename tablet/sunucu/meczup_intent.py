@@ -99,6 +99,29 @@ def _without_path_tail(sentence):
     return ', '.join(parts)
 
 
+_BOS_SOZ = set('bu bunu bunlari su sunu o onu onlari sen ben biz siz ne neyi oyle boyle soyle sonra once yarin bugun simdi artik hadi haydi tamam peki '
+               'bence de da ya ki ile bir biraz cok daha en iyi guzel hos harika fena olur olmaz olabilir lazim gerek gerekiyor istiyorum birlikte '
+               'beraber hep hepsini yine tekrar bakalim nasil istersen'.split())
+
+
+def _isi_var(folded):
+    """ADR-070: "yarın yapalım", "öyle yapsak güzel olur" iş değildir; ne yapılacağı söylenmemiş söze "İş olarak başlatayım mı?" denmez."""
+    if WORK_NOUNS.search(folded):
+        return True
+    words = re.findall(r'[a-z0-9]+', folded)
+    return any(len(w) > 2 and w not in _BOS_SOZ and not _STEM_ANYWHERE.match(w) for w in words)
+
+
+# Meczup'un hâlini anlatan sözleri (kota, bekleme, "başlıyorum"…): iş tarifi değildir.
+_DURUM_SOZU = re.compile(r'model (?:su an|bekleniyor)|cevap vermiyor|kota\w* (?:su an )?dol|kendim (?:basla|surdur)|gelince (?:donecegim|kendim)|bakip donecegim|'
+                         r'baslayamadim|bitiremedim|baslatamadim|^tamam, (?:basliyorum|isi baslattim)|^isi aldim|oncekiyle ayni kaldi|bagli model yok')
+
+
+def durum_sozu(text):
+    folded = work_context.folded(str(text or '')).strip()
+    return len(folded) < 500 and bool(_DURUM_SOZU.search(folded))
+
+
 def classify(message, works=(), focus_work='', *, ask_first=False, context_work='', auto_pick=True, new_work=False,
              defter=None):
     """Mesajın niyeti: {'kind': instruction|ask|chat, 'work': id|'', 'reason': str}.
@@ -143,6 +166,8 @@ def classify(message, works=(), focus_work='', *, ask_first=False, context_work=
         result['reason'] = 'İstek ya da öneri cümlesi; emir değil.'
     else:
         return {**result, 'belirsiz': order == 'belki'}
+    if kind == 'ask' and not imperative and not polite and not _isi_var(folded):
+        return {**result, 'reason': ''}
     works = list(works or ())
     matched = _match_work(folded, works)
     if matched:
@@ -684,7 +709,9 @@ def resolve_work(db, scope, goal, requested='', previous=(), focus='', work_choi
 def prepare_convert(db, conversation, items, text='', work='', focus='', work_choice=''):
     """Talimata çevir (salt okunur adım): seçimi doğrular, talimatı, hedef turu ve eseri bulur."""
     scope = parse_conversation(conversation)
-    chosen = verify_items(db, conversation, items)
+    chosen = [c for c in verify_items(db, conversation, items) if c['side'] == 'message' or not durum_sozu(c['text'])]
+    if not chosen:
+        raise ValueError('Bu, Meczup’un kendi durumunu anlattığı söz; işe çevrilecek bir şey yok. İstediğin işi kendi sözünle yaz.')
     goal = str(text or '').strip()[:4000] or joined(chosen)
     if not goal:
         raise ValueError('Talimat boş olamaz.')

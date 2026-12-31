@@ -93,7 +93,7 @@ TEXT_RULES = {
                    r'\bdm\b', r'\bmail\b', r'\be-?posta', r'\biletisim', r'\bajans', r'\bmenajer'),
     'para': _rx(r'\breklam ver', r'\bsponsorlu\b', r'\bucretli tanitim', r'\bboost', r'\bbagis',
                 r'\biban\b'),
-    'hesap': _rx(r'\bhesab\w* (sil|kapat)', r'\bsifre', r'\bkullanici adi'),
+    'hesap': _rx(r'\bhesab\w* (sil|kapat)', r'\bsifre(mi|miz|mizi)\b', r'\bsifre\w* (?:\w+ ){0,2}(sifirla|degistir|gonder|paylas)', r'\bkullanici adi'),
     # Kitabı adıyla anan paylaşım kitabın yayınıyla eş zamanlıdır: ana eser.
     'ana_eser': _rx(r'asildan arta kalan'),
 }

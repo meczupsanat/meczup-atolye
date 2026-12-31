@@ -767,6 +767,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));
       const replyText = element('p', reply.text);
+      if (state.isler?.[turn.id]) answer.append(element('strong', 'Sonuç · ' + state.isler[turn.id]));
       answer.append(replyText, tools.message(replyText, {turn:turn.id, side:'answer', key:turn.id + '|a|' + index,
         text:reply.text, speaker:reply.agent || 'Ajan'}, answer));
       card.append(answer);
@@ -2036,7 +2037,7 @@ function renderToday(data) {
   const grid = byId('today-grid');
   const groups = new Map(todayLanes.map(([key]) => [key, []]));
   for (const item of data.items) groups.get(item.lane).push(item);
-  const lanes = [todayBrief(data.brief)].filter(Boolean);
+  const lanes = [];
   if (releaseNotesWaiting) lanes.unshift(releaseNotesLink());
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);
@@ -2115,6 +2116,9 @@ function renderToday(data) {
     lane.dataset.todayLane = key;
     lanes.push(lane);
   }
+  // ADR-070: kararını bekleyenler önce, Meczup'un özeti ve piyasa kartı sonra.
+  const brief = todayBrief(data.brief);
+  if (brief) lanes.splice(lanes.findIndex(lane => lane.dataset.todayLane === 'approval') + 1 || (releaseNotesWaiting ? 1 : 0), 0, brief);
   grid.replaceChildren(...lanes);
   showTodayTarget();
 }

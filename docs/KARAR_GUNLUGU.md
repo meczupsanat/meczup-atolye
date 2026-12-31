@@ -865,7 +865,23 @@ Karar:
 4. Düzeltme turunun yazısı öncekiyle aynıysa sonuç diye sunulmaz; Meczup değişmediğini söyler ve neresinin değişeceğini sorar (`chain_keeper.degismedi`). Dosyalı ya da seçimli sonuçta bu denetim yapılmaz.
 Risk ve bedeli: Kota doluyken on dakikada bir geri çevrilen istek; ücret doğurmaz.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bekletmeyen` ve `oda_sonucu` ekran denemesi (yeni). Yerelde bütün Python ve 79 ekran denemesi koştu; ekranda düşen üçü (ikisi bu işten, biri zamanlama) düzeltilip ya da yeniden koşulup geçti. Gerçek Gemini, tablet ve GitHub takımı denenmedi.
-İlgili sonraki iş: kalan orta bulgular (1, 7, 9, 10, 12, 13).
+İlgili sonraki iş: ADR-070.
+
+## ADR-070 — 2026-12-31 — Kısa kaynak adı ve kalan orta bulgular
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 20:04: "Ayrıca kaynaklarda komple url yazmasını da engelleyelim, çok fazla yer kaplıyor"; önerilen altı işle birlikte).
+Bağlam / sorun: Haber kaynağının adresi ekranda satırlarca yer kaplıyordu. İncelemenin orta bulguları 1, 7, 9, 10, 12, 13 açıktı.
+Karar:
+1. Ekrandaki metinde 48 harften uzun adres, sitenin adını taşıyan bağlantı olur (`adresliYaz`; Google Haberler adresi "Google Haberler"). Kayıtta, modele giden istemde ve düzenleme kutusunda tam adres durur. Kısa adresler olduğu gibi yazılır.
+2. Bugün'de onay bekleyenler, Meczup'un özetinden ve piyasa kartından önce gelir.
+3. Ayarlar ve Bugün açılınca açık oda sohbetinin üstüne çıkar.
+4. "Şifre" yalnız sahibin kendi şifresinden söz edilince hesap ayarı sayılır.
+5. Sonuç mesajı işin adını taşır; karar verilmiş işin raporunda "Sıradaki adım" ve "Karar" satırları gösterilmez.
+6. Meczup'un hâlini anlatan sözü (kota, bekleme, "başlıyorum") işe çevrilemez.
+7. Ne yapılacağı söylenmeyen söz ("yarın yapalım") iş sorusu açmaz. Sahip sorudan sonra başka söz söylediyse soru onaydan düşer, sohbette durur; arkadan gelen söz de bir iş istediyse ikisi de bekler.
+Açık kalan: 13. bulgunun iki küçük parçası (iş satırında açılmayan odaların sayılması, cevaptaki "Sonraki tur önerisi" satırı).
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_orta_kalanlar` ve `kaynak_adresi` ekran denemesi (yeni). Tam Python ve ekran takımı yerelde koştu; düşen dört dosya (eski beklenti, art arda iki iş isteği, zamanlama) düzeltilip ya da yeniden koşulup geçti. Son düzeltmeden sonra yalnız ilgili dosyalar koştu.
+İlgili sonraki iş: GitHub tam takımı ve kurulum kararı (sahibin).
 
 ## Yeni karar şablonu
 ```md

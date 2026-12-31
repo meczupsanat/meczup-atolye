@@ -3751,6 +3751,7 @@ class Handler(BaseHTTPRequestHandler):
                 turns = studio.conversation_rows(db, work, room, agent)
                 return {'memory': studio.list_memory(db, work, room, agent), 'tests':tests,
                         'turns': turns, 'launches': meczup_intent.for_turns(db, [t['id'] for t in turns]),
+                        'isler': chain_keeper.is_adlari(db, [t['id'] for t in turns]),
                         'conversation_key': meczup_intent.room_key(work, room, agent), 'gemini': bool(API_KEY),
                         'models': gemini_model_options(), 'priced_models': priced_gemini_models(),
                         'free_model': free_agent_model() or ''}
