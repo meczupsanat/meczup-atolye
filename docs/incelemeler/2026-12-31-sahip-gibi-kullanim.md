@@ -1,8 +1,25 @@
 # 31 Aralık 2026 · Atölye'yi sahip gibi kullanma incelemesi
 
-**0.87-test.6, dal `fix/tablet-denemesi-20261229`.** Gerçek sunucu, gerçek ekran (1176×754 ve 754×1176), taklit Gemini ve taklit X/Threads. İş verildi, düzeltildi, paylaşıldı, kart reddedildi, işin ortasında uygulama öldürüldü, kota dolduruldu. **Durum: sahip listeyi görmeden kritikler düzeltilmez; liste temizlenmeden `main` ve kurulum istenmez.**
+**0.87-test.6, dal `fix/tablet-denemesi-20261229`.** Gerçek sunucu, gerçek ekran (1176×754 ve 754×1176), taklit Gemini ve taklit X/Threads. İş verildi, düzeltildi, paylaşıldı, kart reddedildi, işin ortasında uygulama öldürüldü, kota dolduruldu. **Durum: K1–K9 düzeltildi (31 Aralık sabahı; aşağıdaki "Kapananlar"). Orta bulgular ve kaldırma önerileri açık. `main` ve kurulum bekler.**
 
-## Kritik (çalıştırıp görüldü)
+## Kapananlar (31 Aralık, sahibin onayıyla)
+Her birinde önce bozuk hâli gösteren deneme yazıldı. Gerçek Gemini'yle, gerçek hesapla ve tablette denenmedi.
+
+| No | Şimdi | Deneme |
+|---|---|---|
+| K1 | Çizimin teslim notu metin sayılmaz; metni model yazar, sahibe gösterilir. Model yoksa hiçbir şey çıkmaz | `test_paylasim_sozu` |
+| K2 | Söylenen saat duyulur ve tarihiyle gösterilir (`yayin_vakti`); saati belirsizse sorar. Onay bekleyen kartın saati de sözle değişir | `test_paylasim_sozu` |
+| K3 | "tamam böyle paylaş" gösterilen metnin cevabıdır | `test_paylasim_sozu` |
+| K4 | Kart yalnız Atölye'nin yayımlayabileceği yere hazırlanır (`yayin_plani.kartlik`). Kartın videosu tablette yapılamadığı için Instagram, TikTok ve YouTube'a orada kart çıkmaz. Hiç hesap bağlı değilse eskisi gibi | `test_kart_yeri` |
+| K5 | Eser merkezinde "Yazılar": işlerin metni okunur, en yenisi açık | `yazi_ve_takvim_browser.cjs` |
+| K6 | Sonuç sohbete tek satır düşer: nerede çıktı, nerede ve neden çıkmadı (`yayin_haberi`) | `test_yayin_haberi` |
+| K7 | Meczup takvimdekileri metni ve saatiyle bilir; sözle geri alır, düzeltir, saatini değiştirir (`takvim_sohbet`). Düğme "Onayı geri al" oldu: kart metniyle onaya döner | `test_takvim_sohbet`, `yazi_ve_takvim_browser.cjs` |
+| K8 | Eklenen görsel modele gider, okuma isteği iş açmaz; görselle verilen işte tarifini odalar okur (`sohbet_gorseli`). Metni korunan eserin görseli gitmez | `test_sohbet_gorseli` |
+| K9 | Model kapalıyken söylenen söz (altı kelime ve üstü) sırada bekler, model gelince cevaplanır | `test_sohbet_gorseli` |
+
+Orta bulgulardan kapananlar: 2 (nedeniyle ret; neden öğrenilir), 6 (liste numaraları), 8 (yayın saati), 11 (gece yarısı tarihi ve özel gün sayacı). 3. bulgu yalnız takvimdeki paylaşımda kapandı.
+
+## Kritik (çalıştırıp görüldü; düzeltilmeden önceki hâl)
 | No | Ne oluyor | Ne olmalı | Yeri |
 |---|---|---|---|
 | K1 | Kapak ya da afiş işi paylaşılınca X metni, Meczup'un sahibe yazdığı not oluyor ("… kapağı çizdim (1280×720, JPEG) …"). "X'te paylaş" denince sormadan yayına verildi; yalnız taklit düzende görsel yüklenemediği için çıkmadı | İş notu hiçbir yere paylaşım metni diye gitmez | `yayin_plani.plan` (X'e metni aynen verme kuralı) |

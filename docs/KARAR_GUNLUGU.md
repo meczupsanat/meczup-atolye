@@ -768,6 +768,18 @@ Risk ve bedeli: Gündem haberi en çok bir saat geç sorulur. Benzerlik kelimeye
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_ayiklama_*.py`, `bir_gun.py`. L20'nin sürüm izlemesi daraldı: yalnız büyük sürümler modele gider.
 İlgili sonraki iş: Tablette bir günlük çağrıya ve elenenlere bakmak.
 
+## ADR-062 — 2026-12-31 — Onaylanan paylaşım geri alınır; kart yalnız yayımlanabilecek yere hazırlanır
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 02:29; dokuz kritiğin listesi önünde).
+Bağlam / sorun: Sahip onayladığı paylaşımı takvimde ne düzeltebildi ne geri alabildi, tek yol iptaldi. Tek kart, bağlı olmayan üç platform için üç elle yayın kaydı açıyordu.
+Karar:
+1. Takvimdeki "İptal et" onaylanmış paylaşımda "Onayı geri al"dır: gönderi takvimden düşer, metniyle onaya döner. Sohbetteki "geri al / iptal et" aynı kapıdan geçer (`takvim_sohbet.geri_cek`). Metni değişen paylaşım yeniden onay ister; yalnız saati değişen istemez.
+2. Meczup'un kartı, Atölye'nin kendisinin yayımlayabileceği yerlere hazırlanır; öyle bir yer yoksa bağlı olanlara, hiç hesap yoksa hepsine. "Paylaş" denen işte bağlı olmayan yer nedeniyle atlanır; sahip adını söylerse elle paylaşmak üzere hazırlanır. ADR-041'in aday listesini daraltır.
+3. Modelin göremediği hiçbir şey görülmüş gibi yapılmaz: eklenen görsel modele gider, metni korunan eserinki gitmez.
+Risk ve bedeli: Tablette kartın videosu yapılamadığından Instagram'a kart çıkmaz; sahip isterse adıyla söyler. Görselli söz Gemini'nin ücretsiz katmanında bir çağrıdır; o katmanın içeriği eğitimde kullanılabilir.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_takvim_sohbet`, `test_kart_yeri`, `test_paylasim_sozu`, `test_sohbet_gorseli`, `test_yayin_haberi`.
+İlgili sonraki iş: Tablette gerçek hesapla bir paylaşımı geri almak ve yayımlamak.
+
 ## Yeni karar şablonu
 ```md
 ## ADR-0XX — YYYY-AA-GG — Başlık
