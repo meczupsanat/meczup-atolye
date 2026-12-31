@@ -184,7 +184,7 @@ function renderErrorLogSection() {
     }
     if (ignored) host.append(ignored);
     // L19 (Ö42): GitHub bağlantısı Bağlantılar'da.
-    if (!github.connected) host.append(element('p', 'GitHub bağlanırsa taslak tek dokunuşla iş olarak gider (Ayarlar → Bağlantılar).', 'sub'));
+    if (!github.connected) host.append(element('p', 'GitHub bağlanırsa sohbette bildirdiğin hata kendiliğinden, ötekiler tek dokunuşla gider (Ayarlar → Bağlantılar).', 'sub'));
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});

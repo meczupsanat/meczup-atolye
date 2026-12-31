@@ -2018,7 +2018,10 @@ def github_send(data, requester=None):
     """D14(f): hata/kabul taslağı tek dokunuşla GitHub Issues'a (sahibin onayı); ağ isteği veritabanı işlemi dışında."""
     action = studio.field(data, 'action', 16)
     if action == 'connect':
-        return github_issues.configure(DB.parent, data)
+        state = github_issues.configure(DB.parent, data)
+        with database() as db:
+            error_log.yeniden_dene(db)
+        return state
     if action == 'forget':
         return github_issues.forget(DB.parent)
     if action != 'send':
@@ -2044,6 +2047,35 @@ def github_send(data, requester=None):
         with database() as db:
             acceptance_wizard.decide_draft(db, {'session': listed['session'], 'step': step, 'action': 'draft_approve'})
     return {**sent, 'title': draft['title']}
+
+
+def bildirimleri_gonder(requester=None, now=None):
+    """ADR-072 (sahip, 31 Aralık 2026: "gitsin"): sohbette bildirdiği hata GitHub'a kendiliğinden gider, Meczup sonucunu söyler."""
+    now = now or datetime.now(timezone.utc)
+    with database() as db:
+        rows = error_log.gidecekler(db, now)
+    for row in rows:
+        sent, reason, belirsiz = None, '', False
+        if not github_issues.status(DB.parent)['connected']:
+            reason = 'GitHub bağlı değil: Ayarlar → Bağlantılar → GitHub.'
+        else:
+            with database() as db:
+                draft = error_log.draft(db, row['id'])
+            try:
+                sent = github_issues.send(DB.parent, draft['title'], draft['body'], requester=requester)
+            except github_issues.Belirsiz as exc:
+                reason, belirsiz = str(exc), True
+            except ValueError as exc:
+                reason = str(exc)
+            except OSError:
+                reason = 'GitHub’a ulaşamadım.'
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if sent:
+                error_log.gitti(db, row, sent)
+            else:
+                error_log.gitmedi(db, row, reason, now, belirsiz)
+    return len(rows)
 
 
 def next_round_to_github(data, requester=None):
@@ -7227,6 +7259,17 @@ def reporting_worker(stop=None):
         stop.wait(60)
 
 
+@arka_plan_iscisi
+def bildirim_worker(stop=None):
+    """Sahibin bildirdiği hatalar (ADR-072): kendi işçisi, uzun süren raporlama turunu beklemez."""
+    stop = stop if stop is not None else threading.Event()
+    while not stop.wait(20):
+        try:
+            bildirimleri_gonder()
+        except (sqlite3.Error, ValueError, OSError) as exc:
+            background_failure('Hata bildirimi', exc, location='bildirim_worker')
+
+
 PERSONAL_WORKERS = 3
 
 
@@ -7236,7 +7279,7 @@ def background_workers():
     Her öğe ``stop`` olayıyla çağrılır. S25-b: bağımsız odalar aynı anda çalışsın diye
     ``PERSONAL_WORKERS`` kadar yürütücü (aşama kirasıyla çakışmaz)."""
     return [worker, publication_worker, research_worker, reporting_worker, backup_worker,
-            finance_worker] + [personal_worker] * PERSONAL_WORKERS
+            finance_worker, bildirim_worker] + [personal_worker] * PERSONAL_WORKERS
 
 
 def drive_token_fn():

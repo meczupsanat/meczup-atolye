@@ -95,7 +95,7 @@ PATTERNS = (
     ('series_name', r'^(?P<name>.{1,120}?) serisine bağla[.!]?$'),
     ('agenda', r'^gündeme ekle' + COLON),
     ('idea', r'^(?:sonraki tur|kutuya ekle|fikir)' + COLON),
-    ('error', r'^hata kaydı' + COLON),
+    ('error', r'^(?:hata kaydı|hata bildir(?:imi)?|github[’\']?a bildir)' + COLON),
     ('room', r'^oda (?:aç|erişimi aç)' + COLON),
     ('room_name', r'^(?P<name>.{2,40}?) odası(?:nı)? (?:aç|açılsın)[.!]?$'),
 )
@@ -236,8 +236,8 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
 
     if kind == 'error':
         import error_log
-        saved = error_log.record(db, origin='web', message=rest[:400], screen='Sohbet · sahip bildirdi')
-        return 'Hata kaydına ekledim; düzeltme taslağı hazırlanıyor.', _undo_row('error', id=saved) if saved else None, ''
+        saved, said = error_log.bildir(db, rest[:400])  # ADR-072: GitHub'a kendiliğinden
+        return said, _undo_row('error', id=saved) if saved else None, ''
 
     if kind in ('room', 'room_name'):
         key = room_key(rest)
@@ -322,7 +322,9 @@ PROMPT_RULE = (
     'kampanya adı biliniyorsa sonda; ödemede “Tahsilat ya da Ödeme; karşı taraf; tutar para birimi; YYYY-AA-GG” '
     '(Tahsilat: bize ödenecek; Ödeme: bizim ödeyeceğimiz; kapandıysa başına “ödendi”, tutar ya da tarih '
     'söylenmediyse boş bırak); videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı; referansta varsa önce https '
-    'adresi, ardından sahibin neyi beğendiği; hesapta “<platform ya da hesap adı>: <nasıl konuşacağı>”). '
+    'adresi, ardından sahibin neyi beğendiği; hesapta “<platform ya da hesap adı>: <nasıl konuşacağı>”; hatada neyin yanlış olduğu ve ne beklediği, sahibin '
+    'sözüyle). Sahip Atölye’nin ya da senin bir şeyi yanlış yaptığını söyleyip düzeltilmesini ya da GitHub’a bildirilmesini istiyorsa tür hatadır; bir metnin ya da '
+    'eserin düzeltilmesi hata bildirimi değildir. '
     'Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '

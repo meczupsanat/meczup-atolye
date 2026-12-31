@@ -42,12 +42,12 @@ K7'ye ek (sahip, 02:26): onayladığı paylaşımı takvimde ne düzeltebildi ne
 
 K4'e ek: Instagram'a otomatik yayın yalnız MP4 ile yapılıyor (`character_engine._schedule_publication`). Görselli kart, hesap bağlı olsa da "Elle yayın"a düşüyor.
 
-## Yeni kritikler (sahip, 31 Aralık 20:08–20:10; K12 açık)
+## Yeni kritikler (sahip, 31 Aralık 20:08–20:10; kapandı)
 K10 ve K11'in etiket okuması işlev düzeyinde, taklit haber sonuçlarıyla üretildi. Tabletteki kartın kaydı görülmedi.
 
 - **(kapandı, ADR-071) K10 · Etiket yanlış konuya bağlanıyor.** "#Susuzyaz" dizinin adı, susuzluk haberi de aynı etikete uyuyor. `meczup_sesi._kokler` dört harften kısa sözü atıyor ("yaz"), kalanı beş harfe kesiyor ("susuz").
 - **(kapandı, ADR-071) K11 · Taziye sözü başka acıya bağlanıyor.** "#BaşımızSağOlsun" için eski yılın 6 Şubat haberi de bugünkü kaza da uyuyor. `meczup_sesi.baglam` ve `oku` haberin gününe bakmıyor. Özel gün takvimi neden değil: o yalnız iki gün kala yazar.
-- **K12 · Bildirilen düzeltme GitHub'a kendiliğinden gitmiyor.** Sohbetteki bildirim hata kaydına yazılır; GitHub'a ancak kayıttaki "GitHub'a gönder" düğmesiyle gider. Atölye'den gelen son kayıtlar 29 Aralık 22:52 (57–64).
+- **(kapandı, ADR-072) K12 · Bildirilen düzeltme GitHub'a kendiliğinden gitmiyor.** Sohbetteki bildirim hata kaydına yazılır; GitHub'a ancak kayıttaki "GitHub'a gönder" düğmesiyle gider. Atölye'den gelen son kayıtlar 29 Aralık 22:52 (57–64).
 
 ## Orta (çalıştırıp görüldü)
 1. **(kapandı, ADR-070)** Bugün'de karar bekleyenler ilk ekranda görünmüyor; önünde sayaç satırları ve piyasa kartı var.

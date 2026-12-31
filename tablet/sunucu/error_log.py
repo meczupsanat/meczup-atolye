@@ -7,7 +7,8 @@ parametreleri, tırnak içindeki her şey (eser/kişi adı olabilir), uzun sayı
 
 Aynı hata yeni satır açmaz; sayaç ve son görülme güncellenir. Kayıt en çok 300 satır
 tutar. "Hata taslağı" GitHub için sürüm/ekran/adım/yığın içeren bir metin üretir;
-gönderim sahibin elindedir (S16 kabul sihirbazı aynı taslağı kullanır). Yoksaymak ve
+gönderim sahibin elindedir (S16 kabul sihirbazı aynı taslağı kullanır). Sahibin sohbette bildirdiği
+hata ise GitHub bağlıysa kendiliğinden gider ve Meczup sonucunu söyler (ADR-072, ``bildir``). Yoksaymak ve
 yeniden açmak tek dokunuştur.
 """
 import hashlib
@@ -40,9 +41,12 @@ _REDACTIONS = (
 )
 
 
-def scrub(text, limit=600):
+def scrub(text, limit=600, tirnak=True):
+    """``tirnak=False``: sahibin kendi bildirimi; tırnak içi (etiket, düğme adı) hatanın kendisini anlatır, kalır."""
     value = str(text or '')
     for pattern, repl in _REDACTIONS:
+        if not tirnak and '…' in repl:
+            continue
         value = pattern.sub(repl, value)
     return value.replace('\x00', '')[:limit]
 
@@ -71,6 +75,10 @@ def initialize(db):
     for name in ('issue_url', 'told'):  # GitHub'daki işin adresi · Meczup'un haber verdiği sürüm
         if name not in columns:
             db.execute(f"ALTER TABLE app_errors ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+    if 'gonder' not in columns:  # ADR-072: '' · bekliyor · belirsiz; sira: bir sonraki deneme
+        db.execute("ALTER TABLE app_errors ADD COLUMN gonder TEXT NOT NULL DEFAULT ''")
+        db.execute("ALTER TABLE app_errors ADD COLUMN sira TEXT NOT NULL DEFAULT ''")
+        db.execute("UPDATE app_errors SET gonder='bekliyor' WHERE screen=? AND issue_url='' AND state!='ignored'", (SAHIP,))  # önceden bildirilip kalanlar
     for prefix in _CLIENT_GONE_PREFIXES:
         db.execute("DELETE FROM app_errors WHERE origin='server' AND message LIKE ?", (prefix + '%',))
 
@@ -90,7 +98,7 @@ def _clean_stack(stack):
     return '\n'.join(lines[:25])
 
 
-def record(db, *, origin, message, stack='', screen='', steps=None, location='', version=''):
+def record(db, *, origin, message, stack='', screen='', steps=None, location='', version='', tirnak=True):
     """Hata kaydeder; aynı hata için sayaç artar. Kayıt hiçbir zaman çağıranı düşürmez."""
     try:
         if not _ready(db):
@@ -98,7 +106,7 @@ def record(db, *, origin, message, stack='', screen='', steps=None, location='',
         origin = origin if origin in ORIGINS else 'web'
         if origin == 'server' and str(message or '').startswith(_CLIENT_GONE_PREFIXES):
             return None
-        message = scrub(message, 400) or 'Bilinmeyen hata'
+        message = scrub(message, 400, tirnak) or 'Bilinmeyen hata'
         stack = _clean_stack(stack)
         location = scrub(location, 200)
         first_frame = next((ln for ln in stack.splitlines() if ln), location)
@@ -127,12 +135,67 @@ def record(db, *, origin, message, stack='', screen='', steps=None, location='',
         return None
 
 
+# ------------------------------------------------------------------ ADR-072: sahibin bildirdiği hata GitHub'a kendiliğinden gider
+
+SAHIP = 'Sohbet · sahip bildirdi'
+GERI_SANIYE = 60   # "geri al" payı: bildirim bu kadar bekler, sonra gider
+ARA_DAKIKA = 10    # gidemeyen bildirim bu arayla yeniden denenir
+
+
+def bildir(db, message):
+    """Sahibin sohbette bildirdiği hata: kaydedilir ve GitHub sırasına girer. Döner: (kayıt, sahibe cümle)."""
+    identity = record(db, origin='web', message=message, screen=SAHIP, tirnak=False)
+    if not identity:
+        return None, 'Hatayı kaydedemedim; bir daha söyler misin?'
+    row = db.execute('SELECT issue_url FROM app_errors WHERE id=?', (identity,)).fetchone()
+    if row['issue_url']:
+        return identity, 'Bu hata zaten GitHub’da: ' + row['issue_url']
+    db.execute("UPDATE app_errors SET gonder='bekliyor', sira='', state='new' WHERE id=?", (identity,))
+    return identity, 'Hata kaydına ekledim. Birazdan GitHub’a gönderip sonucunu söyleyeceğim.'
+
+
+def _sonra(now, **delta):
+    from datetime import timedelta
+    return (now + timedelta(**delta)).isoformat()
+
+
+def gidecekler(db, now):
+    if not _ready(db):
+        return []
+    return db.execute("SELECT * FROM app_errors WHERE gonder='bekliyor' AND issue_url='' AND state!='ignored' AND last_seen<=? AND sira<=? ORDER BY first_seen LIMIT 5",
+                      (_sonra(now, seconds=-GERI_SANIYE), now.isoformat())).fetchall()
+
+
+def gitmedi(db, row, reason, now, belirsiz=False):
+    """Neden gitmediği bir kez söylenir; belirsiz kalan yeniden gönderilmez (aynı iş iki kez açılmasın)."""
+    import chain_voice
+    db.execute('UPDATE app_errors SET gonder=?, sira=? WHERE id=?', ('belirsiz' if belirsiz else 'bekliyor', _sonra(now, minutes=ARA_DAKIKA), row['id']))
+    chain_voice.post(db, f"bildirim-gitmedi:{row['id']}:{reason}", f"Bildirdiğin hata GitHub’a gitmedi: «{studio.clip(row['message'], 140)}». {reason}"
+                     + ('' if belirsiz else ' Kaydım duruyor, gidebildiği an göndereceğim.'))
+
+
+def gitti(db, row, sent):
+    import chain_voice
+    gonderildi(db, row['id'], sent['url'])
+    db.execute("UPDATE app_errors SET gonder='', sira='' WHERE id=?", (row['id'],))
+    chain_voice.post(db, 'bildirim-gitti:' + row['id'], f"Bildirdiğin hata GitHub’a gitti (#{sent.get('number') or '—'}): «{studio.clip(row['message'], 140)}». {sent['url']}")
+
+
+def yeniden_dene(db):
+    """GitHub bağlantısı değişti: bekleyenler sırasını beklemeden denenir."""
+    if _ready(db):
+        db.execute("UPDATE app_errors SET sira='' WHERE gonder='bekliyor'")
+
+
 def geri(db, identity):
     """C15: sahibin sohbette bildirdiği hata kaydı geri alınır; aynı hata başka kez de görüldüyse yalnız bu bildirim düşer."""
     if not _ready(db):
         return False
     if db.execute('UPDATE app_errors SET count=count-1 WHERE id=? AND count>1', (identity,)).rowcount:
         return True
+    row = db.execute('SELECT issue_url FROM app_errors WHERE id=?', (identity,)).fetchone()
+    if row and row[0]:
+        return 'Bu hata GitHub’a gitti; oradaki kaydı silmedim: ' + row[0]
     return bool(db.execute('DELETE FROM app_errors WHERE id=?', (identity,)).rowcount)
 
 
@@ -371,6 +434,11 @@ def draft(db, identity):
     if not row:
         raise ValueError('Hata kaydı bulunamadı.')
     steps = json.loads(row['steps'] or '[]')
+    if row['screen'] == SAHIP:
+        db.execute("UPDATE app_errors SET state='drafted', decided=? WHERE id=?", (studio.stamp(), identity))
+        return {'id': identity, 'title': f"[Bildirim] {row['message'][:100]}", 'body': '\n'.join([
+            row['message'], '', f"**Sürüm:** {row['version']}  ", f"**Bildirildi:** {row['first_seen'][:16]} (UTC) · {row['count']} kez", '',
+            '_Sahip Meczup sohbetinde bildirdi; Atölye kendiliğinden gönderdi._'])}
     title = f"[Hata] {ORIGINS.get(row['origin'], row['origin'])} · {row['message'][:80]}"
     body = '\n'.join([
         f"**Sürüm:** {row['version']}  ",

@@ -269,8 +269,8 @@ def _services(db, folder, gemini):
     def github():
         import github_issues
         st = github_issues.status(folder) if folder else {}
-        return 'bağlı' if st.get('configured') or st.get('connected') else \
-            'bağlı değil · Hata kaydını GitHub\'a tek dokunuşla göndermek için'
+        return 'bağlı · sahibin sohbette bildirdiği hata kendiliğinden gider, sonucu sohbete düşer' if st.get('connected') else \
+            'bağlı değil · bildirilen hata bağlanınca kendiliğinden gider'
     out['GitHub (hata kaydı)'] = _safe(github, 'bilinmiyor')
 
     def mcp():

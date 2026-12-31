@@ -906,6 +906,27 @@ Açık kalan: gerçek modelin bu örneklerle nasıl yazdığı ve bitişik, kü�
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_etiket_anlama` (yeni). Tam Python takımı yerelde geçti; ekran kodu değişmediği için ekran takımı yeniden koşturulmadı.
 İlgili sonraki iş: gerçek Gemini'yle deneme, K12.
 
+## ADR-072 — 2026-12-31 — Sahibin bildirdiği hata GitHub'a kendiliğinden gider
+
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 22:37: "gitsin").
+
+Bağlam / sorun: Sohbette bildirilen hata yalnız Atölye'nin kaydında kalıyordu; GitHub'a ancak kayıttaki düğmeyle gidiyordu ve Meczup bunu söylemiyordu (K12).
+
+Karar:
+
+1. Sahibin sohbette bildirdiği hata bir dakika bekler ("geri al" payı), sonra GitHub Issues'a gider. Kendi işçisi vardır (`bildirim_worker`).
+2. Meczup gittiğini iş numarası ve adresiyle, gitmediyse nedenini bir kez söyler. Gidemeyen on dakikada bir yeniden denenir. Cevabı okunamayan gönderim yinelenmez.
+3. Bildirimde sahibin tırnak içindeki sözü kalır (hatayı o anlatır); anahtar, e-posta ve uzun sayı ayıklanır.
+4. Atölye'nin kendi yakaladığı hatalar ve sonraki tur fikirleri eskisi gibi sahibin dokunuşuyla gider.
+
+Not: Sahip depoyu gizli yapacak. Gizli depoda sürüm denetimi için belirtece Actions ve Contents okuma izni de gerekir.
+
+Açık kalan: gerçek GitHub'a gönderim denenmedi.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_hata_bildirimi` (yeni). Tam Python ve 80 ekran denemesi yerelde geçti.
+İlgili sonraki iş: gerçek Gemini'yle deneme.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:
