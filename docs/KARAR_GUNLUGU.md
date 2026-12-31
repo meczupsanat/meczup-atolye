@@ -809,7 +809,20 @@ Karar:
 4. Süresi geçen kayıt silinmez; listenin altına iner ve "Süresi geçti" yazar.
 Risk ve bedeli: Tarihi haberde yazmayan fırsat hatırlatılamaz.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_firsat_hatirlatma`, `test_anti_hallucination_and_handoff`, `test_l12_sabit_metin`, `t6_ayarlar_browser.cjs`. Yerelde bütün Python ve 78 ekran denemesi koştu. `test_gel025` sabit tarihi bugün 30 günü doldurduğu için düştü (bu işle ilgisiz), tarih bugüne bağlandı. Gerçek haber, tablet ve GitHub takımı denenmedi.
-İlgili sonraki iş: Bugün'ün sayaç satırları, eser adı kutusu.
+İlgili sonraki iş: ADR-066.
+
+## ADR-066 — 2026-12-31 — Bugün'ün özeti sayaç göstermez
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 16:10: "yap").
+Bağlam / sorun: Özet en çok altı satırdır. Dokunuş, teslim, harcama ve model çağrısı sayaçları iş çıkarmadan yer kaplıyordu; denemede "ücretsiz anahtarın projesinde faturalama açık" uyarısını ekrandan dışarı ittiler.
+Karar:
+1. Dokunuş, teslim ve model çağrısı satırları kalktı. Dokunuş kaydı haftalık otomasyon önerileri için sürer; model çağrısı sayısı Gelişim'dedir.
+2. Harcama satırı yalnız aylık bütçenin %80'i geçilince yazar. Tutar her zaman Ayarlar → Kurallar ve kurulum'dadır.
+3. "Bugün sakin" cümlesini `desk_overview.sakin` belirler: bekleyen, yürüyen iş ya da oda kartı varken yazılmaz (masa ve telefon). Eskiden sayaçlar gizliyordu; kaldırınca onay beklerken "sakin" diyecekti.
+4. Özetin söyleyeceği yoksa kutusu çizilmez; Onay bekliyor bölümü üste çıkar.
+Risk ve bedeli: Günlük dokunuş sayısı artık hiçbir ekranda yok.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bugun_ozeti` (yeni), `test_m4_dokunus_dongusu`, `test_m2c_ogrenme_inisi`, `m4`, `m2c`, `haber_listesi` ve `yazi_ve_takvim` ekran denemeleri. Yerelde ilgili 42 Python dosyası ve 78 ekran denemesi geçti; bütün Python takımı ve GitHub takımı bu uçta koşturulmadı.
+İlgili sonraki iş: eser adı kutusu. Bulgu: sohbette "Bu eserin adını … yap" demek adı değiştirmiyor, yeni iş açıyor (taklit modelle görüldü).
 
 ## Yeni karar şablonu
 ```md

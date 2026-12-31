@@ -30,8 +30,8 @@ with Atolye(ag=True) as a:
   await page.addInitScript(()=>sessionStorage.setItem('meczup-code','deneme-kodu'));
   await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   const sonuc={},temiz=(yer,yazi)=>{sonuc[yer]=[/yeni kaynak/.test(yazi)&&'sayı',/iskele onarılıyor/.test(yazi)&&'başlık'].filter(Boolean);};
-  await page.locator('#open-today').click();await page.locator('.today-brief li').first().waitFor();
-  temiz('Bugün',await page.locator('.today-brief').innerText());  // karta dönüşen haber kart olarak durur
+  await page.locator('#open-today').click();await page.locator('#today-grid > *').first().waitFor();
+  temiz('Bugün',(await page.locator('.today-brief').allInnerTexts()).join('\n'));  // özet boşsa kutu yok (ADR-066); karta dönüşen haber kart olarak durur
   await page.evaluate(()=>showStudioRoutines());await page.locator('.rutin-listesi').waitFor();
   const rutin=await page.locator('#desk-content').innerText();temiz('Rutinler',rutin);
   await page.evaluate(()=>showOpportunities());await page.getByRole('heading',{name:'Fırsat takibi',exact:true}).waitFor();

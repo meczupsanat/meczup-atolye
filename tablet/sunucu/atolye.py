@@ -3441,6 +3441,8 @@ class Handler(BaseHTTPRequestHandler):
                 chain_voice.sync(db)
                 team_items=phone_deliveries.pending(db)['items']
                 brief=desk_overview.daily_brief(db)
+                phone_items=today_queue(db,'',bool(API_KEY))['items']
+                brief['quiet']=desk_overview.sakin(brief,phone_items)
                 live=desk_overview.live_status(db)
                 try:gateways=model_gateway.listing(db)
                 except Exception:gateways=[]
@@ -3450,7 +3452,7 @@ class Handler(BaseHTTPRequestHandler):
                 stopped_list=owner_waiting.stopped_decisions(db)
                 owner_waiting.phone_present()  # telefon bu özeti yalnız sayfa görünürken çeker
                 # L7 (K3): Bugün ve üst çubukla aynı sayı (zincire bağlı ekip işi ayrıca sayılmaz).
-                phone_approvals=onay_sayisi.total(today_queue(db,'',bool(API_KEY))['items'],onay_sayisi.room_cards(db,brief))
+                phone_approvals=onay_sayisi.total(phone_items,onay_sayisi.room_cards(db,brief))
                 chat_last=db.execute('SELECT MAX(created) FROM meczup_conversation').fetchone()[0] \
                     if db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone() else ''
                 return {
@@ -3580,6 +3582,7 @@ class Handler(BaseHTTPRequestHandler):
                 chain_voice.sync(db)
                 queued = today_queue(db, studio.field(query, 'work', 32, False), bool(API_KEY))
                 brief = desk_overview.daily_brief(db)
+                brief['quiet'] = desk_overview.sakin(brief, queued['items'])
                 # L7 (K3): üst çubuk ve telefonla aynı sayı (eser süzgeci yokken).
                 return {**queued, 'brief': brief,
                         'approvals': onay_sayisi.total(queued['items'], onay_sayisi.room_cards(db, brief))}

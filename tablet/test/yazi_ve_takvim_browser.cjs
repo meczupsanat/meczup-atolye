@@ -43,7 +43,7 @@ with Atolye(sosyal=True) as a:
   assert.equal(await kayit.getByRole('button',{name:'İptal et'}).count(),0);
   await kayit.getByRole('button',{name:'Onayı geri al'}).click();
   await page.getByText(/metniyle birlikte onayına döndü/).first().waitFor();await shot('k7-geri');
-  await page.locator('#open-today').click();await page.locator('.today-brief li').first().waitFor();
+  await page.locator('#open-today').click();await page.locator('#today-grid > *').first().waitFor();
   await page.getByText('Yağmur camda söz arar.').first().waitFor({state:'attached'});await shot('k7-bugun');
 
   await page.evaluate(()=>showMeczupChat());

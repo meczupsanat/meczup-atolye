@@ -1963,7 +1963,7 @@ let todayExpanded = new Set();
 const todayOpenLanes = new Set(['approval']);
 
 // S12 (e): Bugün boşken dört "0" yerine Meczup'un günlük özeti; doluyken özet üstte, yalnız dolu bölümler.
-function todayBrief(brief, quiet) {
+function todayBrief(brief) {
   const box = element('section', '', 'today-brief');
   box.setAttribute('aria-label', 'Meczup’un günlük özeti');
   box.append(element('p', (brief?.greeting || 'Merhaba.') + ' Meczup’un özeti:', 'today-brief-title'));
@@ -2003,11 +2003,8 @@ function todayBrief(brief, quiet) {
     }));
     list.append(item);
   }
-  const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length
-    + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0)
-    + (brief?.suno || []).length + (brief?.music || []).length + (brief?.finance ? 1 : 0);
-  if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
-  box.append(list);
+  if (brief?.quiet) list.append(element('li', 'Bugün sakin: bekleyen onay, takılan ya da sıradaki iş yok.'));
+  if (list.children.length) box.append(list);
   // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.
   const flowCards = typeof flowSection === 'function' ? flowSection(brief?.flow, () => refreshToday(true), {showWork:true}) : null;
   if (flowCards) box.append(flowCards);
@@ -2018,16 +2015,15 @@ function todayBrief(brief, quiet) {
   if (brief?.finance && typeof financeCard === 'function') box.append(financeCard(brief.finance, () => refreshToday(true)));
   // S16: kabul sihirbazı (yeni sürümde Başla, yarım oturumda Sürdür).
   if (brief?.acceptance && typeof acceptanceTodayCard === 'function') box.append(acceptanceTodayCard(brief.acceptance, () => refreshToday(true)));
-  if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
-  return box;
+  if (brief?.quiet && brief.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
+  return box.children.length > 1 ? box : null;  // ADR-066: söyleyecek bir şey yoksa boş kutu durmaz
 }
 
 function renderToday(data) {
   const grid = byId('today-grid');
   const groups = new Map(todayLanes.map(([key]) => [key, []]));
   for (const item of data.items) groups.get(item.lane).push(item);
-  const quiet = data.items.length === 0;
-  const lanes = [todayBrief(data.brief, quiet)];
+  const lanes = [todayBrief(data.brief)].filter(Boolean);
   if (releaseNotesWaiting) lanes.unshift(releaseNotesLink());
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);

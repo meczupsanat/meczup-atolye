@@ -59,7 +59,7 @@ K4'e ek: Instagram'a otomatik yayın yalnız MP4 ile yapılıyor (`character_eng
 13. Tablette: sohbetteki sözler "İş olarak başlatayım mı?" diye onaya birikiyor; iş satırında açılmayan odalar tek tek sayılıyor; "Sonraki tur önerisi" satırı cevabın içinde görünüyor; sohbet küçükken yazı kutusundan taşıyor.
 
 ## Kaldırılması önerilenler (karar sahibin)
-~~Yönetim~~ **kalktı (31 Aralık, ADR-063)** · ~~Haftalık plan~~ **kalktı (31 Aralık, ADR-064)** · ~~Gündem ve Fırsatlar~~ **kalktı (31 Aralık, ADR-065; son günü Meczup söylüyor)** · Bugün'deki dokunuş, teslim, harcama ve model çağrısı satırları · her işteki "Eser adını Atölye verdi" kutusu.
+~~Yönetim~~ **kalktı (31 Aralık, ADR-063)** · ~~Haftalık plan~~ **kalktı (31 Aralık, ADR-064)** · ~~Gündem ve Fırsatlar~~ **kalktı (31 Aralık, ADR-065; son günü Meczup söylüyor)** · ~~Bugün'deki dokunuş, teslim, harcama ve model çağrısı satırları~~ **kalktı (31 Aralık, ADR-066; harcama yalnız %80'den sonra)** · her işteki "Eser adını Atölye verdi" kutusu.
 
 ## Çalışan
 İş verme, adıyla düzeltme, silme ve geri alma, metni platforma göre düzelttirme, kart onayı ve reddi, kapak çizimi, kota doluyken cevap. İşin ortasında öldürülen uygulama açılınca iş kendiliğinden sürdü, kayıp olmadı.

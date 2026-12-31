@@ -148,7 +148,6 @@ def daily_brief(db, now=None):
     now = now or datetime.now(timezone.utc)
     stamp = now.isoformat()
     lines = []
-    since = (now - timedelta(days=1)).isoformat()
     if _has(db, 'nightly_backup'):
         # S7: yalnız dikkat gerektiğinde tek satır (ilk yedek yok ya da 3 günden eski).
         row = db.execute('SELECT * FROM nightly_backup WHERE id=1').fetchone()
@@ -195,10 +194,6 @@ def daily_brief(db, now=None):
         line = mp4_station.brief_line(db)
         if line:
             lines.append(line)
-    if _has(db, 'company_deliveries'):
-        delivered = db.execute('SELECT COUNT(*) FROM company_deliveries WHERE created>=?', (since,)).fetchone()[0]
-        if delivered:
-            lines.append(f'Son 24 saatte {delivered} teslim geldi.')
     if _has(db, 'character_special_days'):
         try:
             import character_engine
@@ -239,7 +234,7 @@ def daily_brief(db, now=None):
     try:
         import autonomy_policy
         budget = autonomy_policy.budget_status(db)
-        if budget['level'] != 'off':
+        if budget['level'] in ('warn', 'over'):  # ADR-066: %80'den önce sana iş çıkarmaz
             spent = f"{budget['spent_usd']:.2f}".replace('.', ',')
             cap = f"{budget['cap_usd']:.2f}".replace('.', ',').removesuffix(',00')
             lines.append(f'Bu ay model harcaması {spent} $ / {cap} $.')
@@ -253,10 +248,7 @@ def daily_brief(db, now=None):
     except Exception:
         pass
     try:
-        import model_learning  # M2c: model çağrısı haftalık sayısı + öğrenilmiş iniş satırları (Geri al)
-        line = model_learning.weekly_line(db, now)
-        if line:
-            lines.append(line)
+        import model_learning  # M2c: öğrenilmiş iniş satırları (Geri al)
         import is_siniflari  # L23: benzer işler birikince belirginleşen iş sınıfı (Geri al)
         notices = model_learning.notices(db) + is_siniflari.notices(db) + notices
         import owner_actions  # M4: uygulanan otomasyon önerisi (Geri al / Tamam)
@@ -310,18 +302,15 @@ def daily_brief(db, now=None):
         acceptance = acceptance_wizard.brief(db)
     except Exception:
         acceptance = None
-    if not lines:
-        lines.append('Bugün sakin: yürüyen iş, bekleyen onay ya da yaklaşan yayın yok.')
-    try:
-        import owner_touch  # M4: en üstte "Bugünkü dokunuş N (dün M)" (S28 ölçüsü)
-        line = owner_touch.daily_line(db, now)
-        if line:
-            lines.insert(0, line)
-    except Exception:
-        pass
     return {'acceptance': acceptance, 'greeting': _greeting(now), 'lines': lines[:6], 'model_notices': notices[:4], 'flow': flow, 'suno': suno, 'music': music,
             'finance': finance,
             'hint': 'Meczup’a bir iş yazdığında burada yürüyen işler ve onayların görünür.'}
+
+
+def sakin(brief, items):
+    """Bugün'de bekleyen, yürüyen iş ve oda kartı yok mu? "Bugün sakin" yalnız o zaman yazılır (masa ve telefon)."""
+    flow = brief.get('flow') or {}
+    return not (items or brief.get('suno') or brief.get('music') or brief.get('finance') or any(flow.values()))
 
 
 def _thumb(db, work, root):

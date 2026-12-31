@@ -54,6 +54,8 @@ function phoneBriefTurn() {
     }));
     list.append(item);
   }
+  if (brief.quiet) list.append(element('li', 'Bugün sakin: bekleyen onay, takılan ya da sıradaki iş yok.'));
+  if (!list.children.length) return null;
   card.append(list);
   return card;
 }

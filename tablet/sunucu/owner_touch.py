@@ -13,7 +13,7 @@ S17'deki gerçek iş ilk ölçümdür: "amacımıza ne kadar yakınız?" sorusun
 
 M4 (6 Aralık 2026): döngü kapandı. Mekanizması kodda olan öneri (güven ver, onayı kaldır, bir adımı Meczup
 yapsın) `owner_actions` ile Bugün'de tek dokunuş + Geri al; haftalık yol yalnız kod gerektirenleri Sonraki
-tur'a yazar. Bugün'ün başında "Bugünkü dokunuş N (dün M)" (`daily_line`; gezinme sayılmaz).
+tur'a yazar. Bugün'deki günlük sayaç kalktı (ADR-066); kayıt haftalık öneriler için sürer.
 """
 from __future__ import annotations
 
@@ -179,27 +179,6 @@ def summary(db, days=30, work=''):
             if total else 'Sahip dokunuşu: bu dönemde kayıt yok.')
     return {'total': total, 'work_touches': work_touch, 'categories': cats, 'protected': protected,
             'rooms': sorted(rooms.values(), key=lambda r: -r['total']), 'line': line}
-
-
-def daily(db, now=None):
-    """M4: bugün ve dün (Türkiye saatiyle) sahibin iş dokunuşu; gezinme sayılmaz (S28 `work_touches`)."""
-    if not _ready(db):
-        return {'today': 0, 'yesterday': 0}
-    now = now or datetime.now(timezone.utc)
-    start = now.astimezone(TR).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
-    prev = start - timedelta(days=1)
-    sql = "SELECT COUNT(*) FROM owner_touches WHERE category!='gezinme' AND at>=? AND at<?"
-    iso = lambda t: t.isoformat(timespec='seconds')
-    return {'today': db.execute(sql, (iso(start), iso(now + timedelta(seconds=1)))).fetchone()[0],
-            'yesterday': db.execute(sql, (iso(prev), iso(start))).fetchone()[0]}
-
-
-def daily_line(db, now=None):
-    """Bugün'ün başındaki satır: "Bugünkü dokunuş N (dün M)." Hiç kayıt yoksa boş."""
-    d = daily(db, now)
-    if not (d['today'] or d['yesterday']):
-        return ''
-    return f"Bugünkü dokunuş {d['today']} (dün {d['yesterday']})."
 
 
 def progress(db, work):
