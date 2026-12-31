@@ -885,6 +885,27 @@ Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_orta_kalanlar` ve `kaynak
 
 ## Yeni karar şablonu
 ```md
+
+## ADR-071 — 2026-12-31 — Etiketi doğru anlamak ve neden konuşulduğuna bakmak
+
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 20:08–22:08).
+
+Bağlam / sorun: "#Susuzyaz" dizinin etiketiydi, Meczup kuraklık diye içerik hazırladı. Erzurum kazası için yazılan "başımız sağ olsun" 6 Şubat'a bağlandı (kartın kaydı görülmedi). Kod etiketin dört harften kısa sözünü atıyor, haberin gününe bakmıyordu.
+
+Karar:
+
+1. Etiket bütün sözleriyle aranır, bitişik yazılmış olsa da. Yalnız son üç günün haberi sayılır. İlk aramada uyan yoksa ötekine bakılır.
+2. Haberler ayrı olaylardan söz ediyorsa Meczup hangi olay için konuştuğunu açıkça söyler; belli değilse susar.
+3. Süzerken neden konuşulduğuna bakar. Dizinin, kanalın kendi tanıtımı ilgisini çekmez; gündemi meşgul eden gündelik konu hayata bağlanabiliyorsa çeker. Konu yasağı yoktur.
+4. Bilim ve teknikte bir sorun anlatılıyorsa çaresi için yapılanlar da aranır (tek açık arama, 0 token).
+5. Sahibin düzelttiği gerçek örnekler gündem isteminde durur (`karakter.ORNEKLER`). Hesap sorup sormayacağını olay belirler; bunun için kural konmadı.
+
+Açık kalan: gerçek modelin bu örneklerle nasıl yazdığı ve bitişik, küçük harfli etiketin gerçek aramada ne bulduğu denenmedi. K12 (bildirilen hatanın GitHub'a gitmesi) sahibin kararını bekliyor.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_etiket_anlama` (yeni). Tam Python takımı yerelde geçti; ekran kodu değişmediği için ekran takımı yeniden koşturulmadı.
+İlgili sonraki iş: gerçek Gemini'yle deneme, K12.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

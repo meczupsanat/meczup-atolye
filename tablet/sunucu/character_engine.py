@@ -856,7 +856,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
 
     haber = data.get('haber') if isinstance(data.get('haber'), meczup_sesi.Haber) else meczup_sesi.YOK
     son = _son_sozler(db)
-    route_info = {**route_info, 'ses': karakter.paylasim(topic, haber.metin, son) + (meczup_sesi.istem(haber) if haber.metin else ''),
+    route_info = {**route_info, 'ses': karakter.paylasim(topic, haber.metin, son) + (meczup_sesi.istem(haber, etiket=str(topic).startswith('#')) if haber.metin else ''),
                   'defter': str(data.get('konu_kurali') or '') + _ses_defteri(db, work, route_info)}
     platform_formats = [(p, _default_format(p, requested_fmt)) for p in platforms]
     # A16: önce bütün metinler (kilitsiz), sonra yazma.
@@ -2085,6 +2085,9 @@ RELEVANCE_RULE = (
     "ya da Meczup'un düşünen, kendi sesi olan bir hesap olarak söz alabileceği genel gündemden mi (bilim, teknoloji, "
     "kültür, toplum, ekonomi, düşünce)? Magazin, ünlü dedikodusu, spor skoru, tık tuzağı ve kimsenin üzerine "
     "söyleyecek sözü olmayan kısa haber 0–3; ilgiyi zorlama, süslü gerekçe uydurma. "
+    # ADR-071 (sahip, 31 Aralık 2026)
+    "Çok konuşulması tek başına değer değildir, neden konuşulduğuna bak: bir dizinin, programın, kanalın ya da markanın kendi tanıtımıysa ilgilenmezsin. "
+    "Gündemi gerçekten meşgul eden gündelik bir konu (yılbaşında burç yorumları gibi) hayatın gerçeğine bağlanabiliyorsa ilgilenebilirsin. "
 )
 
 
@@ -2613,7 +2616,7 @@ def tasari_radar_cycle(
     known = []
     for ev in ask:  # etiketin adı tek başına bir şey söylemez: Meczup süzmeden önce ne konuşulduğuna bakar
         if ev.get('platform') and not ev.get('bakildi'):
-            near = meczup_sesi.baglam(ev, fetcher=fetch_fn)
+            near = meczup_sesi.baglam(ev, fetcher=fetch_fn, now=ref)
             if near == '' and ayiklama.etiket_mi(ev):
                 filtered_count += 1  # ne olduğu bulunamadı; iki gün sonra hâlâ gündemdeyse yeniden bakılır
                 continue
@@ -2702,7 +2705,7 @@ def tasari_radar_cycle(
             break
         routed_count += 1
         signal_findings, signal_lessons, notes = 0, 0, []
-        meczup_sesi.oku(database, event_id, ev, fetcher=fetch_fn)  # önce haberin kendisi
+        meczup_sesi.oku(database, event_id, ev, fetcher=fetch_fn, now=ref)  # önce haberin kendisi
         for target_room in verdict['rooms'] or ['Tasarı']:
             if stop is not None and stop.is_set():
                 break
@@ -3204,7 +3207,7 @@ def _run_meczup_creative_pipeline(
         prompt = (
             "Meczup’un gündem paylaşımını yazıyorsun. Atölye'nin açık işleri (yalnız bilgi, bağ kurmak zorunda değilsin): "
             f"{work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
-            f"Kaynak başlık: {headline}\nKaynak URL: {url}\n" + ('' if platforms else f"Hedef platform: {platform}\n") + meczup_sesi.istem(haber) +
+            f"Kaynak başlık: {headline}\nKaynak URL: {url}\n" + ('' if platforms else f"Hedef platform: {platform}\n") + meczup_sesi.istem(haber, etiket=url.startswith('https://x.com/search')) +
             (f"{room_label} odasının notu ({agent}; haber değil, bir görüş; metne taşımak zorunda değilsin): {specialist_core}\n" if specialist_core != headline else '')
             + ses + (
                 "Meczup bu bulguyu zaten seçti; alaka puanı verme, yalnız paylaşımı hazırla.\n" if decided else
