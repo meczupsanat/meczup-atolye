@@ -1374,8 +1374,7 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             tier = 'strong' if day.get('sensitivity', 'normal') != 'normal' else 'standard'
             call = _pick_call(tier)
             # Yeri Meczup seçer (ADR-041): hesap bağlıysa bağlı yerlerden, hiç bağlı değilse hepsinden.
-            every = yayin_plani.hepsi(db)
-            target_plats = [p for p in every if p in connected_plats or p in yayin_plani.IKINCI] or every
+            target_plats = yayin_plani.kartlik(db)
             created.extend(_draft(db, {
                 'topic': day['title'],
                 'platforms': target_plats,
@@ -1401,6 +1400,8 @@ def proactive_cycle(database, *, model_call=None, model_call_by_tier=None, now=N
             preferred_order = ('X', 'Instagram', 'YouTube', 'TikTok')
             places = [p for p in preferred_order if p in enabled_connected]
             places += [p for p in yayin_plani.IKINCI if yayin_plani.acik(db, p)]
+            fit = yayin_plani.kartlik(db)  # K4
+            places = [p for p in places if p in fit] or places
             call = _pick_call('standard')
             if places:
                 created.extend(_draft(db, {

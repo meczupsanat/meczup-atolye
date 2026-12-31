@@ -204,6 +204,8 @@ class Kart(unittest.TestCase):
             db.execute("INSERT INTO research_routes(event,rooms,targets,work,platform,score,note,deep,state,tried,created,updated) VALUES('e1',"
                        "'[\"Redaktör\"]','[\"paylasim\"]','','',8,'Söz alınabilir.','Onarım uzun sürecek.','derinlesti','',?,?)",
                        (now.isoformat(), now.isoformat()))
+            for provider in ('youtube', 'tiktok'):  # K4: kart yalnız bağlı yere
+                social_accounts.save_account(db, atolye.DB.parent, provider=provider, account_id='42', label='@meczupsanat', access_token='deneme')
             ev = {'event_key': 'ev:e1', 'title': 'Deniz fenerleri onarılıyor', 'body': 'Kıyıda onarım başladı.', 'url': 'https://example.org/k', 'published': ''}
             out = character_engine._deliver_route(
                 db, ev, character_engine._route_row(db, 'e1'), posts_left=2, pitches_left=0, platform='X', now=now,

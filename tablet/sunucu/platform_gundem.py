@@ -177,10 +177,10 @@ def status_line(db, platform):
 
 def choose(db, own=''):
     """Gündem paylaşımında Meczup'un önüne konan adaylar (seçim ``yer_secimi``'nde): bu tür orada tutmadıysa sorulmaz; konunun
-    geldiği platform (``own``) her zaman adaydır ve başta gelir. Döner: (platformlar, [(platform, neden)])."""
+    geldiği platform (``own``) oraya yayımlanabiliyorsa (K4) her zaman adaydır ve başta gelir. Döner: (platformlar, [(platform, neden)])."""
     import yayin_plani
     picked, skipped = [], []
-    for platform in yayin_plani.hepsi(db):
+    for platform in yayin_plani.kartlik(db):
         if platform == own:
             picked.insert(0, platform)
         elif yayin_plani.weak(db, platform, 'gundem'):

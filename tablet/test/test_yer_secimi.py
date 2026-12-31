@@ -48,11 +48,11 @@ class Meczup:
         return {'yer_nedeni': f"{' ve '.join(self.sozler.get(konu, {}))}: sözüm oradakilere.", 'konu_turu': self.tur.get(konu, 'gündem')}
 
 
-def bagla(a, sozler, tur=None):
+def bagla(a, sozler, tur=None, hesap=('x', 'threads', 'instagram', 'youtube', 'tiktok')):
     meczup = Meczup(sozler, tur)
     a.gemini.haber = lambda _: ['paylasim']
     a.gemini.platform, a.gemini.yer = meczup.platform, meczup.yer
-    a.hesap('x', 'threads')
+    a.hesap(*hesap)
 
 
 def tara(a, *titles):
@@ -140,7 +140,7 @@ class KartDuzeni(unittest.TestCase):
         self.addCleanup(self.fx.doCleanups)
         with atolye.database() as db:
             db.execute('UPDATE character_special_days SET enabled=0')
-            for provider in ('x', 'threads'):
+            for provider in ('x', 'threads', 'instagram', 'youtube', 'tiktok'):
                 social_accounts.save_account(db, atolye.DB.parent, provider=provider, account_id='42', label='@meczupsanat',
                                              access_token='deneme', expires_in=90 * 86400)
         self.asked = []

@@ -158,6 +158,27 @@ def hepsi(db):
     return [*studio.PLATFORMS, *(p for p in IKINCI if acik(db, p))]
 
 
+def saglayici(platform):
+    import social_accounts
+    return social_accounts.PROVIDER_BY_PLATFORM.get(platform, '')
+
+
+def bagli(db):
+    """Hesabı bağlı platformlar."""
+    import social_accounts
+    if not _has(db, 'social_accounts'):
+        return []
+    return [p for p in hepsi(db) if p in IKINCI or saglayici(p) and social_accounts.resolve_account_for_room(db, saglayici(p), '')]
+
+
+def kartlik(db):
+    """K4: Meczup'un kendi paylaşım kartının adayları: Atölye'nin kendisinin yayımlayabileceği yerler. Instagram, TikTok ve YouTube yalnız video alır;
+    kartın videosu FFmpeg olan cihazda yapılır. Öyle bir yer yoksa bağlı olanlar, hiç hesap bağlı değilse hepsi (sahip elle paylaşır)."""
+    import shutil
+    own = bagli(db)
+    return [p for p in own if 'text' in NEEDS[p] or shutil.which('ffmpeg')] or own or hepsi(db)
+
+
 def _engagement(metrics):
     try:
         data = json.loads(metrics) if isinstance(metrics, str) else dict(metrics or {})
@@ -216,6 +237,7 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
     found = product(db, root, run_id, round_no)
     kind = found['kind']
     names = {p.lower(): p for p in (*studio.PLATFORMS, *IKINCI)}
+    linked = bagli(db)
     asked = [names[str(p).strip().lower()] for p in requested or [] if str(p).strip().lower() in names]
     candidates = list(dict.fromkeys(asked)) or hepsi(db)
     entries, skipped = [], []
@@ -232,6 +254,8 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
             skipped.append((platform, 'hesabı bağlı değil ya da Bağlantılar’da kapalı'))
         elif not have & set(need):
             skipped.append((platform, NEED_WORDS.get(need, 'uygun biçim yok')))
+        elif not asked and linked and platform not in linked:  # K4: adını söylerse elle paylaşmak üzere hazırlanır
+            skipped.append((platform, 'hesabı bağlı değil'))
         elif not asked and weak(db, platform, kind):
             skipped.append((platform, f'son {WEAK_WINDOW} {kind_word(kind)} gönderin orada tutmadı'))
         elif not asked and (own.get(platform) or {}).get('neden'):
