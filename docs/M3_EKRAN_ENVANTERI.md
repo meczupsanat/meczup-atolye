@@ -621,33 +621,33 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/personal-studio.js:367 | düğme | Kaynaklı ölçümlerden deney önerileri | gezinme | G10 |
 | web/personal-studio.js:368 | düğme | Kanıtlı öğrenme ve beceri önerileri | gezinme | G10 |
 | web/personal-studio.js:369 | düğme | İzinli dış okuma araçları | gezinme | G10 |
-| web/personal-studio.js:394 | düğme | «out.name» | istek | G34 |
-| web/personal-studio.js:397 | düğme | Sonucu incele · teslim v «…» | çıktı | G35 |
-| web/personal-studio.js:401 | düğme | Düzeltme kapsamını hazırla | istek | G31 |
-| web/personal-studio.js:402 | düğme | Engeli giderdim · kaldığı yerden dene | karar | G38 |
-| web/personal-studio.js:409 | düğme | Geri al | vazgeç | G39 |
-| web/personal-studio.js:415 | düğme | «label» | istek | G34 |
-| web/personal-studio.js:432 | form | Seçtiğim kaynağı içe aktar | istek | G34 |
-| web/personal-studio.js:440 | form | Seçili bülten dosyasını aktar | istek | G34 |
-| web/personal-studio.js:453 | form | Bu görsel kimliği ve referansı kaydet | istek | G34 |
-| web/personal-studio.js:471 | form | Sahne tarifini kaydet | istek | G34 |
-| web/personal-studio.js:509 | form | Modeli, tarifeyi ve bağlantıyı kaydet | bağlantı | G36 |
-| web/personal-studio.js:571 | form | Mevcut yetkilerle çalışmaya devam et | bağlantı | G36 |
-| web/personal-studio.js:580 | düğme | Bu uzak erişimi iptal et | bağlantı | G36 |
-| web/personal-studio.js:588 | form | Yalnız bu adım için süreli anahtar oluştur | bağlantı | G36 |
-| web/personal-studio.js:592 | düğme | Anahtarı kopyala | çıktı | G35 |
-| web/personal-studio.js:593 | düğme | Anahtarı aktardım | bağlantı | G36 |
-| web/personal-studio.js:617 | düğme | Beceri önerisine çevir (Onayla) | karar | G38 |
-| web/personal-studio.js:618 | düğme | Adayı reddet | karar | G38 |
-| web/personal-studio.js:625 | form | İncelenmek üzere beceri öner | istek | G34 |
-| web/personal-studio.js:635 | form | Kontrol ettiğim ses tarifesini kaydet | ayar | G37 |
-| web/personal-studio.js:643 | form | · / ( / ) | istek | G13 |
-| web/personal-studio.js:648 | düğme | Bu içeriği seçili araca gönder | istek | G34 |
-| web/personal-studio.js:649 | düğme | «out.name» | istek | G34 |
-| web/personal-studio.js:675 | form | Bu sunucunun okuma araçlarını göster | gezinme | G10 |
-| web/personal-studio.js:681 | düğme | Seçtiklerimi izin listesine kaydet | ayar | G37 |
-| web/personal-studio.js:693 | form | İzin sayfasını hazırla | bağlantı | G36 |
-| web/personal-studio.js:696 | form | Girişi tamamla | bağlantı | G36 |
+| web/personal-studio.js:397 | düğme | «out.name» | istek | G34 |
+| web/personal-studio.js:398 | düğme | Sonucu incele · teslim v «…» | çıktı | G35 |
+| web/personal-studio.js:402 | düğme | Düzeltme kapsamını hazırla | istek | G31 |
+| web/personal-studio.js:403 | düğme | Yeniden dene | karar | G38 |
+| web/personal-studio.js:410 | düğme | Geri al | vazgeç | G39 |
+| web/personal-studio.js:416 | düğme | «label» | istek | G34 |
+| web/personal-studio.js:433 | form | Seçtiğim kaynağı içe aktar | istek | G34 |
+| web/personal-studio.js:441 | form | Seçili bülten dosyasını aktar | istek | G34 |
+| web/personal-studio.js:454 | form | Bu görsel kimliği ve referansı kaydet | istek | G34 |
+| web/personal-studio.js:472 | form | Sahne tarifini kaydet | istek | G34 |
+| web/personal-studio.js:510 | form | Modeli, tarifeyi ve bağlantıyı kaydet | bağlantı | G36 |
+| web/personal-studio.js:572 | form | Mevcut yetkilerle çalışmaya devam et | bağlantı | G36 |
+| web/personal-studio.js:581 | düğme | Bu uzak erişimi iptal et | bağlantı | G36 |
+| web/personal-studio.js:589 | form | Yalnız bu adım için süreli anahtar oluştur | bağlantı | G36 |
+| web/personal-studio.js:593 | düğme | Anahtarı kopyala | çıktı | G35 |
+| web/personal-studio.js:594 | düğme | Anahtarı aktardım | bağlantı | G36 |
+| web/personal-studio.js:618 | düğme | Beceri önerisine çevir (Onayla) | karar | G38 |
+| web/personal-studio.js:619 | düğme | Adayı reddet | karar | G38 |
+| web/personal-studio.js:626 | form | İncelenmek üzere beceri öner | istek | G34 |
+| web/personal-studio.js:636 | form | Kontrol ettiğim ses tarifesini kaydet | ayar | G37 |
+| web/personal-studio.js:644 | form | · / ( / ) | istek | G13 |
+| web/personal-studio.js:649 | düğme | Bu içeriği seçili araca gönder | istek | G34 |
+| web/personal-studio.js:650 | düğme | «out.name» | istek | G34 |
+| web/personal-studio.js:676 | form | Bu sunucunun okuma araçlarını göster | gezinme | G10 |
+| web/personal-studio.js:682 | düğme | Seçtiklerimi izin listesine kaydet | ayar | G37 |
+| web/personal-studio.js:694 | form | İzin sayfasını hazırla | bağlantı | G36 |
+| web/personal-studio.js:697 | form | Girişi tamamla | bağlantı | G36 |
 | web/project-center.js:38 | düğme | İndir · «…» | çıktı | G35 |
 | web/project-center.js:50 | form | «label» | istek | G24 |
 | web/project-center.js:73 | düğme | Meczup’la bu eseri yönet | gezinme | G10 |

@@ -134,7 +134,7 @@ finally:fx.doCleanups()
   await section.getByRole('button',{name:'Onayla ve görev aç',exact:true}).first().click();
   assert.equal((await decided).status(),200);
   const jobs=(await page.evaluate(work=>api(queryPath('/api/ekip',{work})),info.work)).jobs;
-  assert.ok(jobs.some(j=>j.title.startsWith('Trend önerisi:')));
+  assert.ok(jobs.filter(j=>j.title.includes('Trend önerisi:')).length===1);
 
   // 3. Painted-Frame + Cinecode 2.5D storyboard -> 2-frame approval -> deterministic HTML preview download
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('cinecode');

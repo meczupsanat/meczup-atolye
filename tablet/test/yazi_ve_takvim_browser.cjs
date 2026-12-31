@@ -49,7 +49,7 @@ with Atolye(sosyal=True) as a:
   await page.evaluate(()=>showMeczupChat());
   const kutu=page.locator('.chat-composer textarea');await kutu.waitFor();await kutu.fill('üzerindeki yazıyı yaz bana');
   await page.locator('.chat-composer input[type=file]').setInputFiles({name:'Ekran.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')});
-  await page.getByText('Üzerinde “Merhaba Dünya” yazıyor.').first().waitFor();await shot('k8-gorsel');
+  await page.locator('.chat-transcript').getByText('Üzerinde “Merhaba Dünya” yazıyor.').first().waitFor();await shot('k8-gorsel');
   const eserler=await page.evaluate(async()=>(await api('/api/eserler')).works.length);
   assert.equal(eserler,1);
   assert.deepEqual(errors,[]);

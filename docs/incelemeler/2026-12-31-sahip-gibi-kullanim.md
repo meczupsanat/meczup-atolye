@@ -68,9 +68,13 @@ K4'e ek: Instagram'a otomatik yayın yalnız MP4 ile yapılıyor (`character_eng
 Burada gerçek Gemini, gerçek hesaplar ve MatePad (tablettekiler sahibin ekranlarından), telefon paneli, Suno, Flow ve video, gece yedeği.
 
 ## 31 Aralık 16:15–17:06 tablet görüntüleri (tablette eski sürüm; güncel dalda karşılıkları)
-1. **Çalıştırıp görüldü, açık:** Araştırma önerisi onaylanınca iki kayıt açılıyor: odanın yürüttüğü iş (`launch_chain`) ve ona bağlı olmayan bir ekip işi (`decide_pitch` → `make_job`). İkincisi asıl iş onaylandıktan sonra da "Açık" kalıyor; elle teslim formu onun penceresi.
-2. **Kodda okundu, açık:** "Cevabı yarıda kesti (çıktı sınırı doldu)" nedeninde yeniden deneme aynı sınırla yapılıyor.
-3. **Kodda okundu, açık:** Oda ekranında "Son bulgular" haber başlıklarını diziyor (`oda_karti._findings`).
-4. **Kodda okundu, açık:** "Çalışmanın durumu" penceresi iç durumu gösteriyor ("Hedef · Çalışıyor", "Son durum · Engel var", üç "Ajan taslağı · Sırada") ve engeli sahibe giderttiriyor.
+ADR-068 ile 1–4 kapandı; 5 için önlem kondu, tablette görülecek.
+
+1. **Çalıştırıp görüldü, kapandı:** Araştırma önerisi onaylanınca iki kayıt açılıyor: odanın yürüttüğü iş (`launch_chain`) ve ona bağlı olmayan bir ekip işi (`decide_pitch` → `make_job`). İkincisi asıl iş onaylandıktan sonra da "Açık" kalıyor; elle teslim formu onun penceresi.
+2. **Çalıştırıp görüldü, kapandı:** "Cevabı yarıda kesti (çıktı sınırı doldu)" nedeninde yeniden deneme aynı sınırla yapılıyor.
+3. **Kapandı:** Oda ekranında "Son bulgular" haber başlıklarını diziyor (`oda_karti._findings`).
+4. **Kapandı:** "Çalışmanın durumu" penceresi iç durumu gösteriyor ("Hedef · Çalışıyor", "Son durum · Engel var", üç "Ajan taslağı · Sırada") ve engeli sahibe giderttiriyor.
 5. **Burada üretilemedi:** Alttaki Meczup kutusunun yazısı tablette kutunun dışına taşıyor.
 6. Bugün'ün tarihi eski günde kalıyor: bu dalda düzeltildi (orta 11), kurulum bekler.
+7. **Çalıştırıp görüldü, kapandı:** "Yeniden dene"nin ilk denemesi ücretsiz modelde de "Bu istek belirsiz. Yeni ücretli işlem başlatılmadı" diye boşa gidiyordu; kendiliğinden denemede bu 10 dakikalık bekleme demekti.
+8. **Üretilemedi:** çalışan ajana (Araştırmacı) dokununca kartının açılmadığı bildirildi; güncel kodda, test.3 ve test.4'te açıldı. Sahip kendi hatası olabileceğini söyledi, izlenir.

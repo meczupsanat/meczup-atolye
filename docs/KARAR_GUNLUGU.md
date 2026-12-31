@@ -836,7 +836,23 @@ Karar:
 5. Eser planla birlikte açıldığı için, plan sürerken söylenen ad saklanır ve eser o adla açılır.
 Risk ve bedeli: "şarkının adını … yap" modele kalır; gerçek Gemini'yle denenmedi.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_eser_adi` (yeni), `test_s12_tasarim`, `test_l6_eser_yapismasi`, `s25a_oda_secimi` ve `duran_is` ekran denemeleri. Yerelde bütün Python ve 78 ekran denemesi geçti; tablet ve GitHub takımı denenmedi.
-İlgili sonraki iş: 31 Aralık tablet görüntülerinden çıkanlar (`docs/incelemeler/2026-12-31-sahip-gibi-kullanim.md`).
+İlgili sonraki iş: ADR-068.
+
+## ADR-068 — 2026-12-31 — Takılan iş kendisi sürer; ücretli model yokken beklenmez
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 18:04 ve 18:06: "Ücretli model bağlı değilse orayı zorlamasın, beklemesin. Ücretsiz ile çalışsın"; "düzeni bozmayalım").
+Bağlam / sorun: Tablette araştırma işi durdu, sahibe elle teslim formu ve "Engeli giderdim" düğmesi kaldı.
+Karar:
+1. Onaylanan öneri tek iş açar (`oneri_baslat`); masa, telefon ve bölüm panelinde aynı. İş başlayamazsa öneri yeniden karar bekler. Eskiden kalan el değmemiş kopyalar açılışta "Geri alındı" olur, silinmez (`source_research.kopyalari_kapat`).
+2. Çıktı sınırına takılan iş cevabı 32.768 token sınırıyla bir kez kendiliğinden yeniden istenir; ücretsiz modelde 0 $, ücretlide bütçe içinde. Bütçe yetmezse ilk neden söylenir. Sohbet ve plan kendi sınırlarını korur.
+3. "Yeniden dene" ve kendiliğinden deneme, "pending" kalmış adımın belirsiz istek kaydını da temizler; ilk deneme boşa gitmez.
+4. Ücretli anahtar yokken Pro ve Danışman hiçbir yoldan istenmez, ücretsiz karşılığı kullanılır (`ucretsiz_karsilik`). Ücretli düzen duruyor; anahtar bağlanınca kendiliğinden geri gelir. Kitap metni kuralı değişmedi: ücretsiz modele gitmez, o iş bekler.
+5. Oda ekranında haber başlıkları ("Son bulgular") yok; duran iş oda ve ajan kartında "Durdu" yazar.
+6. "Çalışmanın durumu": iş, durduğu yer, biten adım sayısı, neden, "Yeniden dene", "İptal et". Bilgisayar istasyonu, onay ve düzeltme yolları duruyor; "Duraklat" kalktı.
+7. Alttaki Meczup kutusu taşan yazıyı kendisi keser. Tabletteki taşma burada üretilemedi; tablette görülecek.
+Risk ve bedeli: Kesilen her cevap bir ek ücretsiz istek harcar.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_oneri_tek_is` (yeni), `test_t2_yarim_metin`, `test_m1_hydrogen_hata`, `test_l20_oda`, `t8_tablet_ekrani` ekran denemesi. Yerelde bütün Python ve 78 ekran denemesi koştu; eski davranışı bekleyen iki Python, üç ekran denemesi uyarlanıp yeniden geçti. Gerçek Gemini, tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: kalan orta bulgular (1, 3 takvim dışı, 4, 5, 7, 9, 10, 12, 13).
 
 ## Yeni karar şablonu
 ```md

@@ -126,9 +126,11 @@ class EmptyAnswerTests(unittest.TestCase):
         self.enterContext(patch.multiple(atolye, DB=Path(data) / 'atolye.sqlite3', GEMINI_CATALOG=None))
         atolye.initialize()
         with patch.object(atolye, 'API_KEY', 'ucretsiz'), patch.object(atolye, 'API_KEY_PAID', ''), \
-                patch.object(atolye, 'gemini_request', side_effect=[thinking_only]):
+                patch.object(atolye, 'gemini_request', return_value=thinking_only) as istek:
             with self.assertRaisesRegex(RuntimeError, 'düşünmeye ayrılan pay doldu'):
                 atolye.ask_gemini(model_usage.HYDROGEN, 'İstem')
+        self.assertEqual([c.args[2]['generationConfig']['maxOutputTokens'] for c in istek.call_args_list],
+                         [model_usage.OUTPUT_LIMIT, atolye.GENIS_SINIR])  # ADR-068: geniş sınırla bir kez daha
 
 
 if __name__ == '__main__':

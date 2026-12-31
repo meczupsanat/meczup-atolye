@@ -625,7 +625,7 @@ function trendRadarPane(work,container){
    card.append(element('p','Kaynak ne diyor: '+pitch.source_says),element('p','Yorum: '+pitch.commentary),
     element('p','Öneri ('+pitch.recommendation+'): A: '+pitch.option_a+' | B: '+pitch.option_b));
    if(pitch.state==='pending')card.append(
-    studioButton('Onayla ve görev aç',async()=>{await api('/api/trend-radar-islem',{work:work.id,id:pitch.id,action:'decide',decision:'approved',create_job:true,confirmed:true});await load();}),
+    studioButton('Onayla ve görev aç',async()=>{await api('/api/trend-radar-islem',{work:work.id,id:pitch.id,action:'decide',decision:'approved',create_job:true,confirmed:true,launch_chain:true});await load();}),
     studioButton('Sonraya bırak',async()=>{await api('/api/trend-radar-islem',{work:work.id,id:pitch.id,action:'decide',decision:'deferred'});await load();}),
     studioButton('Reddet',async()=>{await api('/api/trend-radar-islem',{work:work.id,id:pitch.id,action:'decide',decision:'rejected'});await load();})
    );

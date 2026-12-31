@@ -50,18 +50,13 @@ class RoomCardTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 oda_karti.card(self.db, *args)
 
-    def test_record_and_findings_come_from_existing_tables(self):
+    def test_record_comes_from_the_ledger(self):
         for outcome in ('clean', 'fixed', 'revised'):
             trust_system.record(self.db, domain='job', subject_kind='company_job', subject_id=outcome, outcome=outcome,
                                 room='finance', agent='Makro Analist')
         self.assertEqual(oda_karti.card(self.db, 'finance')['record'], '2 iş onaylandı, 1 tanesi düzeltmesiz.')
         self.assertEqual(oda_karti.card(self.db, 'finance', 'Strateji Araştırmacısı')['record'], '')
-        self.db.executescript('''CREATE TABLE source_events(id TEXT,title TEXT,url TEXT,publisher TEXT);
-            CREATE TABLE research_routes(event TEXT,rooms TEXT,note TEXT,deep TEXT,created TEXT);''')
-        for i, rooms in enumerate((['finance'], ['Müzisyen'], ['finance', 'Tasarı'])):
-            self.db.execute('INSERT INTO source_events VALUES(?,?,?,?)', (str(i), f'Haber {i}', 'https://example.org/%d' % i, 'Yayın'))
-            self.db.execute('INSERT INTO research_routes VALUES(?,?,?,?,?)', (str(i), json.dumps(rooms), 'not', '', f'2026-12-2{i}'))
-        self.assertEqual([f['title'] for f in oda_karti.card(self.db, 'finance')['findings']], ['Haber 2', 'Haber 0'])
+        self.assertNotIn('findings', oda_karti.card(self.db, 'finance'))  # ADR-068: haber başlıkları oda ekranında dizilmez
 
 
 if __name__ == '__main__':

@@ -11,7 +11,7 @@
    "Takvimdeki paylaşımın onayını geri alabiliyorsun; “kısalt”, “yarın akşam 9’a al” demen de yetiyor. Metni kaybolmuyor.",
    "“Yarın akşam 8’de paylaş” deyince o saate koyuyor; paylaşım çıkınca ya da çıkmayınca Meczup sohbette söylüyor.",
    "Sohbete eklediğin görseli Meczup görüyor; üzerindeki yazıyı sorabilirsin.",
-   "Model cevap vermezken yazdığın söz cevapsız kalmıyor; model gelince Meczup dönüyor.",
+   "Model cevap vermezken yazdığın söz cevapsız kalmıyor; ücretli model yokken işler beklemeden ücretsizle yürüyor.",
    "Bekleyen öneriler araya yeni haber girince kaybolmuyor.",
    "İşlerin adıyla değil konusuyla aranıyor; Vikipedi ve akademik arşivlere de bakılıyor."
   ],

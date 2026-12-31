@@ -86,13 +86,15 @@ def reason_text(error):
 
 
 def _clear_requests(db, run):
-    """Bloke adımların "belirsiz" ücretli istek kaydı silinir; aksi halde aynı adım yeniden çalışmaz."""
+    """Duran adımların "belirsiz" istek kaydı silinir; aksi halde aynı adım yeniden çalışmaz. ADR-068: iş ilk düşüşte durur ama adımı "pending"
+    kalır; yalnız "blocked" adıma bakınca ilk yeniden deneme "Bu istek belirsiz. Yeni ücretli işlem başlatılmadı" diye boşa gidiyordu."""
     import hashlib
     if not _has(db, 'paid_requests'):
         return
-    for op in db.execute("SELECT ordinal,generation FROM personal_tool_operations WHERE run=? AND state='blocked'", (run,)):
+    for op in db.execute("SELECT ordinal,generation FROM personal_tool_operations WHERE run=? AND (state='blocked' OR state='pending' AND attempt>0)", (run,)):
         rid = hashlib.sha256((run + ':' + str(op['ordinal']) + ':' + str(op['generation'])).encode()).hexdigest()[:32]
         db.execute("DELETE FROM paid_requests WHERE id=? AND state='Belirsiz'", (rid,))
+    db.execute("UPDATE personal_tool_operations SET attempt=0 WHERE run=? AND state='pending'", (run,))
 
 
 def _blocked(db):

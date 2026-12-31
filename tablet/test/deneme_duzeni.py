@@ -267,12 +267,13 @@ class FakeGemini:
                 if wish:
                     text += f'\n⟦istek|{wish}⟧'
                 finish = 'STOP'
-                if outer.dusunce is not None:
-                    left = max(0, ((body.get('generationConfig') or {}).get('maxOutputTokens') or 65536) - outer.dusunce) * 4  # 4 harf ~ 1 token
+                dusunce = outer.dusunce(prompt) if callable(outer.dusunce) else outer.dusunce
+                if dusunce is not None:
+                    left = max(0, ((body.get('generationConfig') or {}).get('maxOutputTokens') or 65536) - dusunce) * 4  # 4 harf ~ 1 token
                     text, finish = text[:left], 'MAX_TOKENS' if len(text) > left else 'STOP'
                 data = json.dumps({'candidates': [{'content': {'parts': [{'text': text}]}, 'finishReason': finish}],
                                    'usageMetadata': {'promptTokenCount': len(prompt) // 4,
-                                                     'candidatesTokenCount': len(text) // 4, 'thoughtsTokenCount': outer.dusunce or 0,
+                                                     'candidatesTokenCount': len(text) // 4, 'thoughtsTokenCount': dusunce or 0,
                                                      'totalTokenCount': (len(prompt) + len(text)) // 4}})
                 self._send(200, (f'data: {data}\n\n' if action.startswith('stream') else data).encode())
 

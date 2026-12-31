@@ -1270,7 +1270,7 @@ function selectAgent(name, selected) {
   }).catch(() => {});
 }
 
-// L20 (Ö25): oda ekranı odanın işini, elindeki işi ve Araştırmacı'nın odaya verdiği son bulguları söyler.
+// L20 (Ö25): oda ekranı odanın işini ve elindeki işi söyler.
 async function renderRoomAbout(key) {
   const box = byId('room-about');
   // Açıklamanın yeri sabittir: cevap beklenirken kalkıp geri gelirse harita her oda değişiminde zıplar.
@@ -1282,18 +1282,6 @@ async function renderRoomAbout(key) {
   if (selectedRoom !== key) return;
   const lines = [element('p', card.work + (card.record ? ' ' + card.record : ''), 'room-does')];
   if (card.active.length) lines.push(element('p', 'Sürüyor: ' + card.active.map(job => job.title + ' (' + job.agent + ' · ' + job.state + ')').join(' · ')));
-  if (card.findings.length) {
-    const found = element('p', 'Son bulgular: ');
-    card.findings.forEach((item, index) => {
-      if (index) found.append(' · ');
-      const text = item.title + (item.publisher ? ' (' + item.publisher + ')' : '');
-      const link = element(item.url.startsWith('https://') ? 'a' : 'span', text);
-      if (link.tagName === 'A') { link.href = item.url; link.target = '_blank'; link.rel = 'noopener'; }
-      if (item.note) link.title = item.note;
-      found.append(link);
-    });
-    lines.push(found);
-  }
   box.replaceChildren(...lines);
   box.hidden = false;
 }

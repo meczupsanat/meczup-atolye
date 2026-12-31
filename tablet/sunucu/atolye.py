@@ -2532,12 +2532,20 @@ def kick_flow_polish():
     threading.Thread(target=run, daemon=True, name='flow-istem').start()
 
 
+def ucretsiz_karsilik(model, dosyali=False):
+    """ADR-068: ücretli anahtar yokken Pro ve Danışman istenmez; iş onu beklemeden ücretsiz modelle yürür. Anahtar bağlanınca model olduğu gibi kalır."""
+    if API_KEY_PAID or not model_catalog.paid_only(model):
+        return model
+    return (None if dosyali else free_agent_model()) or resolve_live_gemini_tier('standard') or model
+
+
 def ask_gemini(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None,media_parts=None,maximum_approved=None,
                sohbet=False):
     """Gemini çağrısı. C6: istemde kitabın metni varsa ücretsiz modele gitmez. Eserin işi durur (nedeni söylenir);
     sohbet, plan, özet gibi esere bağlı olmayan çağrı sürer, yalnız kitabın dizeleri istemden çıkar (Meczup'un ya da
     odanın ücretli payı açıksa olduğu gibi ücretli anahtarla gider). S27: model "yok" (HTTP 404) dönerse aynı rolün sıradaki modeline kendiliğinden
     geçilir (en çok 3 kez), amaç satırına ve Bugün bildirimine tek satır düşer."""
+    model = ucretsiz_karsilik(model, bool(media_parts))
     if (not work or sohbet) and not (API_KEY_PAID and getattr(PAY_SCOPE, 'name', None)):
         with database() as db:
             prompt = kitap_metni.gizle(db, prompt)
@@ -2645,6 +2653,11 @@ def _ask_gemini_routed(model, prompt, work='', subject='', purpose='Gemini', *, 
 
 GEMINI_OUTPUT = threading.local()
 MECZUP_CHAT_OUTPUT = 8192
+GENIS_SINIR = model_usage.OUTPUT_LIMIT * 4
+
+
+class GeminiKesik(RuntimeError):
+    """Cevap çıktı sınırına sığmadı (düşünme payı dahil)."""
 
 
 @contextmanager
@@ -2660,7 +2673,7 @@ def gemini_output_limit(tokens):
 
 
 def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, required_cap=None, media_parts=None,
-                     maximum_approved=None, free_tier=False, key=None):
+                     maximum_approved=None, free_tier=False, key=None, genis=False):
     allowed = gemini_key_for(model, work, prompt)
     if free_tier and allowed != API_KEY:
         raise RuntimeError(kitap_metni.YOK_KANAL)  # ekran çevirisi ücretli kanala düşmez
@@ -2676,7 +2689,7 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         raise ValueError('Onaylanan model bütçesi değişti. Yeniden önizle.')
     # L5 (Ö46): ücretsiz anahtarla (faturasız proje) yapılan çağrı 0 $ yazılır; ücretli tarifeyle bütçeye girmez.
     free_tier = (free_tier or (key == API_KEY and key != API_KEY_PAID)) and not FREE_KEY_BILLED
-    limit = getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT
+    limit = GENIS_SINIR if genis else getattr(GEMINI_OUTPUT, 'limit', None) or model_usage.OUTPUT_LIMIT
     if free_tier:
         maximum = 0  # ücretsiz katman: ücret doğmaz, sayım için ayrı bir gidiş-dönüş yapılmaz
     elif cap != 0 and model_usage.is_priced(model) and not media_parts:
@@ -2698,8 +2711,17 @@ def _ask_gemini_once(model, prompt, work='', subject='', purpose='Gemini', *, re
         raise ValueError('Gerçek medya token rezervasyonu önizlemedeki sınırı aşıyor veya doğrulanamadı.')
     try:
         return _generate(model, contents, key, work, subject, purpose, maximum, required_cap, free_tier, limit)
+    except GeminiKesik as kesik:
+        if genis or getattr(GEMINI_OUTPUT, 'limit', None):
+            raise
+        try:  # ADR-068: aynı sınırla yeniden denemek yine kesilir; geniş sınırla bir kez, ücretsiz modelde de
+            return _ask_gemini_once(model, prompt, work, subject, (purpose + ' · geniş sınır')[:120], required_cap=required_cap,
+                                    media_parts=media_parts, maximum_approved=maximum_approved, free_tier=free_tier, key=key, genis=True)
+        except (ValueError, model_usage.BudgetExceeded):  # onaylanan ya da kalan bütçe ikinci çağrıya yetmiyor
+            raise kesik from None
     except model_usage.BudgetExceeded:
-        ask_overage()
+        if not genis:
+            ask_overage()
         raise
 
 
@@ -2758,11 +2780,11 @@ def _generate(model, contents, key, work, subject, purpose, maximum, required_ca
         finish = str((candidates[0] if candidates else {}).get('finishReason') or '')
         if answer and finish == 'MAX_TOKENS' and not getattr(GEMINI_OUTPUT, 'limit', None):
             # Oda işi ya da paylaşım: yarım yazı bitmiş gibi teslim edilmez. (Sohbet ve taranmış sayfa kendi sınırını verir, eldeki kalır.)
-            raise RuntimeError('Gemini cevabı yarıda kesti (çıktı sınırı doldu).')
+            raise GeminiKesik('Gemini cevabı yarıda kesti (çıktı sınırı doldu).')
         if answer:
             return answer
         if finish == 'MAX_TOKENS':
-            raise RuntimeError('Gemini cevabı yazmadan sınıra takıldı (düşünmeye ayrılan pay doldu).')
+            raise GeminiKesik('Gemini cevabı yazmadan sınıra takıldı (düşünmeye ayrılan pay doldu).')
         if finish in ('SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION'):
             raise RuntimeError('Gemini bu mesaja güvenlik süzgeci nedeniyle cevap vermedi.')
         raise RuntimeError('Gemini boş cevap döndürdü.')
@@ -3639,7 +3661,7 @@ class Handler(BaseHTTPRequestHandler):
                         'gemini_remembered':GEMINI_REMEMBERED, 'free_limit_active':model_usage.free_limit_active(db),
                         'default_model':'auto' if API_KEY else '', 'gemini_paid':bool(API_KEY_PAID),
                         'paid_only_models':sorted(m for m in gemini_model_options().values() if model_catalog.paid_only(m)),
-                        'auto_models':{'chat':meczup_chat_model(),'work':live_default_gemini_model(prefer_pro=True)} if API_KEY else {},
+                        'auto_models':{'chat':meczup_chat_model(),'work':ucretsiz_karsilik(live_default_gemini_model(prefer_pro=True))} if API_KEY else {},
                         'chat_costs':{m:model_usage.estimate(m,6000,1600) for m in gemini_model_options().values()
                                       if model_usage.is_priced(m)} if API_KEY else {},
                         'budget':_budget_brief(db),
@@ -4535,7 +4557,7 @@ class Handler(BaseHTTPRequestHandler):
                     chosen=meczup_intent.verify_items(db,data.get('conversation'),data.get('items'))
                     note=meczup_intent.replace_note(meczup_intent.launched_rows(db,chosen))
                 draft,used='',''
-                pro_model=live_default_gemini_model(prefer_pro=True) if API_KEY else ''
+                pro_model=ucretsiz_karsilik(live_default_gemini_model(prefer_pro=True)) if API_KEY else ''
                 if pro_model:
                     try:
                         draft=str(ask_gemini(pro_model,meczup_intent.compile_prompt(chosen),
@@ -4546,7 +4568,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not draft:
                     draft=meczup_intent.joined(chosen)
                 return {'draft':draft,'model':used,'note':note,'count':len(chosen),
-                        'method':'Pro ile derlendi' if used else 'Model bağlı değil · parçalar sırayla birleştirildi'}
+                        'method':('Pro ile derlendi' if model_catalog.paid_only(used) else 'Ücretsiz modelle derlendi') if used else 'Model bağlı değil · parçalar sırayla birleştirildi'}
             if action=='chat_convert':
                 with database() as db:
                     plan=meczup_intent.prepare_convert(db,data.get('conversation'),data.get('items'),
@@ -4906,27 +4928,16 @@ class Handler(BaseHTTPRequestHandler):
                 if dec_val=='approve':dec_val='approved'
                 if dec_val=='reject':dec_val='rejected'
                 if dec_val=='defer':dec_val='deferred'
+                launch=dec_val=='approved' and data.get('launch_chain',True) is not False
                 with database() as db:
                     pitch_row=source_research.get_pitch(db,studio.field(data,'id',32))
                     if not pitch_row:raise ValueError('Araştırma önerisi bulunamadı.')
                     decided=source_research.decide_pitch(db,{
                         'work':pitch_row['work'],'id':pitch_row['id'],'decision':dec_val,
                         'note':studio.field(data,'note',500,False),
-                        'create_job':(dec_val=='approved'),'confirmed':True,
+                        'create_job':(dec_val=='approved'),'confirmed':True,'launch_chain':launch,
                     })
-                chain_started=None
-                if dec_val=='approved' and data.get('launch_chain',True) is not False:
-                    urls=', '.join(decided.get('source_urls') or [])
-                    brief=f"{decided['title']}\n\nKaynak: {decided['source_says']}\n\nÖneri: {decided['commentary']}\n\nİlk çalışma: {decided['option_a']}"+(f"\nBağlantılar: {urls}" if urls else '')
-                    chain_started=atelier_hierarchy.launch_chain(
-                        database,asset_root(),{
-                            'work':decided['work'],'route':'room','room':decided['room'],
-                            'agent':decided['agent'],'title':decided['title'][:90],
-                            'instruction':brief[:3900],'brief':brief[:3900],
-                            'request_id':studio.identifier(),
-                        },
-                        api_key=API_KEY,default_gemini_model=pro_model,
-                        model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+                chain_started=oneri_baslat(decided,pro_model) if launch else None
                 return {**decided,'launched_chain':chain_started}
             with database() as db:
                 if kind=='character_post':
@@ -5011,18 +5022,7 @@ class Handler(BaseHTTPRequestHandler):
                     decided=source_research.decide_pitch(db,data)
                 chain_started=None
                 if decided.get('state')=='approved' and data.get('launch_chain') is True:
-                    pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
-                    urls=', '.join(decided.get('source_urls') or [])
-                    brief=f"{decided['title']}\n\nKaynak: {decided['source_says']}\n\nÖneri: {decided['commentary']}\n\nİlk çalışma: {decided['option_a']}"+(f"\nBağlantılar: {urls}" if urls else '')
-                    chain_started=atelier_hierarchy.launch_chain(
-                        database,asset_root(),{
-                            'work':decided['work'],'route':'room','room':decided['room'],
-                            'agent':decided['agent'],'title':decided['title'][:90],
-                            'instruction':brief[:3900],'brief':brief[:3900],
-                            'request_id':studio.identifier(),
-                        },
-                        api_key=API_KEY,default_gemini_model=pro_model,
-                        model_resolver=choose_zero_token_stage_model,wake_event=WAKE)
+                    chain_started=oneri_baslat(decided,live_default_gemini_model(prefer_pro=True) if API_KEY else '')
                 return {**decided,**({'launched_chain':chain_started} if chain_started else {})}
             with database() as db:
                 if action=='finding':return source_research.record_finding(db,data)
@@ -7285,6 +7285,22 @@ def _mp4_istasyonu_islem(data):
             raise ValueError('Geçerli bir istasyon işlemi seç.')
         WAKE.set()
         return mp4_station.status(db, station_addresses())
+
+
+def oneri_baslat(decided, pro_model):
+    """ADR-068: onaylanan öneri tek iş açar, onu oda yürütür. Başlayamazsa öneri yeniden kararını bekler; sahipsiz iş kalmaz."""
+    urls = ', '.join(decided.get('source_urls') or [])
+    brief = (f"{decided['title']}\n\nKaynak: {decided['source_says']}\n\nÖneri: {decided['commentary']}\n\n"
+             f"İlk çalışma: {decided['option_a']}" + (f'\nBağlantılar: {urls}' if urls else ''))[:3900]
+    try:
+        return atelier_hierarchy.launch_chain(
+            database, asset_root(), {'work': decided['work'], 'route': 'room', 'room': decided['room'], 'agent': decided['agent'],
+                                     'title': decided['title'][:90], 'instruction': brief, 'brief': brief, 'request_id': studio.identifier()},
+            api_key=API_KEY, default_gemini_model=pro_model, model_resolver=choose_zero_token_stage_model, wake_event=WAKE)
+    except Exception:
+        with database() as db:
+            db.execute("UPDATE trend_project_pitches SET state='pending',decided='' WHERE id=?", (decided['id'],))
+        raise
 
 
 def advisor_call():

@@ -284,7 +284,13 @@ class MessageToInstructionTests(unittest.TestCase):
         local = self.act('chat_compile', conversation='meczup', items=items)
         self.assertEqual(local['draft'], 'Eşik kapağı gece geçsin.\n\nyüz görünmesin')
         self.assertEqual(local['count'], 2)
-        with patch.object(atolye, 'API_KEY', 'test-key'), \
+        with patch.object(atolye, 'API_KEY', 'test-key'), patch.object(atolye, 'API_KEY_PAID', ''), \
+                patch.object(atolye, 'live_default_gemini_model', return_value='gemini-3.1-pro-preview'), \
+                patch.object(atolye, 'ask_gemini', return_value='Derlendi.') as ask:
+            free = self.act('chat_compile', conversation='meczup', items=items)
+        self.assertEqual(free['method'], 'Ücretsiz modelle derlendi')  # ADR-068: ücretli anahtar yokken Pro istenmez
+        self.assertNotIn('pro', ask.call_args.args[0])
+        with patch.object(atolye, 'API_KEY', 'test-key'), patch.object(atolye, 'API_KEY_PAID', 'ucretli'), \
                 patch.object(atolye, 'live_default_gemini_model', return_value='gemini-3.1-pro-preview'), \
                 patch.object(atolye, 'ask_gemini', return_value='Eşik için gece geçen, yüzü görünmeyen bir kapak hazırla.') as ask:
             pro = self.act('chat_compile', conversation='meczup', items=items)

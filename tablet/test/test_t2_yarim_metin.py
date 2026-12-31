@@ -27,7 +27,7 @@ class YarimMetin(unittest.TestCase):
 
     def test_yine_de_sigmayan_yazi_bitmis_gibi_teslim_edilmez(self):
         with Atolye() as a:
-            a.gemini.dusunce, a.gemini.metin = 8000, lambda _: YAZI
+            a.gemini.dusunce, a.gemini.metin = lambda p: 32576 if "ajanısın" in p[:400] else 0, lambda _: YAZI  # geniş sınıra da sığmaz (ADR-068)
             a.ver('Kuş evleri üzerine kısa bir yazı yaz', 1)
             self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM personal_runs WHERE state='blocked'"), 30))
             self.assertEqual(a.sonuc_sayisi(), 0)
