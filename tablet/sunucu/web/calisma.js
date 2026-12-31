@@ -1347,7 +1347,7 @@ function publicationWeek(entries, state, pick) {
   const grid = element('div', '', 'yayin-gunler');
   for (let i = 0; i < 7; i++) {
     const date = shift(state.week, i), key = date.getTime();
-    const items = entries.filter(item => day(item.due).getTime() === key);
+    const items = entries.filter(item => day(item.due).getTime() === key && !['İptal edildi','Düzenlendi'].includes(item.status));
     const cell = element('button', '', 'yayin-gun' + (key === day(Date.now()).getTime() ? ' is-today' : ''));
     cell.type = 'button';
     cell.setAttribute('aria-pressed', String(state.day === key));
@@ -1541,7 +1541,7 @@ async function showPublication(draft = {}, selectedId = '') {
       const account = connected?.id === item.account ? (connected.label || connected.handle || connected.title) : item.account;
       card.append(element('strong', item.title),
         element('p', item.platform + ' · ' + account + ' · ' + publicationModes[item.mode]),
-        element('p', studioDate(item.due) + ' · ' + item.status));
+        element('p', studioDate(item.due) + ' · ' + (/^Onayını geri aldın/.test(item.result || '') ? 'Onayı geri alındı' : item.status)));
       if (item.body !== previousBody) card.append(element('p', item.body));
       else card.append(element('p', 'Metin üsttekiyle aynı.', 'sub'));
       previousBody = item.body;

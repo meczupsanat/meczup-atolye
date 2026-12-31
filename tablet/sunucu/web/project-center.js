@@ -107,6 +107,12 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   let [next,statusCard]=topCards(hub,team,episode,episodeStatus);
   panel.append(next,statusCard);
 
+  // K5: biten işin yazısı eserinde okunur; en yenisi açık durur.
+  if(hub.yazilar.length){
+    const texts=element('section','','work-texts');texts.dataset.workTexts='true';texts.append(element('h3','Yazılar'));
+    hub.yazilar.forEach((item,i)=>{const one=companyDetails(item.ad+' · '+studioDate(item.created)+' · '+item.durum);one.open=!i;one.append(meczupMarkdown(item.metin));texts.append(one);});
+    panel.append(texts);
+  }
   // 3. Dosyalar
   const files=companyDetails('Dosyalar');files.open=true;
   const search=projectInput();search.setAttribute('aria-label','Dosya ara');search.placeholder='Dosya adı ara';
@@ -114,7 +120,7 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   // Atölye'nin iç dosyaları (ajan taslağı, oda denetimi, çalışma kaydı) sahibin dosyalarıyla karışmaz.
   const visible=hub.files.filter(file=>!file.internal);
   files.append(...(visible.length>4?[search]:[]),fileList);
-  if(!visible.length)fileList.append(element('p','Henüz dosya yok. Aşağıdan ekle ya da Meczup’la sohbete bırak.','sub'));
+  if(!visible.length)fileList.append(element('p',hub.yazilar.length?'Ek dosya yok. Aşağıdan ekleyebilirsin.':'Henüz dosya yok. Aşağıdan ekle ya da Meczup’la sohbete bırak.','sub'));
   for(const file of visible) {
     const card=element('article','','studio-record');card.dataset.search=file.name.toLocaleLowerCase('tr');
     const size=file.size>1048576?(file.size/1048576).toLocaleString(ekranYereli(),{maximumFractionDigits:1})+' MB':Math.ceil(file.size/1024)+' KB';

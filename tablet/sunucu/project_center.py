@@ -368,6 +368,15 @@ def comment(db,data,root):
             'review_type':'WebM zaman kodlu insan gözlemi' if archived else 'Dosya yorumu'}
 
 
+def _yazilar(db,work):
+    """K5: Meczup'un bu eser için getirdiği sonuçların metni (silinen iş hariç); sohbette aramaya gerek kalmaz."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='chain_results'").fetchone():return []
+    import anlama
+    rows=db.execute("""SELECT r.run,r.text,r.created,c.state FROM chain_results r JOIN hierarchy_chains c ON c.run=r.run AND c.revision_round=r.round
+        WHERE c.work=? AND c.state!='removed' AND r.text!='' ORDER BY r.created DESC LIMIT 12""",(work,)).fetchall()
+    return [{'run':r['run'],'ad':anlama.is_adi(db,r['run']),'metin':r['text'],'created':r['created'],'durum':'onayladın' if r['state']=='approved' else 'kararını bekliyor' if r['state']=='awaiting_owner_approval' else 'üzerinde çalışılıyor'} for r in rows]
+
+
 def hub(db,work,root):
     import work_reporting, bilgi_kasasi
     record=dict(studio.work_row(db,work));files=studio.rows(db.execute('SELECT a.*,l.role,l.rights,l.notes FROM assets a LEFT JOIN file_labels l ON l.asset=a.id WHERE a.work=? ORDER BY a.created DESC',(work,)))
@@ -387,7 +396,7 @@ def hub(db,work,root):
     for doc in documents:doc['files']=json.loads(doc['files']);doc['source']=json.loads(doc['source'])
     jobs=studio.rows(db.execute('SELECT * FROM company_jobs WHERE work=? ORDER BY created DESC',(work,)))
     pending=next((j for j in jobs if j['state'] in ('Onay bekliyor','Açık','Düzeltme istendi')),None)
-    return {'transcriptions':studio.rows(db.execute('SELECT id,state,model,error,raw_asset,result,created FROM audio_adapter_requests WHERE work=? ORDER BY created DESC',(work,))),
+    return {'yazilar':_yazilar(db,work),'transcriptions':studio.rows(db.execute('SELECT id,state,model,error,raw_asset,result,created FROM audio_adapter_requests WHERE work=? ORDER BY created DESC',(work,))),
             'measurements':work_reporting.measurements(db,work),'profile_versions':studio.rows(db.execute('SELECT * FROM project_profile_versions WHERE work=? ORDER BY version DESC',(work,))),'work':record,'files':files,'documents':documents,'comments':studio.rows(db.execute('SELECT * FROM asset_comments WHERE work=? ORDER BY created DESC',(work,))),
             'jobs':jobs,'profile':dict(db.execute('SELECT * FROM project_profiles WHERE work=?',(work,)).fetchone() or {}),
             'sharing':studio.rows(db.execute('SELECT id,purpose,expires,revoked FROM sharing_receipts WHERE work=?',(work,))),
