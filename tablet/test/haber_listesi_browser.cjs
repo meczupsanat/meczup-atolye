@@ -34,7 +34,7 @@ with Atolye(ag=True) as a:
   temiz('Bugün',await page.locator('.today-brief').innerText());  // karta dönüşen haber kart olarak durur
   await page.evaluate(()=>showStudioRoutines());await page.locator('.rutin-listesi').waitFor();
   const rutin=await page.locator('#desk-content').innerText();temiz('Rutinler',rutin);
-  await page.evaluate(()=>showRoomResource('analysis'));
+  await page.evaluate(()=>showAgenda());
   await page.waitForFunction(()=>!/Yükleniyor/.test(document.getElementById('resource-status').textContent));
   temiz('Gündem ve Fırsatlar',await page.locator('#room-resource').evaluate(n=>n.textContent));
   assert.deepEqual(sonuc,{'Bugün':[],'Rutinler':[],'Gündem ve Fırsatlar':[]});

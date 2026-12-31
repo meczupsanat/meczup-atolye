@@ -787,7 +787,16 @@ Bağlam / sorun: Yönetim, Eserler'in, Yayın takvimi'nin, Bugün'ün ve Gelişi
 Karar: Ekran ve düğmesi kalktı. Yalnız orada duranlar taşındı: kanalın son 28 günü ve Kabul sihirbazı bölümü (rapor, hata taslakları, baştan başla) Gelişim'e; sonucu gelmeyen müzik isteğinin uyarısı Meczup'un sohbetine (`music_generation.bildir`). Dosya biçimleri sayfası ve içindeki isteğe bağlı kullanım ölçümü tamamen kalktı. Kayıt silinmedi. `/api/yonetim` ve `/api/yetenekler` uçları kalktı; model bütçesi `/api/model-kullanimi`nden okunur.
 Risk ve bedeli: Eser başına gider toplamı tek listede görünmez, eserin Muhasebe bölümünde durur.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `t6_ayarlar_browser.cjs`, `test_generation_safety`.
-İlgili sonraki iş: Haftalık plan, Gündem ve Fırsatlar, Bugün'ün sayaç satırları, eser adı kutusu.
+İlgili sonraki iş: ADR-064.
+
+## ADR-064 — 2026-12-31 — Haftalık plan ekranı kalktı
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 15:19: "Kaldır").
+Bağlam / sorun: Pencere, Bugün'deki tarihli işlerin adını ve gününü yeniden diziyordu; saat, platform ve metin yoktu, satırına dokunulamıyordu.
+Karar: Pencere ve düğmesi kalktı, bir şey taşınmadı. Paylaşımlar Yayın takvimi'nin haftalık tablosunda, tarihli öteki işler Bugün'dedir. Rutinler'deki "Haftalık iş yükü" ayrı bir rutindir, ona dokunulmadı.
+Risk ve bedeli: Yok; bilgi iki yerde de duruyor.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `t6_ayarlar_browser.cjs`, `test_l12_sabit_metin`.
+İlgili sonraki iş: Gündem ve Fırsatlar, Bugün'ün sayaç satırları, eser adı kutusu.
 
 ## Yeni karar şablonu
 ```md

@@ -1301,20 +1301,10 @@ window.addEventListener('resize', positionAgentBubble);
 
 // M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
 
-// L12 (K10): koddaki örnek haftalık plan ve 11 Kasım tarihli gündem arşivi kalktı; iki pencere de canlı veriden.
-// Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar (haber başlıkları dizilmez).
+// L12 (K10): 11 Kasım tarihli gündem arşivi kalktı; pencere canlı veriden: açık fırsatlar (haber başlıkları dizilmez).
+// Haftalık plan kalktı (ADR-064): paylaşımlar Yayın takvimi'nde, tarihli öteki işler Bugün'de.
 const RESOURCE_LIMIT = 8;
 const dayName = value => new Intl.DateTimeFormat(ekranYereli(), {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
-
-async function weeklyEntries() {
-  const {items} = await api('/api/bugun');
-  const now = Date.now(), end = now + 7 * 86400000;
-  return items
-    .filter(item => item.due && !Number.isNaN(Date.parse(item.due)) && Date.parse(item.due) >= now - 86400000 && Date.parse(item.due) <= end)
-    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
-    .slice(0, RESOURCE_LIMIT * 2)
-    .map(item => ({title:dayName(item.due) + (item.work_title ? ' · ' + item.work_title : ''), note:[item.title, item.status].filter(Boolean).join(' · ')}));
-}
 
 async function agendaEntries() {
   const {items} = await api('/api/firsatlar');
@@ -1324,24 +1314,20 @@ async function agendaEntries() {
                 first:o.reason || o.note || '', source:'Kaynağı aç', url:o.url}));
 }
 
-async function showRoomResource(key) {
-  if (key !== 'Tasarı' && key !== 'analysis') return;
+async function showAgenda() {
   const list = byId('resource-items');
   const status = byId('resource-status');
-  const weekly = key === 'Tasarı';
-  byId('resource-title').textContent = weekly ? 'Haftalık iş planı' : 'Gündem ve Fırsatlar';
+  byId('resource-title').textContent = 'Gündem ve Fırsatlar';
   status.textContent = 'Yükleniyor…';
   list.replaceChildren();
   let entries = [];
   try {
-    entries = weekly ? await weeklyEntries() : await agendaEntries();
+    entries = await agendaEntries();
   } catch (error) {
     status.textContent = error.message;
     return;
   }
-  status.textContent = entries.length
-    ? (weekly ? 'Önümüzdeki 7 günün tarihli işleri' : 'Açık fırsatlar')
-    : (weekly ? 'Önümüzdeki 7 gün için tarihli iş yok.' : 'Şu an açık fırsat yok.');
+  status.textContent = entries.length ? 'Açık fırsatlar' : 'Şu an açık fırsat yok.';
   list.replaceChildren(...entries.map(entry => {
     const card = element('article', '', 'resource-entry');
     card.append(element('h3', entry.title));
@@ -1354,9 +1340,7 @@ async function showRoomResource(key) {
     }
     return card;
   }));
-  if (!weekly) {
-    list.prepend(studioButton('Fırsat takibini aç', showOpportunities));
-  }
+  list.prepend(studioButton('Fırsat takibini aç', showOpportunities));
 }
 
 byId('graph-hub').addEventListener('click', () => {
@@ -1470,12 +1454,10 @@ if (!isPhone) {
       render();
     }
   }).observe(byId('room-graph'));
-  for (const [id, key] of [['open-weekly','Tasarı'], ['open-bulletin','analysis']]) {
-    byId(id).addEventListener('click', () => {
-      showRoomResource(key);
-      openDesk(byId('room-resource'), byId('resource-title').textContent);
-    });
-  }
+  byId('open-bulletin').addEventListener('click', () => {
+    showAgenda();
+    openDesk(byId('room-resource'), byId('resource-title').textContent);
+  });
   byId('open-tasks').addEventListener('click', showTasks);
   byId('agent-history').addEventListener('toggle', positionAgentBubble);
   document.addEventListener('click', event => {

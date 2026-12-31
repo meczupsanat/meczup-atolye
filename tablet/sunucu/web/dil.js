@@ -38,7 +38,7 @@
     'Geçmiş işler':'Past jobs', 'Google raporları':'Google reports', 'Bağlantı':'Connection', 'Meczup nasıl çalışsın':'How Meczup works',
     'Göndermeden önce bağlamı ayrı önizle':'Preview the context separately before sending',
     'Görev filtresi':'Task filter', 'Görev tarihi':'Task date', 'Görevler':'Tasks',
-    'Gündem ve Fırsatlar':'Agenda and Opportunities', 'Haftalık plan':'Weekly plan', 'Kaldır':'Remove',
+    'Gündem ve Fırsatlar':'Agenda and Opportunities', 'Kaldır':'Remove',
     'Kampanyalar':'Campaigns', 'Kapat':'Close', 'Kaydet':'Save', 'Kurallar ve kurulum':'Rules and setup',
     'Meczup sohbeti':'Meczup chat', 'Meczup çalışma alanı':'Meczup workspace',
     'Meczup\'un onaylı kişisel çalışma ilkelerini de önizleyerek ekle':'Also add Meczup’s approved personal working principles, with a preview',

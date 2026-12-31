@@ -1,4 +1,4 @@
-// Tur 6 (Ö4): Ayarlar'da yalnız ayar durur, üç başlık altında altı satır. Bakılıp okunan üç pencere (Haftalık plan, Gündem ve Fırsatlar,
+// Tur 6 (Ö4): Ayarlar'da yalnız ayar durur, üç başlık altında altı satır. Bakılıp okunan iki pencere (Gündem ve Fırsatlar,
 // Google raporları) "Çalışma araçları"ndadır. Yönetim ve Dosya biçimleri kalktı (ADR-063); Yönetim'de duran bölümler Gelişim'dedir.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -42,10 +42,10 @@ with Atolye() as a:
     bak(await page.locator('#pair-phone').isVisible(),'Telefon bağlantısı yerinde açılıyor');
    }
    await ayarlar();
-   for(const [id,baslik] of [['open-weekly','Haftalık iş planı'],['open-bulletin','Gündem ve Fırsatlar'],['open-google-reports','Google raporları']]){
+   for(const [id,baslik] of [['open-bulletin','Gündem ve Fırsatlar'],['open-google-reports','Google raporları']]){
     let sonuc='tamam';
     try{await page.locator('.secondary-tools > summary').click();const dugme=page.locator('.secondary-tools-menu #'+id);await dugme.waitFor({state:'visible',timeout:2500});
-     if(process.env.GORUNTU&&id==='open-weekly')await page.screenshot({path:`${process.env.GORUNTU}/t6-araclar-${w}x${h}.png`});
+     if(process.env.GORUNTU&&id==='open-bulletin')await page.screenshot({path:`${process.env.GORUNTU}/t6-araclar-${w}x${h}.png`});
      await dugme.click();await page.locator('#desk-dialog[open] h2').filter({hasText:baslik}).first().waitFor();
      if(await page.evaluate(()=>document.querySelector('.secondary-tools').open))sonuc='liste açık kaldı';
     }catch(e){sonuc=e.message.split('\n')[0];await page.keyboard.press('Escape');}
@@ -54,7 +54,7 @@ with Atolye() as a:
    }
    const gelisim=await page.evaluate(async()=>{await showDevelopmentAudit();return [...document.querySelectorAll('#desk-dialog[open] summary')].map(n=>n.textContent);});
    bak(['Oda karnesi','Sonraki tur','Hata kaydı','Kabul sihirbazı'].every(ad=>gelisim.some(x=>x.startsWith(ad))),`${ad}: Yönetim'deki bölümler Gelişim'de · ${gelisim.join(' | ')}`);
-   bak(await page.evaluate(()=>!document.getElementById('open-management')&&typeof showManagement==='undefined'&&typeof showFileFormats==='undefined'),`${ad}: Yönetim ve Dosya biçimleri yok`);
+   bak(await page.evaluate(()=>!document.getElementById('open-management')&&typeof showManagement==='undefined'&&typeof showFileFormats==='undefined'&&!document.getElementById('open-weekly')),`${ad}: Yönetim, Dosya biçimleri ve Haftalık plan yok`);
    await context.close();
   }
   assert.deepEqual(errors,[]);assert.deepEqual(kusur,[]);

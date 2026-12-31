@@ -1,4 +1,4 @@
-"""L12 (K10): "Gündem ve Fırsatlar" ve "Haftalık plan" kodda gömülü metin değil; canlı veriden kurulur.
+"""L12 (K10): "Gündem ve Fırsatlar" kodda gömülü metin değil; canlı veriden kurulur. "Haftalık plan" kalktı (ADR-064).
 Temiz kurulumda tarihi geçmiş etkinlik ya da kişisel eser adı görünmez."""
 import unittest
 from pathlib import Path
@@ -16,11 +16,10 @@ class NoEmbeddedAgenda(unittest.TestCase):
             self.assertNotIn(text, self.js)
 
     def test_windows_read_live_endpoints(self):
-        body = self.js[self.js.index('async function weeklyEntries'):self.js.index('async function showRoomResource')]
-        for endpoint in ("api('/api/bugun')", "api('/api/firsatlar')"):
-            self.assertIn(endpoint, body)
+        body = self.js[self.js.index('async function agendaEntries'):self.js.index('async function showAgenda')]
+        self.assertIn("api('/api/firsatlar')", body)
         # Boş kurulumda pencere boş kalmaz, durumu söyler.
-        self.assertIn('Önümüzdeki 7 gün için tarihli iş yok.', self.js)
+        self.assertNotIn('Haftalık iş planı', self.js)
         self.assertIn('Şu an açık fırsat', self.js)
 
 

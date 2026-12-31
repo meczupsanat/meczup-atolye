@@ -2,9 +2,9 @@
 
 Bu dosya `python3 scripts/ekran_envanteri.py --md` ile üretilir; elle düzenleme. Kararlar `docs/m3_ekran_kararlari.json` içinde; `tablet/test/test_m3_ekran_envanteri.py` her öğenin sınıflandığını ve kaldırılanların geri gelmediğini denetler.
 
-Toplam **596** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **100** öğe kalktı.
+Toplam **595** öğe (düğme, form, pencere, tarayıcı onay penceresi); M3'ten bu yana **100** öğe kalktı.
 
-Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608** → C5 kabul üç adım, üst çubukta **605** → ADR-041 (haber başına tek paylaşım kartı) **603** → ADR-063 (Yönetim ve Dosya biçimleri kalktı) **596**.
+Sahibin karşısına çıkan öğe sayısı yalnız azalabilir (M3b, sahip 21:35): M3 sonu (6db7f1d) **756** → M3b-2 **727** → M3b-3 **725** → M3b-4 **722** → M3b-5b **717** → M4 **714** → M6 **713** → M7 **712** → M8 **710** → M10 **709** → M11+M25 **707** → M13 **698** → M17-a **690** → M17-b **688** → M17-c1 **686** → M17-c2 **676** → M17-c3 **675** → M17-c4 **672** → M17-c5 **669** → M17-c6 **666** → M18-a **665** → M17-e1 **653** → M21-c **652** → L5 **651** → L19 **649** → L18 tek sanal portföy (eser içindeki iki portföy ekranı ve CSV strateji formu kalktı) **645** → L17 elle Suno briefi kalktı **644** → L17 elle dublaj metni formu kalktı **643** → L20 ana ekran **627** → L20 öteki ekranlar **610** → B6 başlangıç kararları onaysız **608** → C5 kabul üç adım, üst çubukta **605** → ADR-041 (haber başına tek paylaşım kartı) **603** → ADR-063 (Yönetim ve Dosya biçimleri kalktı) **596** → ADR-064 (Haftalık plan kalktı) **595**.
 
 Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçesiz aşamaz): 0.86-test.2 **46** pencere, **94** form → 0.87-test.1 **46** pencere, **94** form → 0.87-test.2 **46** pencere, **94** form → 0.87-test.3 **46** pencere, **94** form → 0.87-test.4 **46** pencere, **94** form → 0.87-test.5 **46** pencere, **94** form → 0.87-test.6 **44** pencere, **94** form.
 
@@ -13,7 +13,7 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | karar | 158 | Sahibin yargısı (onay, ret, düzeltme, yayın, harcama, silme, geri alınamaz iş). İ1'e göre ekranda kalır. |
 | istek | 139 | Sahibin kendi başlattığı iş (görev, mesaj, dosya, not, yeni eser, kendi girdiği kayıt). Kalır. |
 | vazgeç | 65 | Geri al / Tamam / Şimdilik değil / İptal: İ1'in tek dokunuşla geri alma deseni. Kalır. |
-| gezinme | 104 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
+| gezinme | 103 | Bölüm açma, geri dönme, sekme. İş yapmaz; kalır. |
 | bağlantı | 49 | Hesap, anahtar, parola, eşleştirme: kimlik bilgisi sahipte, Atölye kendisi giremez. Kalır. |
 | ayar | 17 | Sahibin kalıcı tercihi (eşik, kural, dublaj, takvim günü, tarama konusu). Kalır. |
 | çıktı | 55 | İzle, oynat, indir, kopyala: sahibin çıktıyı kendi kullanması. Kalır. |
@@ -188,7 +188,7 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/atolye.js:1067 | düğme | «boş» | istek | G34 |
 | web/atolye.js:1114 | düğme | «boş» | istek | G34 |
 | web/atolye.js:1192 | düğme | «boş» | istek | G34 |
-| web/atolye.js:1358 | düğme | Fırsat takibini aç | gezinme | G10 |
+| web/atolye.js:1343 | düğme | Fırsat takibini aç | gezinme | G10 |
 | web/automation-studio.js:58 | form | Kuralları kaydet | istek | G34 |
 | web/automation-studio.js:114 | düğme | Ana hesap yap | bağlantı | G36 |
 | web/automation-studio.js:119 | düğme | Bağlantıyı kopar | bağlantı | G36 |
@@ -733,42 +733,41 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/index.html:55 | düğme | Esin Atlası #open-atlas | gezinme | G10 |
 | web/index.html:56 | düğme | Gelişim #open-development | gezinme | G10 |
 | web/index.html:57 | düğme | Yayın takvimi #open-publication | gezinme | G10 |
-| web/index.html:58 | düğme | Haftalık plan #open-weekly | gezinme | G10 |
-| web/index.html:59 | düğme | Gündem ve Fırsatlar #open-bulletin | gezinme | G10 |
-| web/index.html:60 | düğme | Google raporları #open-google-reports | gezinme | G10 |
-| web/index.html:63 | düğme | Durum kontrol ediliyor… #atelier-live-status | gezinme | G10 |
-| web/index.html:64 | düğme | Model durumu… #model-status | gezinme | G10 |
-| web/index.html:72 | düğme | Bağlan | bağlantı | G36 |
-| web/index.html:80 | düğme | Yeni QR oluştur #create-phone-pairing | bağlantı | G36 |
-| web/index.html:84 | düğme | Adresi kaydet #save-phone-remote | bağlantı | G36 |
-| web/index.html:87 | düğme | Telefon erişimini kaldır #revoke-phone-pairing | bağlantı | G36 |
-| web/index.html:88 | düğme | Kapat | gezinme | G10 |
-| web/index.html:96 | düğme | Meczup | gezinme | G10 |
-| web/index.html:97 | düğme | Onay 0 | gezinme | G10 |
-| web/index.html:101 | düğme | Bugün #open-today | gezinme | G10 |
-| web/index.html:117 | düğme | ← Tüm odalar #back-to-rooms | gezinme | G10 |
-| web/index.html:117 | düğme | Odayla konuş #room-chat | gezinme | G10 |
-| web/index.html:117 | düğme | Kampanyalar #room-marketing | gezinme | G10 |
-| web/index.html:117 | düğme | Performans #room-analysis | gezinme | G10 |
-| web/index.html:117 | düğme | Eser muhasebesi #room-ledger | gezinme | G10 |
-| web/index.html:122 | düğme | Meczup #graph-hub | gezinme | G10 |
-| web/index.html:136 | düğme | Sohbet et · iş ver #agent-chat | gezinme | G10 |
-| web/index.html:152 | düğme | Meczup’la konuş | gezinme | G10 |
-| web/index.html:153 | düğme | Notlar | gezinme | G10 |
-| web/index.html:154 | düğme | − #meczup-close | gezinme | G1 |
-| web/index.html:156 | düğme | MeczupSohbeti aç #meczup-peek | gezinme | G1 |
-| web/index.html:161 | düğme | Kaydet | istek | G34 |
-| web/index.html:167 | düğme | Ayarlar #open-settings | gezinme | G10 |
-| web/index.html:171 | düğme | Bağlantılar #open-connections | gezinme | G10 |
-| web/index.html:175 | düğme | Telefonu eşleştir #pair-phone | bağlantı | G36 |
-| web/index.html:178 | düğme | Kurallar ve kurulum #open-setup | gezinme | G10 |
-| web/index.html:199 | düğme | ZIP yedeği al #device-backup | bağlantı | G36 |
-| web/index.html:200 | düğme | Sunucuyu durdur #device-stop | bağlantı | G36 |
-| web/index.html:208 | düğme | Tümü | gezinme | G10 |
-| web/index.html:208 | düğme | Onaylar | gezinme | G10 |
-| web/index.html:214 | düğme | Kapat #desk-close | gezinme | G10 |
-| web/index.html:69 | form | #login | bağlantı | G7 |
-| web/index.html:75 | pencere | #phone-pairing | sonraki · M17 | G5 |
-| web/index.html:88 | form | #? | sonraki · M17 | G8 |
-| web/index.html:159 | form | #note-form | istek | G9 |
-| web/index.html:212 | pencere | #desk-dialog | sonraki · M17 | G5 |
+| web/index.html:58 | düğme | Gündem ve Fırsatlar #open-bulletin | gezinme | G10 |
+| web/index.html:59 | düğme | Google raporları #open-google-reports | gezinme | G10 |
+| web/index.html:62 | düğme | Durum kontrol ediliyor… #atelier-live-status | gezinme | G10 |
+| web/index.html:63 | düğme | Model durumu… #model-status | gezinme | G10 |
+| web/index.html:71 | düğme | Bağlan | bağlantı | G36 |
+| web/index.html:79 | düğme | Yeni QR oluştur #create-phone-pairing | bağlantı | G36 |
+| web/index.html:83 | düğme | Adresi kaydet #save-phone-remote | bağlantı | G36 |
+| web/index.html:86 | düğme | Telefon erişimini kaldır #revoke-phone-pairing | bağlantı | G36 |
+| web/index.html:87 | düğme | Kapat | gezinme | G10 |
+| web/index.html:95 | düğme | Meczup | gezinme | G10 |
+| web/index.html:96 | düğme | Onay 0 | gezinme | G10 |
+| web/index.html:100 | düğme | Bugün #open-today | gezinme | G10 |
+| web/index.html:116 | düğme | ← Tüm odalar #back-to-rooms | gezinme | G10 |
+| web/index.html:116 | düğme | Odayla konuş #room-chat | gezinme | G10 |
+| web/index.html:116 | düğme | Kampanyalar #room-marketing | gezinme | G10 |
+| web/index.html:116 | düğme | Performans #room-analysis | gezinme | G10 |
+| web/index.html:116 | düğme | Eser muhasebesi #room-ledger | gezinme | G10 |
+| web/index.html:121 | düğme | Meczup #graph-hub | gezinme | G10 |
+| web/index.html:135 | düğme | Sohbet et · iş ver #agent-chat | gezinme | G10 |
+| web/index.html:151 | düğme | Meczup’la konuş | gezinme | G10 |
+| web/index.html:152 | düğme | Notlar | gezinme | G10 |
+| web/index.html:153 | düğme | − #meczup-close | gezinme | G1 |
+| web/index.html:155 | düğme | MeczupSohbeti aç #meczup-peek | gezinme | G1 |
+| web/index.html:160 | düğme | Kaydet | istek | G34 |
+| web/index.html:166 | düğme | Ayarlar #open-settings | gezinme | G10 |
+| web/index.html:170 | düğme | Bağlantılar #open-connections | gezinme | G10 |
+| web/index.html:174 | düğme | Telefonu eşleştir #pair-phone | bağlantı | G36 |
+| web/index.html:177 | düğme | Kurallar ve kurulum #open-setup | gezinme | G10 |
+| web/index.html:198 | düğme | ZIP yedeği al #device-backup | bağlantı | G36 |
+| web/index.html:199 | düğme | Sunucuyu durdur #device-stop | bağlantı | G36 |
+| web/index.html:207 | düğme | Tümü | gezinme | G10 |
+| web/index.html:207 | düğme | Onaylar | gezinme | G10 |
+| web/index.html:213 | düğme | Kapat #desk-close | gezinme | G10 |
+| web/index.html:68 | form | #login | bağlantı | G7 |
+| web/index.html:74 | pencere | #phone-pairing | sonraki · M17 | G5 |
+| web/index.html:87 | form | #? | sonraki · M17 | G8 |
+| web/index.html:158 | form | #note-form | istek | G9 |
+| web/index.html:211 | pencere | #desk-dialog | sonraki · M17 | G5 |

@@ -23,7 +23,7 @@
       "counts": {
         "python": 2371,
         "browser": 78,
-        "ekran": 596,
+        "ekran": 595,
         "pencere": 44,
         "form": 94
       },
@@ -113,7 +113,7 @@
     "gel026_architecture_evolution": "docs/gelistirmeler/GEL-026-mimari-evrim-ve-esin-plani.md",
     "final_scope": "docs/SON_HAL.md"
   },
-  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052), Tur 3 (ekran, ADR-053), Tur 4 (Android ve sağlamlık, ADR-054, ADR-055), Tur 5 (küçük ama doğru olanlar, ADR-056), Tur 5b (tabletin hata kaydından çıkanlar, ADR-057), Tur 6 (görünüş ve düzen, ADR-058) ve Tur 7 (tıkanan modelin yedeği, 0.87-test.2'den geçiş testi, ADR-059; kod bölünmedi) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Yedi tur bitti. 30 Aralık: sahibin onayıyla PR #65 main'e alındı. 0.87-test.3 aynı gün tablete kuruldu. İlk kullanımda görülenler 0.87-test.4’te (kod 94) dalda düzeltildi. Tam takım yeşil; 30 Aralık akşamı sahibin onayıyla main’e alındı (PR #66). Gelişim ekranında görülenler 0.87-test.5’te (kod 95) dalda düzeltildi. Tam takım yeşil (koşu 52810875059); kurulmadan geçildi. 0.87-test.6 (kod 96, ADR-061): dışarıdan geleni önce Python ayıklar; aynı dalda, tam takım yeşil (koşu 52833674482). 31 Aralık: eski sürümün zorlama oda yorumları odaların önünden çekildi, haber başlıkları listesi ekrandan kalktı; Atölye sahip gibi kullanılıp incelendi. docs/incelemeler/2026-12-31-sahip-gibi-kullanim.md içindeki dokuz kritik (K1–K9) kapandı, yerelde denendi. Sıradaki: bu uçta GitHub tam takımı (verify-atolye.yml), kaldırılacak ekranlar tek tek (Yönetim kalktı, ADR-063; sırada Haftalık plan), kalan orta bulgular; main ve kurulum (imza) bekler.",
+  "next_action": "29 Aralık: 0.87-test.2 tablette denendi; çıkanlar yedi turda kapanıyor. Tur 1 (çalışmayanlar, ADR-051), Tur 2 (Meczup'un sesi ve gündem, ADR-052), Tur 3 (ekran, ADR-053), Tur 4 (Android ve sağlamlık, ADR-054, ADR-055), Tur 5 (küçük ama doğru olanlar, ADR-056), Tur 5b (tabletin hata kaydından çıkanlar, ADR-057), Tur 6 (görünüş ve düzen, ADR-058) ve Tur 7 (tıkanan modelin yedeği, 0.87-test.2'den geçiş testi, ADR-059; kod bölünmedi) kodda, dal fix/tablet-denemesi-20261229, sürüm 0.87-test.3 (kod 93). Yedi tur bitti. 30 Aralık: sahibin onayıyla PR #65 main'e alındı. 0.87-test.3 aynı gün tablete kuruldu. İlk kullanımda görülenler 0.87-test.4’te (kod 94) dalda düzeltildi. Tam takım yeşil; 30 Aralık akşamı sahibin onayıyla main’e alındı (PR #66). Gelişim ekranında görülenler 0.87-test.5’te (kod 95) dalda düzeltildi. Tam takım yeşil (koşu 52810875059); kurulmadan geçildi. 0.87-test.6 (kod 96, ADR-061): dışarıdan geleni önce Python ayıklar; aynı dalda, tam takım yeşil (koşu 52833674482). 31 Aralık: eski sürümün zorlama oda yorumları odaların önünden çekildi, haber başlıkları listesi ekrandan kalktı; Atölye sahip gibi kullanılıp incelendi. docs/incelemeler/2026-12-31-sahip-gibi-kullanim.md içindeki dokuz kritik (K1–K9) kapandı, yerelde denendi. Sıradaki: bu uçta GitHub tam takımı (verify-atolye.yml), kaldırılacak ekranlar tek tek (Yönetim ve Haftalık plan kalktı, ADR-063 ve ADR-064; sırada Gündem ve Fırsatlar), kalan orta bulgular; main ve kurulum (imza) bekler.",
   "policy": "No signing keys, passwords, private original artworks, live app data or tokens in GitHub",
   "governance": {
     "main_branch_protected": false,
