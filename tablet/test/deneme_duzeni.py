@@ -47,6 +47,7 @@ AG = ("import acik_veri, finance_desk, studio_automation, urllib.parse, urllib.r
       ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
 # Yerleşik özel günler kapalıdır: 30 Aralık–1 Ocak arasında Yeni Yıl kartı ilgisiz denemelere giriyordu. Deneme kendi gününü ekler.
 TAKVIMSIZ = 'import character_engine; character_engine.SPECIAL_DAYS = ()'
+KURAL = 'import meczup_dialogue; meczup_dialogue.ellerde = lambda *_: False'  # ADR-075: model bağlı değilken geçerli kelime kuralları
 TEKRARSIZ = "import meczup_sesi; meczup_sesi.tekrar = lambda *_: ''"
 # `sosyal=True`: X, Threads ve Facebook'a giden istekler taklide gider; gönderiler `gemini.yayinlar`da [(platform, metin)] birikir.
 SOSYAL = '''
@@ -175,6 +176,7 @@ class FakeGemini:
     `yer`: (istem → {'yer_nedeni': …, 'konu_turu': …}): Meczup yerini kendi seçerken yazdığı neden ve konunun türü.
     `tepki`: (model → (kaç saniye sonra, HTTP kodu)): modelin kendisi geç kalsın ya da hata versin diye.
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar.
+    `anlar`: model açık iş emrini görünce gizli satırla işi başlatır (False: yalnız `sohbet`in dediği).
     `dusunce`: modelin cevaptan önce harcadığı düşünme tokenı; gerçekte olduğu gibi çıktı sınırına (`maxOutputTokens`) dahildir ve
     sınıra sığmayan cevap yarıda kesilir (`MAX_TOKENS`). Verilmezse sınır uygulanmaz."""
 
@@ -182,7 +184,7 @@ class FakeGemini:
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
         self.tepki, self.modeller, self.dusunce = None, MODELS, None
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = self.denetim = None
-        self.gorsel = self.ret = None
+        self.gorsel, self.ret, self.anlar = None, None, True
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
 
@@ -264,12 +266,13 @@ class FakeGemini:
                 text = (outer.sohbet(json.loads(heard.group(1))) if heard else '') or text
                 said = outer.niyet and ('⟦istek|' in prompt or 'ELLERİN (gizli satır)' in prompt) and re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt)
                 wish = outer.niyet(json.loads(said.group(1))) if said else ''
-                yeni = re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt) if 'ELLERİN (gizli satır)' in prompt and not outer.sohbet and not wish else None
+                yeni = re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt) if 'ELLERİN (gizli satır)' in prompt and outer.anlar and not wish and '⟦yap' not in text else None
                 if yeni:  # anlayan model: açık iş emrini satıra döker
                     import meczup_intent
                     soz = json.loads(yeni.group(1))
-                    if meczup_intent.classify(soz)['kind'] == 'instruction':
-                        text = f'⟦yap|iş||{soz}⟧'
+                    emir = next((s for s in (soz, *soz.splitlines()) if meczup_intent.classify(s)['kind'] == 'instruction'), '')
+                    if emir:
+                        text = f'⟦yap|iş||{emir}⟧'
                 if wish and 'ELLERİN (gizli satır)' in prompt:  # ADR-075: kararı işe çeviren satır
                     soz = json.loads(said.group(1))
                     text += f'\n⟦yap|iş||{soz}⟧' if wish == 'iş' else '\n⟦yap|' + {'teşekkür': 'bitti'}.get(wish, wish) + f'|1|{soz if wish == "düzelt" else ""}⟧'
@@ -328,11 +331,12 @@ class Atolye:
     `delay`: açılışın ilk çağrısından itibaren geçerli bekletme (sonradan ``a.gemini.delay``).
     `tekrar=True`: Meczup kendi son metinlerini tekrarlayan yazıyı geçirmez. Taklit model her habere aynı cümleyi yazdığı için yalnız
     bunu sınayan denemede açılır (`test_t3_tekrar`).
+    `kural=True`: ne istendiğine model değil, yedekteki kelime kuralları karar verir (ADR-075).
     `kod`: başka bir sürümün `sunucu` klasörü (`eski_kod`): eski veriyi o sürümün kendisi yazsın diye."""
 
-    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None, tekrar=False):
+    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None, tekrar=False, kural=False):
         self.kod = Path(kod or SERVER)
-        self.extra = ['\n'.join([TAKVIMSIZ] + [AG] * ag + [SOSYAL] * sosyal + [TEKRARSIZ] * (sosyal and not tekrar and not kod))]
+        self.extra = ['\n'.join([TAKVIMSIZ] + [KURAL] * (kural and not kod) + [AG] * ag + [SOSYAL] * sosyal + [TEKRARSIZ] * (sosyal and not tekrar and not kod))]
         self.delay = delay
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')

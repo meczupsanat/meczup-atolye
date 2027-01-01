@@ -157,7 +157,7 @@ class EksikAd(unittest.TestCase):
 
     def test_kitabin_adi_eksik_soylenirse(self):
         from test_a9_kitap_korumasi import KITAP, SIIR, Deneme as Kitap
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             work = Kitap.kitap(self, a)
             a.ucretli_anahtar()
             for soz in ('Bir Asıldan Arta Kalan için arka kapak yazısı yaz', 'kitabım için tanıtım metni yaz'):

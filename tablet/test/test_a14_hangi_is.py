@@ -128,7 +128,7 @@ class HangiIs(unittest.TestCase):
         return reply['reply']
 
     def test_adi_soylenen_ise_islem_yapilir(self):
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             self.ver(a, *(s + ' üzerine kısa bir yazı yaz' for s in ('fener bekçileri', 'taş ocakları', 'balık pazarı')))
             # En eskisi adıyla paylaşılır; en son gelen (balık pazarı) yerinde kalır.
             reply = self.soyle(a, 'fener yazısını paylaş') + self.soyle(a, 'evet')  # B7: metin önce gösterilir
@@ -161,7 +161,7 @@ class HangiIs(unittest.TestCase):
             self.assertIn('dokunmadım', self.soyle(a, 'vazgeç'))
 
     def test_ad_yoksa_sorar_hepsi_denince_hepsi(self):
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             self.ver(a, *(s + ' üzerine kısa bir yazı yaz' for s in ('zeytin hasadı', 'eski köprüler', 'kış çayları')))
             reply = self.soyle(a, 'paylaş')
             for name in ('Zeytin hasadı', 'Eski köprüler', 'Kış çayları'):
@@ -187,7 +187,7 @@ class HangiIs(unittest.TestCase):
 
     def test_paylasma_sorusuna_yalniz_acik_evet(self):
         """"Paylaşayım mı?" sorusuna "tamam kalsın", "evet değil", "hepsine teşekkürler" onay sayılmaz: hiçbir şey dışarı çıkmaz."""
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             self.ver(a, 'fener bekçileri üzerine kısa bir yazı yaz', 'taş ocakları üzerine kısa bir yazı yaz')
             for soru, cevaplar in (('taş gibi olmuş, paylaş', ONAY_DEGIL), ('hepsini paylaş', ('tamam kalsın', 'hepsine teşekkürler'))):
                 for cevap in cevaplar:
@@ -204,7 +204,7 @@ class HangiIs(unittest.TestCase):
             self.assertEqual({t for t, in a.oku('SELECT title FROM publication')}, {'Balık pazarı üzerine kısa bir yazı'})
 
     def test_sorup_ogrendigini_bir_daha_sormaz(self):
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             self.ver(a, 'fener bekçileri üzerine kısa bir yazı yaz', 'deniz feneri üzerine kısa bir yazı yaz')
             first = self.soyle(a, 'fener yazısını düzelt, daha kısa olsun')
             self.assertTrue('Fener bekçileri' in first and 'Deniz feneri' in first and first.rstrip().endswith('?'), first)

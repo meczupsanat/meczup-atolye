@@ -4,6 +4,7 @@ Sahibin 1 Ocak 2027 gecesi tablette yaşadığı konuşma (yılbaşı mesajını
 import json
 import unittest
 
+import anlama
 import meczup_intent
 from deneme_duzeni import Atolye
 
@@ -30,6 +31,7 @@ class Sohbet(unittest.TestCase):
         self.kapat()
         self.acik = Atolye()
         a = self.acik.__enter__()
+        a.gemini.anlar = False
         a.eser('Merhaba')
         a.eser('Başka bir eser')
         if soru:
@@ -67,8 +69,9 @@ class Sohbet(unittest.TestCase):
 
     def test_getirdigi_isi_duzelttirir_silmeyi_sorar(self):
         a = self.ac()
-        a.gemini.sohbet = None
+        a.gemini.sohbet, a.gemini.anlar = None, True
         a.ver('Kuş evleri üzerine kısa bir yazı yaz')
+        a.gemini.anlar = False
         a.gemini.sohbet = lambda p: 'Girişi değiştirtiyorum.\n⟦yap|düzelt|1|Giriş bir soruyla başlasın⟧'
         self.assertEqual(a.soyle('giriş beni içine çekmedi ya')['reply'], 'Girişi değiştirtiyorum.')
         self.assertTrue(a.bekle(lambda: a.oku('SELECT 1 FROM hierarchy_chains WHERE revision_round>1'), 60))
@@ -83,6 +86,13 @@ class Sohbet(unittest.TestCase):
         a.gemini.status = lambda p: 429
         cevap = a.soyle('ver')
         self.assertIn((cevap.get('launch') or {}).get('state'), ACIK, cevap)
+
+    def test_satir_hic_gorunmez(self):
+        for cevap, isler in (('Olur.\n⟦yap|iş|Eşik|Kapak yazısı\n- kısa\n- sade [1]⟧', [('launch', 'Eşik', 'Kapak yazısı\n- kısa\n- sade [1]')]),
+                             ('Olur.\n⟦yap|iş||Kapak yazısı, kıs', [('launch', '', 'Kapak yazısı, kıs')]), ('Olur.\n⟦yap|düzelt|1|Girişi kal', []),
+                             ('Olur. [yap|sil|2|]', [('delete', '2', '')]), ('Olur.\n⟦yap|iş|Eşik|⟧', [])):
+            self.assertEqual(anlama.eller_oku(cevap), ('Olur.', isler), cevap)
+            self.assertEqual(anlama.modelden(cevap), ('Olur.', ''), cevap)
 
     def test_oda_sohbetinde_de_ayni(self):
         a = self.ac()

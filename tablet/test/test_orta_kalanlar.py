@@ -31,7 +31,7 @@ class SozTest(unittest.TestCase):
 
 class SohbetTest(unittest.TestCase):
     def test_gecilen_soru_onayda_birikmez_ve_sonucta_isin_adi_var(self):
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             sorular = lambda: [i for i in a.api('/api/bugun')['items'] if i['kind'] == 'chat_offer']
             a.soyle('Deniz fenerleri için bir kapak hazırlayalım')
             self.assertEqual(len(sorular()), 1)

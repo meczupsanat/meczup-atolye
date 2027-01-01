@@ -972,7 +972,7 @@ Bağlam / sorun: ADR-074 sahibin onayını kelime listesiyle tanıyordu. Listede
 
 Karar:
 
-1. Model bağlıyken Meczup konuşmanın bütününe bakar ve kararını cevabının sonundaki gizli satırla verir (`⟦yap|iş|…⟧`, `düzelt`, `bitti`, `paylaş`, `sil`; `anlama.ELLER`, `eller_oku`). Atölye satırı uygular (`elinden_geleni_yap`), ekranda yalnız Meczup'un kendi cümlesi kalır. Ek model çağrısı yoktur.
+1. Model bağlıyken Meczup konuşmanın bütününe bakar ve kararını cevabının sonundaki gizli satırla verir (`⟦yap|iş|…⟧`, `düzelt`, `bitti`, `paylaş`, `sil`; `anlama.ELLER`, `eller_oku`). Atölye satırı uygular (`elinden_geleni_yap`), ekranda yalnız Meczup'un kendi cümlesi kalır. Satır çok satırlı ya da yarıda kesilmiş olsa da ekranda görünmez; yarıda kesilmiş düzeltme uygulanmaz. Modele eserlerin adları ve eldeki işler numarasıyla verilir. Ayrı bir niyet çağrısı yoktur.
 2. Yeni iş, düzeltme ve kapatma sorulmadan yapılır; yeni iş "geri al" ile kapanır. Paylaşma ve silme satırı hiçbir zaman kendiliğinden uygulanmaz, sahibe sorulur.
 3. Emin değilse kendi cümlesiyle tek soru sorar; "İş olarak başlatayım mı?" ve "Hangisini?" kalıpları bu yolda çıkmaz.
 4. Model satırı unutup "odalara veriyorum" derse iş gerçekten açılır. ADR-074, 4. maddenin yerine geçer.
@@ -980,7 +980,7 @@ Karar:
 6. Kelime kuralları yalnız yedektir: model kapalı, kota dolu, ya da sahip "önce sor" ayarını açmışsa. Kuralda kalanlar: bekleyen sonuca açıkça söylenen "düzelt", "paylaş", "sil"; kayıt ve durum komutları; aynı işin tekrarı; "bunu görev olarak al".
 
 Risk ve bedeli: açık emir de artık bir model cevabını bekler (eskiden kuralla hemen başlıyordu). Ücretsiz modelin gizli satırı ne kadar düzenli yazdığı tablette görülecek.
-Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar`, `test_a1_ne_isteniyor`, `test_a13_emir`.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar`, `test_a1_ne_isteniyor`, `test_a13_emir`. Yedekteki kelime kurallarını sınayan eski denemeler `Atolye(kural=True)` ile koşar.
 İlgili sonraki iş: sahibin onayıyla `main`.
 
 ## ADR-0XX — YYYY-AA-GG — Başlık

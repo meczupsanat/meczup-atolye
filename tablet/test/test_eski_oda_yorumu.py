@@ -49,7 +49,7 @@ class EskiOdaYorumu(unittest.TestCase):
         with Atolye(data=self.data, ag=True) as a:
             for soz in (IS, 'Kabuk eseri için taş fırın ekmeği üzerine bir tanıtım yazısı yaz', 'Kaldırım taşlarının tarihini araştır'):
                 self.assertTrue(a.ver(soz)[2], soz)
-            ajan = [c['prompt'] for c in a.gemini.calls if 'Bulgular:' not in c['prompt']]
+            ajan = [c['prompt'] for c in a.gemini.calls if 'Bulgular:' not in c['prompt'] and '"yeni_mesaj"' not in c['prompt']]
             self.assertEqual([p[:160] for p in ajan if 'ZORLAMA' in p], [])
             self.assertEqual([p[:160] for p in ajan if ESERSIZ in p], [])  # haberin kendisi de o zorlama gerekçeyle seçilmişti
             self.assertEqual([a.oku('SELECT COUNT(*) FROM ' + t)[0][0] for t in ('source_events', 'research_routes', 'work_lessons', 'inspiration_atoms')], once)

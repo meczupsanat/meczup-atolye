@@ -4387,7 +4387,7 @@ class Handler(BaseHTTPRequestHandler):
         mode = data.get('mode')
         bagli = mode == 'gemini' or mode == 'local' and bool(free_agent_model())  # ADR-075: model bağlıyken ne istendiğine o karar verir
         with database() as db:
-            eller = bagli and bool(data.get('room')) and not meczup_intent.settings(db)['ask_first']
+            eller = bagli and bool(data.get('room')) and meczup_dialogue.ellerde(db, {'auto_intent': True, 'mode': 'gemini'})
             context = studio.chat_context(db, {**data, 'eller': eller}, asset_root(), company_ops.methods)
         # M27: "Otomatik" (seçim yok) oda sohbeti ücretsiz katmanda (Hydrogen, 0 $); yoksa eski varsayılan.
         auto = str(data.get('model') or '').lower() in ('', 'auto', 'otomatik')

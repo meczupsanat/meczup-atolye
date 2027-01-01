@@ -41,7 +41,8 @@ class RoomChatLaunches(Fixture):
         def spy(database, root, data, **kwargs):
             seen.update(data)
             return real(database, root, data, **kwargs)
-        with patch.object(atelier_hierarchy, 'launch_chain', spy):
+        cevap = '[{"agent":"Sosyal Medya Koordinatörü","text":"Hazırlıyorum.\\n⟦yap|iş|Eşik|Kısa bir tanıtım metni yaz⟧"}]'
+        with patch.object(atelier_hierarchy, 'launch_chain', spy), patch.object(atolye, 'ask_gemini', return_value=cevap):
             self.room('Eşik için kısa bir tanıtım metni yaz', model='gemini-3.8-flash', mode='gemini')
         self.assertEqual((seen['route'], seen['room'], seen['agent']), ('agent', 'social', 'Sosyal Medya Koordinatörü'))
         self.assertEqual(seen['model_choice'], 'gemini-3.8-flash')

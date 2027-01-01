@@ -58,7 +58,7 @@ class YeniKonu(unittest.TestCase):
 
     def test_konusu_ortusen_yeni_yazi_sormadan_baglanmaz(self):
         """Eserle tek ortak sözü olan yeni yazı: Meczup "yeni bir iş mi?" diye sorar. İşin kendisine söylenen söz sorulmaz."""
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             self.ver(a, 'Zeytinyağı şişesi için yağlı boya etiket kapağı tasarla')
             a.soyle('teşekkürler')
             db = sqlite3.connect((a.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True)
@@ -85,7 +85,7 @@ class YeniKonu(unittest.TestCase):
             self.assertEqual(len(titles), 1 + len(orders))
 
     def test_emin_degilse_sorar_ve_ogrenir(self):
-        with Atolye() as a, Ekran(a):  # afişi Ressam ekranda çizer
+        with Atolye(kural=True) as a, Ekran(a):  # afişi Ressam ekranda çizer
             self.ver(a, 'arı kovanı bakımı üzerine kısa bir yazı yaz')
             reply = a.soyle('konser afişi hazırla')['reply']
             print('> konser afişi hazırla\n  <', reply)

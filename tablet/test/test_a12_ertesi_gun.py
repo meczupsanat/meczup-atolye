@@ -53,7 +53,7 @@ class ErtesiGun(unittest.TestCase):
             self.assertEqual(len(self.eserler(a)), len(before) + 1)
 
     def test_iki_aday_varsa_sorar_ve_ogrenir(self):
-        with Atolye() as a:
+        with Atolye(kural=True) as a:
             for subject in ('sokak kedileri', 'göçmen kuşlar', 'ev kedileri'):
                 self.is_ver(a, subject + ' üzerine kısa bir yazı yaz')
                 self.soyle(a, 'teşekkürler')

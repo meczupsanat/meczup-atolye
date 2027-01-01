@@ -37,7 +37,7 @@ class Sohbetten(unittest.TestCase):
             self.assertEqual(a.oku('SELECT room,agent FROM autonomous_goal_steps'), [('Kurgu', 'Ressam')])
             self.assertEqual(len(a.oku("SELECT 1 FROM assets WHERE name LIKE '%.jpg'")), 1)
             self.assertIn('.jpg', self.sonuc(a))
-            self.assertEqual([p for p in a.istemler('kapak tasarla')], [])  # plan, ajan, denetim, son okuma, tarif: hiçbiri
+            self.assertEqual([p for p in a.istemler('kapak tasarla') if '"yeni_mesaj"' not in p], [])  # plan, ajan, denetim, son okuma, tarif: hiçbiri
 
     def test_sira_arsiv_sonra_cizim_en_son_model(self):
         """Bilinen konu: arşiv görselli ve çizilen iki hâl, seçimi sahip yapar. Bilinmeyen konu: model bir kez tarif eder, tarif kalır."""
@@ -97,7 +97,7 @@ class Sohbetten(unittest.TestCase):
                 self.assertIn('yeşil', cizim._ogrenilen_renk(db, db.execute('SELECT id FROM works').fetchone()[0])[1])
 
     def test_yazi_beklerken_kapaga_soylenen_soz(self):
-        with Atolye(ag=True) as a, Ekran(a) as ekran:
+        with Atolye(ag=True, kural=True) as a, Ekran(a) as ekran:
             self.assertTrue(a.ver('Kütüphane haftası üzerine kısa bir yazı yaz')[2])
             self.assertTrue(a.ver('bu yazı için bir kapak tasarla')[2])
             self.assertEqual(ekran.kareler[-1]['baslik'], 'Kütüphane haftası')

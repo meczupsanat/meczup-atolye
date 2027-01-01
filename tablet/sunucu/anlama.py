@@ -1037,14 +1037,15 @@ def niyet_kurali(db, message, conversation='meczup'):
 
 # ------------------------------------------------------------------ ADR-075: model bağlıyken ne istendiğine Meczup karar verir, işi kendisi başlatır
 
-_YAP = re.compile(r'[⟦\[]{1,2}\s*yap\s*\|([^⟧\]\n]{0,2400})[⟧\]]{1,2}', re.I)
+_YAP = re.compile(r'⟦{1,2}\s*yap\s*\|([^⟧]*)(⟧{1,2}|\Z)|\[{1,2}\s*yap\s*\|([^\]\n]*)\]{1,2}', re.I)  # tarif birkaç satır olabilir, cevap yarıda kesilebilir
 _YAP_ADI = {'iş': 'launch', 'is': 'launch', 'düzelt': 'revise', 'duzelt': 'revise', 'paylaş': 'share', 'paylas': 'share', 'sil': 'delete',
             'bitti': 'approve'}
 ELLER = ('ELLERİN (gizli satır): Sahip senden bir iş istiyorsa ya da teklif ettiğin işe evet diyorsa işi SEN başlatırsın. Bunu sözün kalıbından değil, '
          'konuşmanın bütününden anla: kısa, dolaylı, sinirli, yarım söylenmiş olabilir; söylediğini daha önce yapmadığın için kızıyorsa o işi '
          'şimdi yap. Yanıtın en sonuna tek satır ekle:\n'
          '⟦yap|iş|eser adı|ne yapılacak⟧ yeni iş başlatır. Ne yapılacağını odaların konuşmayı bilmeden anlayacağı açıklıkta yaz: konu, biçim, yer, '
-         'konuşmada kararlaştırılan her ayrıntı. Eserin adı konuşmadan belliyse aynen yaz, belli değilse boş bırak.\n'
+         'konuşmada kararlaştırılan her ayrıntı. Eser eserlerin_adları’ndan biriyse adını aynen yaz, yeni bir işse boş bırak; '
+         'hangisi olduğu belli değilse sor.\n'
          '⟦yap|düzelt|no|ne değişecek⟧ elimdeki_işler’den birini düzelttirir. ⟦yap|bitti|no|⟧ sahip onu beğenip kapattıysa.\n'
          '⟦yap|paylaş|no|nerede, ne zaman⟧ ve ⟦yap|sil|no|⟧ ancak istenince; bunların onayını Atölye sorar, sen ayrıca sorma.\n'
          'Satırı eklediğinde sahibe kendi cümlenle ne yaptığını söyle. Satırı eklemediysen hiçbir şey başlamaz; o zaman başlattığını, verdiğini, '
@@ -1062,7 +1063,8 @@ def eller_kurali(db, conversation='meczup', rows=None):
     rows = elimdekiler(db, conversation) if rows is None else rows
     listed = [f"{n}. {i['etiket']} (eser: {i['title']}; " + ('sahibin cevabını bekliyor' if i['bekliyor'] else 'sürüyor' if not i['hazir'] else 'bitti') + ')'
               for n, i in enumerate(rows, 1)]
-    return ELLER + '\nelimdeki_işler: ' + ('; '.join(listed) or 'yok')
+    eserler = [r[0] for r in db.execute('SELECT title FROM works ORDER BY created DESC,rowid DESC LIMIT 30')]
+    return ELLER + '\nelimdeki_işler: ' + ('; '.join(listed) or 'yok') + '\neserlerin_adları: ' + ('; '.join(eserler) or 'yok')
 
 
 def eller_oku(answer):
@@ -1070,10 +1072,12 @@ def eller_oku(answer):
     found = []
 
     def take(match):
-        fields = [f.strip() for f in match.group(1).split('|')]
+        fields = [f.strip() for f in (match.group(1) or match.group(3) or '').split('|')]
         kind = _YAP_ADI.get(kucuk(fields[0]))
+        if kind != 'launch' and match.group(2) == '':
+            return ''  # yarıda kesilmiş düzeltme uygulanmaz
         if kind and not (kind == 'launch' and not any(fields[2:])):
-            found.append((kind, fields[1] if len(fields) > 1 else '', ' | '.join(fields[2:]).strip()))
+            found.append((kind, fields[1] if len(fields) > 1 else '', ' | '.join(fields[2:]).strip()[:2400]))
         return ''
     text = re.sub(r'\n{3,}', '\n\n', _YAP.sub(take, str(answer or ''))).strip()
     return text, found[:3]
