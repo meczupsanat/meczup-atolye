@@ -52,7 +52,7 @@ with Atolye(ag=True) as a:
   let kart;for(let i=0;i<160&&kart?.media_kind!=='jpeg';i++){await page.waitForTimeout(250);kart=(await call('/api/karakter-akisi')).cards.flatMap(c=>c.posts).find(p=>p.id===post.id);}
   assert.equal(kart?.media_kind,'jpeg','kart JPEG olmadı');assert.equal(kart.media_asset_id,post.media_asset_id);
   const k3=await kare(post.media_asset_id);sakla('kart.jpg',k3);
-  assert.deepEqual([k3.en,k3.boy,k3.jpeg],[1080,1920,true]);assert.ok(k3.ust>30&&k3.orta>10,`kart boş: ${k3.ust}, ${k3.orta}`);
+  assert.deepEqual([k3.en,k3.boy,k3.jpeg],[1080,1350,true]);assert.ok(k3.ust>30&&k3.orta>10,`kart boş: ${k3.ust}, ${k3.orta}`);
   // Ekrandaki parçalar gerçek dosyayı gösterir.
   await page.evaluate(files=>document.body.append(resultImages(files)),yeni);
   await waitForPageState(page,()=>{const i=[...document.querySelectorAll('.result-images img')].pop();return i.complete&&i.naturalWidth===1280;});

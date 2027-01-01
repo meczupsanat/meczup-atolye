@@ -75,7 +75,7 @@ class Kart(unittest.TestCase):
                 self.onayla(a, kart)
                 self.assertEqual(a.oku('SELECT mode FROM publication'), [('instagram_gorsel',)])
                 self.assertTrue(a.bekle(lambda: len(a.oku("SELECT 1 FROM cizim_istek WHERE state='cizildi'")) == 2, 60), 'düzeltilen söz yeniden çizilmedi')
-                a.yaz("UPDATE publication SET due=strftime('%Y-%m-%dT%H:%M:%S.000000+00:00','now') WHERE status='Planlandı'")  # on dakikalık erteleme geçti
+                a.yaz("UPDATE publication SET due=strftime('%Y-%m-%dT%H:%M:%S.000000+00:00','now') WHERE status='Planlandı'")  # erteleme geçti
                 self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM publication WHERE status='Yayımlandı'"), 90), a.oku('SELECT status,result FROM publication'))
             son = ekran.kareler[-1]
             self.assertEqual((son['en'], son['boy'], son['kart']['yalin'], son['kart']['metin']), (1080, 1350, True, 'Kıyıda tek başına duran taş kule. Kim dizdi?'))
@@ -100,6 +100,32 @@ class Kart(unittest.TestCase):
             a.hesap('x', 'instagram', sayfa='77')
             rows, _ = self.kart(a)
             self.assertEqual([r[:2] for r in rows], [('X', 'kisa_fikir')])
+
+
+class Soyleyince(unittest.TestCase):
+    def hemen(self, a):
+        """İki dakikalık erteleme beklenmez."""
+        a.yaz("UPDATE publication SET due=strftime('%Y-%m-%dT%H:%M:%S.000000+00:00','now') WHERE status='Planlandı'")
+        return a.oku("SELECT 1 FROM publication WHERE status='Yayımlandı'")
+
+    def test_yazi_instagramda_paylas_denince_gorseliyle_cikar(self):
+        uzun = 'Bir kitap iki kere satılır: ilkinde alınır, ikincisinde bulunur. ' + 'Çarşının sonundaki dükkânda raflar tavana kadar çıkar. ' * 6 + '#sahaf'
+        with patch.dict('os.environ', {'PATH': '/nonexistent'}), Atolye(sosyal=True, kural=True) as a:
+            a.gemini.izinler, a.gemini.metin = ['pages_manage_posts'], lambda p: uzun
+            a.hesap('instagram', sayfa='77')
+            a.yaz("UPDATE social_accounts SET scopes='pages_manage_posts'")
+            with Ekran(a) as ekran:
+                a.soyle('Sahaf çarşısı için kısa bir tanıtım yazısı yaz')
+                self.assertTrue(a.bekle(lambda: a.oku('SELECT 1 FROM chain_results'), 120))
+                cevap = a.soyle('Instagram’da paylaş')['reply']
+                print(cevap)
+                self.assertIn('görselini ben çiziyorum', cevap)
+                self.assertEqual(a.oku('SELECT mode FROM publication'), [('instagram_gorsel',)])
+                self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM cizim_istek WHERE tur='kart' AND state='cizildi'"), 60))
+                self.assertTrue(a.bekle(lambda: self.hemen(a), 60), a.oku('SELECT status,result FROM publication'))
+            soz = next((k['kart']['metin'] for k in ekran.kareler if k['kart']['metin'].startswith('Bir kitap iki kere satılır')), '')  # Meczup'un kendi kartı da çizilir
+            self.assertTrue(soz.endswith('.') and len(soz) <= 190 and '#' not in soz, soz)
+            self.assertEqual(next(b for p, b in a.gemini.gonderiler if p.endswith('/media'))['caption'], uzun)
 
 
 class Etkinlik(unittest.TestCase):

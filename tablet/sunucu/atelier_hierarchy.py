@@ -2668,6 +2668,10 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body, kaynak=share['metin'] + '\n' + share.get('altyazi', ''))
                     if leak['blocked']:
                         raise ValueError(leak['reason'])
+                    if entry.get('ciz') and root:
+                        import character_engine
+                        asset = (character_engine.render_meczup_vertical_card(
+                            db, root, w_row['title'], pub_body, platform=p, work=work_id, bicim_adi='alinti_karti') or {}).get('asset_id')
                     is_video = bool(asset) and yayin_plani._media_kind(
                         (db.execute('SELECT name FROM assets WHERE id=?', (asset,)).fetchone() or [''])[0]) == 'video'
                     prov = social_accounts.PROVIDER_BY_PLATFORM.get(p, '')
@@ -2681,7 +2685,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                         mode = social_accounts.OAUTH_PROVIDERS[prov]['mode']
                     elif p == 'Instagram' and acc and asset:
                         import bicim  # ADR-078: görsel kendiliğinden çıkar
-                        mode = bicim.kip(db, root, asset)
+                        mode = bicim.kip(db, root, asset, 'alinti_karti' if entry.get('ciz') else '')
                     else:
                         mode = 'manual'
                     db.execute(
@@ -2698,7 +2702,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                             (pub_id,),
                         )
                     yayin_plani.record(db, pub_id, p, share['kind'], work_id)
-                    scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
+                    scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode, 'ciz': bool(entry.get('ciz'))})
                 chain_keeper.link_publications(db, run_id, [p['id'] for p in scheduled_pubs])  # L10: "sil" geri çeker
                 import hak_kapisi  # L10 (K13): sohbetteki "paylaş" da hak kapısından geçer
                 held_pubs = hak_kapisi.hold_publications(db, [p['id'] for p in scheduled_pubs])

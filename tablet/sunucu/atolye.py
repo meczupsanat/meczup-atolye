@@ -4277,6 +4277,8 @@ class Handler(BaseHTTPRequestHandler):
         saved = int(out.get('choices_saved') or 0)  # GEL-026-C1: yolda seçilenler eserin kararı oldu
         tail = f' Yolda seçtiğim {saved} kararı eserin kararlarına ekledim.' if saved else ''
         if kind == 'share':
+            if any(p.get('ciz') for p in out.get('scheduled_publications') or []):
+                tail += ' Instagram’ın görselini ben çiziyorum; çizilince çıkar.'
             with database() as db:  # GEL-026-C4: kapak seçimi bekleniyorsa tek cümle
                 tail += kapak.share_note(db, out.get('work') or '', plats)
                 tail += dijital_urun.share_note(db, out.get('work') or '')  # GEL-026-D1: yükleme sahipte
@@ -7393,7 +7395,7 @@ def reporting_worker(stop=None):
                     root=asset_root(),
                 )
             if not stop.is_set():
-                community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True)
+                community_sync.sync_cycle(database, DB.parent, model_call=comment_ai_fn, send_live=True, aralikli=True)
             if not stop.is_set():
                 # S5: weekly memory digest; local always, prose via budgeted Flash-Lite.
                 memory_layers.weekly_cycle(database, model_call=(
@@ -8255,7 +8257,7 @@ CIZIM_BEKLE = timedelta(hours=6)
 
 
 def start_instagram_image(entry):
-    """ADR-078: görselli gönderi ya da hikâye. Kartın görseli henüz çizilmediyse (ekran kapalı) yayın on dakika ertelenir, altı saatten
+    """ADR-078: görselli gönderi ya da hikâye. Kartın görseli henüz çizilmediyse (ekran kapalı) yayın iki dakika ertelenir, altı saatten
     sonra nedeniyle durur."""
     path = asset_root() / str(entry['asset'] or '')
     raw = path.read_bytes() if entry['asset'] and path.is_file() else b''
@@ -8264,7 +8266,7 @@ def start_instagram_image(entry):
         with database() as db:
             if datetime.fromisoformat(entry['approved'] or entry['created']) + CIZIM_BEKLE > now:
                 db.execute("UPDATE publication SET status='Planlandı',due=? WHERE id=? AND status='Gönderiliyor'",
-                           ((now + timedelta(minutes=10)).isoformat(timespec='microseconds'), entry['id']))
+                           ((now + timedelta(minutes=2)).isoformat(timespec='microseconds'), entry['id']))
             else:
                 finish_publication(db, entry['id'], 'Yayın hatası', 'Görsel çizilemedi: çizim Atölye ekranı açıkken yapılıyor. Hiçbir şey paylaşılmadı.')
         return

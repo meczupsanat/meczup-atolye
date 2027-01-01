@@ -302,8 +302,14 @@ def _production(db):
     out['Müzik'] = ('Suno bağlıysa üretimi Atölye yapar (onay beklemez), sözleri sahip yazar; '
                     'miks ve kırpma Müzik Atölyesi\'nde; dağıtım (Spotify vb.) için paket hazırlanır, yükleme sahipte')
     out['Dublaj ve ses'] = 'Gemini ses üretimiyle (anahtar gerekir); dublaj yalnız açık olan seride'
-    out['Paylaşım'] = ('bağlı platformlara onaylı yayın; Instagram → Facebook Sayfası ve X → Threads aynı onayla; '
-                       'Gmail taslağı yazılır, gönderim sahibin onayıyla')
+
+    def paylasim():
+        import bicim
+        instagram = ('Instagram\'a görselli gönderi ve hikâye (görseli Atölye çizer; soru kutusu çıkartmasını sahip ekler)' if bicim.instagram_gorsel(db) else
+                     'Instagram\'a görsel için Facebook Sayfası bağlı ve Meta\'nın sayfada paylaşma izni verilmiş olmalı, şimdi yok')
+        return ('her platform kendi sözünü alır, biri ötekine kopyalanmaz; biçimi sen seçersin: X ve Threads\'te düz söz, gerçek anket, etkinlik; '
+                + instagram + '; Facebook Sayfası\'na yazı; YouTube ve TikTok\'a yalnız video. Hepsi sahibin onayıyla. Gmail taslağı yazılır, gönderim sahibin onayıyla')
+    out['Paylaşım'] = _safe(paylasim, 'bağlı platformlara onaylı yayın')
     out['Gelir ve üretim hatları'] = (
         'satılabilir dijital ürün (PDF rehber / planlayıcı): Tasarı uzun kuyruk nişi seçer, Yazı tam metni yazar, '
         'Pazarlama mağaza başlığı/etiket/açıklamasını yazar; Atölye PDF\'i ve mağaza paketini (ZIP) kendisi '

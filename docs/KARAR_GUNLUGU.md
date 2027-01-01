@@ -1037,12 +1037,30 @@ Karar:
 4. Soru kutusu çıkartması dışarıdan eklenemez: görsel hazırlanır, sahip elle paylaşır. Kart bunu söyler.
 5. Etkinlik, güven açık olsa da sahibe sorulur; sahibin adına çağrıdır. Gün ve saat sözü verilmez.
 6. Instagram görselinde yalnız söz ve "Meczup" imzası vardır; "günlük not", platform adı yazmaz. Sahip onaylarken sözü düzeltirse görsel de yeniden çizilir.
-7. Görsel, Atölye ekranı açıkken çizilir. Çizilmediyse yayın on dakika arayla, en çok altı saat bekler; sonra nedeni yazılır.
+7. Görsel, Atölye ekranı açıkken çizilir. Çizilmediyse yayın iki dakika arayla, en çok altı saat bekler; sonra nedeni yazılır.
 8. Meta'nın verdiği izinler `me/permissions`'tan okunur; eski bağlantı için sahip yeniden bağlamadan tamamlanır. İzin verilmemişse Instagram aday olmaz.
 
 Risk ve bedeli: Gerçek Meta, X ve Threads ile denenmedi; gövdeler resmî belgelere göre yazıldı ve taklitle doğrulandı. Gerçek modelin ne sıklıkta anket ya da etkinlik seçeceği bilinmiyor.
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bicim`, `test_c8_cizim`, `test_t4_meta_bagla`.
 İlgili sonraki iş: "yapıldı" denen eski kararların çalıştırılarak denetlenmesi.
+
+## ADR-079 — 2027-01-01 — Meczup kendiliğinden çalışan işlerin hâlini bilir; yorum okuma sessiz kalmaz
+
+Durum: kabul (30 Aralık'taki "ondan habersiz kuş uçmamalı" kararının eksik kalan yarısı)
+Kararı veren: sahip (30 Aralık 2026); 1 Ocak'taki "yapılmış işler bile eksik çıkıyor" sözüyle yapılan [denetimde](incelemeler/2027-01-01-karar-denetimi.md) bulundu.
+
+Bağlam / sorun: Ekranlar kalktıkça (ADR-063–066) kayıt yalnız Meczup'tan sorulur oldu; ama gece yedeği, sürüm, yorumlar, platform gündemi, tarama, güven ve telefon onun isteminde yoktu. Yetenek satırı ADR-039'dan beri yanlıştı ("X → Threads aynı onayla"). Yorumlar her hesapta dakikada bir okunuyordu (Instagram'da turda altı çağrı); okunamayınca hiçbir yerde yazmıyordu. "Instagram'da paylaş" denen yazı, görseli Atölye çizebildiği hâlde geri çevriliyordu.
+
+Karar:
+
+1. Meczup'un isteminde `atölyenin_hâli` durur: yedi konu, her biri tek satır (`atolye_bilgisi.atolyenin_hali`). Model yokken aynı satır doğrudan cevaptır.
+2. Paylaşım yeteneği bağlantının o anki hâlinden yazılır; elle yazılmış eski cümle kalktı.
+3. Yorumlar 15 dakikada bir, X'te saatte bir okunur (X okumayı ücretlendirir). Onaylanmış yanıt beklemez.
+4. Üst üste üç kez izin, plan ya da sınır yüzünden okunamazsa Meczup nedenini bir kez söyler. Ağ yokluğu sayılmaz.
+5. Sahibin "Instagram'da paylaş" dediği yazının görselini Atölye çizer: üstüne ilk cümleler, açıklamaya metnin tamamı gider.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_ne_olup_bittigi`, `test_bicim`.
+İlgili sonraki iş: sahibin onayıyla `main`.
 
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı

@@ -1009,7 +1009,8 @@ def _bul(database, message, onceki, dosyalar, arama=None):
         text = kiyas.izlenme(db, message) or kiyas.sinir(db, message) or cikarim.birlestir(db, message)
         if text:
             return text, True
-        text = eserler(db, message) or biten_isler(db, message) or tekrar.durum(
+        import atolye_bilgisi
+        text = atolye_bilgisi.hal_cevabi(db, message) or eserler(db, message) or biten_isler(db, message) or tekrar.durum(
             db, 'bekleyen işler neler?' if not arama and _NE_BEKLIYOR.fullmatch(_kat(message).strip(' ?!.')) else 'süren işler neler?' if re.fullmatch(r'(?:sen )?(?:su an(?:da)? |simdi )?ne(?:ler)? yapiyorsun', _kat(message)) else message) or is_durumu(db, message)
         if text:
             return text, True

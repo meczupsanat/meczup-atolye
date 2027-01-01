@@ -249,11 +249,13 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
     have = {m['kind'] for m in found['media']} | ({'text'} if text else set())
     import platform_metni
     own = platform_metni.oku(db, run_id, round_no)
+    import bicim
     for platform in candidates:
         need = NEEDS[platform]
+        ciz = platform == 'Instagram' and bool(text) and not have & set(need) and bicim.instagram_gorsel(db)  # ADR-078: yazının görselini Atölye çizer
         if platform in IKINCI and not acik(db, platform):
             skipped.append((platform, 'hesabı bağlı değil ya da Bağlantılar’da kapalı'))
-        elif not have & set(need):
+        elif not have & set(need) and not ciz:
             skipped.append((platform, NEED_WORDS.get(need, 'uygun biçim yok')))
         elif not asked and linked and platform not in linked:  # K4: adını söylerse elle paylaşmak üzere hazırlanır
             skipped.append((platform, 'hesabı bağlı değil'))
@@ -263,7 +265,7 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
             skipped.append((platform, own[platform]['neden']))
         else:
             entries.append({'platform': platform, 'body': (own.get(platform) or {}).get('metin') or None,
-                            'asset': _pick(found['media'], need)})
+                            'asset': _pick(found['media'], need), 'ciz': ciz})
     whole = _plain(text) or str(title or '')
     own_words = text and _sade(text) != _sade(title)  # yalnız adı olan iş (klip) ve çizim metin sayılmaz; model yokken de adı metin diye gitmez
     fits = [e for e in entries if e['body'] is None and own_words and len(whole) <= LIMITS[e['platform']]]

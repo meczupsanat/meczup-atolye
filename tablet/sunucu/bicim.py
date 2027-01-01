@@ -70,6 +70,17 @@ def koru(platform, eski, yeni):
     return yeni if not found or anket(platform, yeni) else anket_metni(platform, yeni, found[1]) or eski
 
 
+def gorsel_sozu(body, en_cok=190):
+    """Görselin üstüne yazılacak söz: metnin ilk cümleleri; etiket, bağlantı ve kalanı açıklamada durur."""
+    text = ' '.join(re.sub(r'https?://\S+|(?<!\w)#\w+', ' ', str(body or '')).split())
+    out = ''
+    for part in re.split(r'(?<=[.!?…])\s+', text):
+        if out and len(out) + len(part) + 1 > en_cok:
+            break
+        out = f'{out} {part}'.strip()
+    return out if len(out) <= en_cok * 2 else out[:en_cok * 2].rsplit(' ', 1)[0].rstrip(',;:') + '…'
+
+
 def x_govdesi(body):
     found = anket('X', body)
     return {'text': found[0], 'poll': {'options': found[1], 'duration_minutes': ANKET_DAKIKA}} if found else {'text': body}
