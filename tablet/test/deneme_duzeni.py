@@ -266,7 +266,7 @@ class FakeGemini:
                 text = (outer.sohbet(json.loads(heard.group(1))) if heard else '') or text
                 said = outer.niyet and ('⟦istek|' in prompt or 'ELLERİN (gizli satır)' in prompt) and re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt)
                 wish = outer.niyet(json.loads(said.group(1))) if said else ''
-                yeni = re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt) if 'ELLERİN (gizli satır)' in prompt and outer.anlar and not wish and '⟦yap' not in text else None
+                yeni = re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt) if 'ELLERİN (gizli satır)' in prompt and outer.anlar and not wish and not re.search('[İi]ş (?:başlatma|açma)[,.]', prompt) and '⟦yap' not in text else None
                 if yeni:  # anlayan model: açık iş emrini satıra döker
                     import meczup_intent
                     soz = json.loads(yeni.group(1))

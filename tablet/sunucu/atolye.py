@@ -3323,9 +3323,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             try:
                 with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'):
-                    answer = ask_gemini(model, claim['context']['prompt'] + sohbet_gorseli.KURAL, subject=claim['request_id'],
+                    answer = ask_gemini(model, claim['context']['prompt'] + sohbet_gorseli.KURAL + sohbet_gorseli.YALNIZ_OKU, subject=claim['request_id'],
                                         purpose='Meczup serbest sohbet', media_parts=parts)
-                answer = sohbet_eylem.parse_tags(anlama.modelden(karakter.ayikla(answer)[0])[0])[0]
+                answer = sohbet_eylem.parse_tags(anlama.modelden(karakter.ayikla(answer)[0])[0])[0] or 'Görsele baktım ama cevap çıkaramadım. Yeniden sorar mısın?'
             except (GeminiHTTPError, RuntimeError) as exc:
                 kapali = modelsiz.kapali(exc)
                 if not kapali:
@@ -7916,7 +7916,7 @@ def soru_tick():
             return bulunan['metin']
         try:
             with gemini_output_limit(MECZUP_CHAT_OUTPUT), paid_scope('meczup'), gemini_sohbet():
-                text = ask_gemini(model, ctx['prompt'] + (bulunan['ek'] if bulunan else '') + (sohbet_gorseli.KURAL if parts else ''), subject='bekleyen-soru',
+                text = ask_gemini(model, ctx['prompt'] + (bulunan['ek'] if bulunan else '') + (sohbet_gorseli.KURAL + sohbet_gorseli.YALNIZ_OKU if parts else ''), subject='bekleyen-soru',
                                   purpose='Meczup serbest sohbet · dönüş', **({'media_parts': parts} if parts else {}))
         except (GeminiHTTPError, RuntimeError) as exc:
             if modelsiz.kapali(exc):
