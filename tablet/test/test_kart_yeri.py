@@ -28,7 +28,7 @@ class Aday(unittest.TestCase):
     def setUp(self):
         self.fx = fixtures.WorkflowOperationsTest()
         self.fx.setUp()
-        self.addCleanup(self.fx.tearDown)
+        self.addCleanup(self.fx.doCleanups)
 
     def bagla(self, *platforms):
         with atolye.database() as db:
