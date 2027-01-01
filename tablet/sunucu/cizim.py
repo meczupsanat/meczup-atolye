@@ -776,9 +776,9 @@ def hata(database, identity, reason):
     return {'ok': True}
 
 
-def _surdur(db, run):
-    """Çizimi bekleyen iş hemen sürer."""
-    changed = db.execute("UPDATE personal_tool_operations SET state='pending',error='',attempt=0 WHERE run=? AND state='blocked' AND tool='cizim'", (run,)).rowcount
+def _surdur(db, run, tool='cizim'):
+    """Çizimi (ya da ekrandaki kaydı) bekleyen iş hemen sürer."""
+    changed = db.execute("UPDATE personal_tool_operations SET state='pending',error='',attempt=0 WHERE run=? AND state='blocked' AND tool=?", (run, tool)).rowcount
     if changed:
         db.execute("UPDATE personal_runs SET state='running',error='',owner='',lease_until='' WHERE id=? AND state='blocked'", (run,))
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='stopped_runs'").fetchone():

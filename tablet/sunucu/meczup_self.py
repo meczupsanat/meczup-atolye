@@ -294,7 +294,10 @@ def _production(db):
         parts = ['tablette 2.5D sesli video (WebM) her zaman']
         parts.append('MP4: ' + ('tablette yapılır' if here else
                      ('eşli bilgisayar istasyonunda yapılır (' + ', '.join(s['name'] for s in stations)[:60] + ')'
-                      if stations else 'tablette FFmpeg yok, eşli bilgisayar da yok · bilgisayar istasyonu eşlenirse yapılır')))
+                      if stations else 'tablette FFmpeg yok, eşli bilgisayar da yok; kayıt açık ekranda yapılır')))
+        if not here and not stations:  # ADR-082
+            parts.append('hazır videoya altyazı (döküm, çeviri), dikey 9:16 kesit, müzik kesme/katman/ses düzeyi ve kayıtlar arası boşluk kapatma '
+                         'tablette yapılır; Atölye ekranı açık ve dokunulmadan kalmalı, video kendi süresi kadar sürer')
         return '; '.join(parts)
     out['Video'] = _safe(video, 'bilinmiyor')
     out['Flow sahneleri'] = ('Flow\'un API\'si yok: Atölye istemi, biçimi (yatay/dikey), süreyi ve sesi hazırlar; '

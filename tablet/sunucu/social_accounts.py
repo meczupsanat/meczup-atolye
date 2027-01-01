@@ -543,7 +543,7 @@ def return_address(provider, port):
     return f"http://{'localhost' if provider == 'instagram' else '127.0.0.1'}:{port}/oauth/callback"
 
 
-def oauth_start_platform(data):
+def oauth_start_platform(data, ek_izin=''):
     """Start 1-click browser OAuth2 PKCE flow for YouTube, X, Instagram, or TikTok."""
     provider = studio.field(data, 'provider', 24).lower()
     if provider not in OAUTH_PROVIDERS:
@@ -584,7 +584,7 @@ def oauth_start_platform(data):
         'response_type': 'code',
         'client_key' if provider == 'tiktok' else 'client_id': client_id,
         'redirect_uri': redirect_uri,
-        'scope': cfg['scopes'],
+        'scope': cfg['scopes'] + ek_izin,
         'state': state,
         **cfg['extra_auth'],
     }

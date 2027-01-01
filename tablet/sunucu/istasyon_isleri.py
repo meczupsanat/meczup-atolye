@@ -45,6 +45,8 @@ def _wait_tail(db, needs=('ffmpeg',)):
     import mp4_station
     if mp4_station.can_do(db, needs):
         return 'bilgisayar istasyonunda hazırlanıyor.'
+    if 'ffmpeg' in needs:
+        return 'Atölye ekranı açık kalınca tablette hazırlarım.'
     return 'bilgisayar açılınca hazırlarım.' if _paired(db) else 'bilgisayar eşlenip açılınca hazırlarım.'
 
 
@@ -96,7 +98,8 @@ def dikey(db, root, work):
             args.update(srt=srt, srt_sha256=files[-1]['sha256'])
     except (ValueError, OSError):
         return ''  # video 256 MB'den büyük ya da erişilemiyor: kesit yazı olarak kalır
-    spec = {'tool': 'dikey_kesit', 'args': args, 'files': files, 'room': ROOM_CLIP[0], 'agent': ROOM_CLIP[1],
+    from production_quality import caption_layout
+    spec = {'tool': 'dikey_kesit', 'args': args, 'files': files, 'room': ROOM_CLIP[0], 'agent': ROOM_CLIP[1], 'kutu': caption_layout('9:16'),
             'd4': 'dikey', 'run': latest[0], 'round': latest[1]}
     mp4_station._insert(db, KIND, work, ref, f'Dikey kesit · {len(clips)} kesit', spec, ('ffmpeg',))
     db.execute("UPDATE turevler SET state='sirada' WHERE run=? AND round=? AND kind='kesit'", latest)
@@ -186,6 +189,9 @@ def valid(db, job, spec):
         return '' if sec and sec['state'] == 'bekliyor' else 'Kapak karesi artık beklenmiyor.'
     if not db.execute('SELECT 1 FROM works WHERE id=?', (job['work'],)).fetchone():
         return 'Eser silindi.'
+    if spec.get('d4') in ('hazir', 'ses'):
+        import hazir_video
+        return hazir_video.gecerli(db, spec)
     return ''
 
 
@@ -199,10 +205,13 @@ def _say(db, spec, key, line):
 def finish(db, root, job, spec, adopted, station):
     """Çıktılar esere alındı (``mp4_station._finish``). Döner: istasyon sonucuna not."""
     kind = spec.get('d4')
+    if kind in ('hazir', 'ses'):
+        import hazir_video
+        return hazir_video.bitti(db, spec, adopted)
     if kind == 'dikey':
         db.execute("UPDATE turevler SET state='kesildi' WHERE run=? AND round=? AND kind='kesit'",
                    (spec['run'], spec['round']))
-        videos = [o for o in adopted if o['name'].endswith('.mp4')]
+        videos = [o for o in adopted if o['name'].endswith(('.mp4', '.webm'))]
         line = f'Dikey kesitler hazır: {len(videos)} kısa video (9:16) eserde. Beğenirsen “paylaş” demen yeter.'
         _say(db, spec, f"d4-dikey:{job['id']}", line)
         return line
@@ -232,6 +241,9 @@ def finish(db, root, job, spec, adopted, station):
 
 
 def failed(db, job, spec, message):
+    if spec.get('d4') in ('hazir', 'ses'):
+        import hazir_video
+        hazir_video.olmadi(db, spec, message)
     if spec.get('d4') == 'dikey':
         db.execute("UPDATE turevler SET state='hata' WHERE run=? AND round=? AND kind='kesit' AND state='sirada'",
                    (spec['run'], spec['round']))
@@ -239,6 +251,9 @@ def failed(db, job, spec, message):
 
 
 def undone(db, job, spec):
+    if spec.get('d4') in ('hazir', 'ses'):
+        import hazir_video
+        hazir_video.olmadi(db, spec, 'Geri alındı.')
     if spec.get('d4') == 'dikey':
         db.execute("UPDATE turevler SET state='geri' WHERE run=? AND round=? AND kind='kesit' AND state='sirada'",
                    (spec['run'], spec['round']))

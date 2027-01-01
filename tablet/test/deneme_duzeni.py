@@ -57,7 +57,12 @@ def _gonder(yol, body):
     istek = urllib.request.Request(YER, json.dumps({'yol': yol, 'body': body}).encode())
     return json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(istek, timeout=10).read())
 atolye.x_request = lambda path, token, body=None: _gonder('x/' + path, body)
-dis_servisler.http = lambda method, url, token='', body=None, **_: _gonder(url, body if isinstance(body, dict) else None)
+def _http(method, url, token='', body=None, **_):
+    got = _gonder(url, body if isinstance(body, dict) else None)
+    if isinstance(got, dict) and got.get('izin_yok'):
+        raise dis_servisler.ConnectionRequired('Servis izni reddetti (HTTP 403).')
+    return got
+dis_servisler.http = _http
 import social_accounts, social_posts
 social_posts.api_json = lambda url, token='', body=None, form=False: _gonder(url, body)
 social_accounts.meta_izinleri = lambda token: ' '.join(_gonder('izinler', None).get('izinler', []))
@@ -188,6 +193,8 @@ class FakeGemini:
         self.tepki, self.modeller, self.dusunce = None, MODELS, None
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = self.denetim = None
         self.gorsel, self.ret, self.anlar = None, None, True
+        self.profil, self.profil_izni, self.hesap_onerisi = {}, True, None  # platformdaki ayarlar · yazma izni · fn(istem) → {ayar: (yeni, neden)}
+        self.altyazi = None  # fn(istem) → [(başlangıç ms, bitiş ms, söz)]
         self.gonderiler, self.izinler = [], []  # `sosyal=True`: [(yol, gövde)]; Meta'nın verdiği izinler
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
@@ -256,6 +263,10 @@ class FakeGemini:
                         text = json.dumps(own_text, ensure_ascii=False)
                 if outer.gorsel and prompt.startswith('GÖRSEL TARİFİ'):
                     text = outer.gorsel(prompt)
+                if prompt.startswith('HESAP AYARI'):
+                    text = json.dumps({'ayarlar': [{'ayar': k, 'yeni': y, 'neden': n} for k, (y, n) in (outer.hesap_onerisi(prompt) if outer.hesap_onerisi else {}).items()]}, ensure_ascii=False)
+                if prompt.startswith('ALTYAZI'):  # ADR-082: döküm, çeviri, düzeltme
+                    text = json.dumps({'cues': [{'start_ms': a, 'end_ms': b, 'text': t} for a, b, t in (outer.altyazi(prompt) if outer.altyazi else [])]}, ensure_ascii=False)
                 if prompt.startswith('ÇİZİM TARİFİ'):
                     text = outer.cizim
                 if prompt.startswith('PAYLAŞIM DENETİMİ'):
@@ -307,6 +318,8 @@ class FakeGemini:
         if body:
             with self.lock:
                 self.gonderiler.append((path, body))
+        if 'brandingSettings' in path or '/2/users/me' in path or 'about' in path or 'biography' in path or body and re.search(r'v24.0/\d+$', path):  # ADR-083: profil ayarı
+            return self._profil(path, body)
         if '?fields=images' in path:
             return {'images': [{'source': 'https://scontent.fbcdn.net/gorsel.jpg'}]}
         if 'instagram_business_account' in path:
@@ -320,6 +333,16 @@ class FakeGemini:
             with self.lock:
                 self.yayinlar.append(('X' if path[:2] == 'x/' else 'Threads' if path.endswith('/threads') else 'Facebook', body.get('text') or body.get('message')))
         return {'data': {'id': '42', 'username': 'meczupsanat'}, 'id': '42', 'access_token': 'sayfa'}
+
+    def _profil(self, path, body):
+        if body:
+            if self.profil_izni is False:
+                return {'izin_yok': True}
+            self.profil.update(((body.get('brandingSettings') or {}).get('channel')) or body)
+            return {'success': True}
+        if 'brandingSettings' in path:
+            return {'items': [{'id': 'UC1', 'brandingSettings': {'channel': dict(self.profil)}}]}
+        return {'data': dict(self.profil)} if '/2/users/me' in path else dict(self.profil)
 
     def close(self):
         self.server.shutdown()

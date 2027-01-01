@@ -19,10 +19,12 @@ Sahibin kurulumu kuruldu: FFmpeg yok, bilgisayar yok, yalnız ücretsiz anahtar,
 | Yorumlara eşlik (K9) | Dakikada bir okuyordu; okunamayınca susuyordu |
 
 ## Bilgisayar olmadan yapılamayan
-Kod var, FFmpeg ister; eşli bilgisayar olmadan iş sırada bekler: müzik odasında miks, kırpma ve ses düzeyi; videodan dikey kesit; kayıtlar arası boşluk kapatma; çok dilli tanıtım kesiti; 2.5D videonun bilgisayarda MP4'ü (tablette açık ekran kaydeder). Aynı nedenle Meczup YouTube ve TikTok'a kendiliğinden içerik öneremez.
+2 Ocak'ta kapandı (ADR-082): müzik odasında miks, kırpma ve ses düzeyi, videodan dikey kesit ve kayıtlar arası boşluk artık açık tablet ekranında yapılır; hazır videoya altyazı eklendi. Bilgisayar yalnız ComfyUI ile yerel görsel için gerekir.
+
+Meczup YouTube ve TikTok'a hâlâ kendiliğinden içerik önermez; tabletin hangi biçimde kaydettiği görülünce açılabilir.
 
 ## Yalnız gerçek hesapla görülebilecek
 Gerçek Gemini'nin ne sıklıkta anket, etkinlik ya da hikâye seçeceği; X'in yorum ve gündem okumaya izin verip vermediği; Instagram görsel yolu; Suno.
 
 ## Karar bekleyenler
-İkisi de aynı akşam karara bağlandı: kitap metninin ücretsiz modele giden payı ve aynı konunun tek kartı (ADR-080). Bilgisayar isteyen işlerin tabletteki karşılığı sırada.
+İkisi de aynı akşam karara bağlandı: kitap metninin ücretsiz modele giden payı ve aynı konunun tek kartı (ADR-080).

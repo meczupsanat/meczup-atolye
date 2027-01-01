@@ -10,7 +10,7 @@ const kendiKurgu = (() => {
   }
 
   async function run() {
-    if (busy || isPhone || !token || document.hidden || Date.now() - lastTouch < IDLE_MS) return false;
+    if (busy || ekranIstasyonu.mesgul || isPhone || !token || document.hidden || Date.now() - lastTouch < IDLE_MS) return false;
     if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return false;
     busy = true;
     try {
@@ -41,7 +41,7 @@ const kendiKurgu = (() => {
 
   // Arayüz turunun görünmeyen çerçevesi kayıt yapmaz.
   if (!arayuzTuruKipi) degisinceCalistir(run, {yedek: 15000, enAz: 4000});
-  return {run};
+  return {run, get mesgul() { return busy; }};
 })();
 
 // Sohbetteki sonucun altında klip: dokununca ekranın üstünde açılır ve oynar (sohbet çerçevesi video için dar).

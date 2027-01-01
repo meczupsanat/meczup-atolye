@@ -659,6 +659,7 @@ body:not(.phone) .chat-header > div:first-child { touch-action: none; user-selec
 #today-grid li.is-target > .today-item { border-color: var(--gold); box-shadow: 0 0 0 2px #e8ba7655; }
 #today-grid li .work-choice { margin-top: 6px; }
 .today-context, .today-meta { font-size: .86rem; }
+.hesap-metni { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; font-size: .9rem; }
 .today-meta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .today-empty { margin: .55rem 0 0; }
 @media (max-width: 680px) {

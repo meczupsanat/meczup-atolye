@@ -2087,7 +2087,7 @@ function renderToday(data) {
         chat_offer:'Sohbet sorusu', plan_wait:'Meczup', owner_need:'Meczup soruyor'
       };
       // L13: sürüm güncellemesi otomasyon önerisi değil.
-      const kind = item.client_device === 'update' ? 'Yeni sürüm' : kinds[item.kind] || item.kind;
+      const kind = item.client_device === 'update' ? 'Yeni sürüm' : item.remedy?.startsWith('hesap_') ? 'Hesap ayarı' : kinds[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
       if (key) row.dataset.key = key;
@@ -2098,7 +2098,7 @@ function renderToday(data) {
         : studioDate(item.due));
       control.append(element('span', [item.work_title, kind].filter(Boolean).join(' · '), 'today-context'),
         element('strong', item.title),
-        element('span', [item.status, detail, due].filter(Boolean).join(' · '), 'today-meta'));
+        element('span', [item.status, item.remedy?.startsWith('hesap_') ? '' : detail, due].filter(Boolean).join(' · '), 'today-meta'));
       // Yol haritası 20: aynı olayın öteki satırları ayrı kart olmaz; bu kartın altında görünür.
       if (item.also?.length) control.append(element('span', 'Aynı olay: ' + item.also
         .map(other => [kinds[other.kind] || other.kind, other.status].filter(Boolean).join(' · ')).join('; '), 'today-also'));
@@ -2113,6 +2113,7 @@ function renderToday(data) {
       // M18: ajanın sahipten istediği malzeme/onay ya da Meczup'un oda önerisi — sohbetteki sorunun aynısı.
       if (item.kind === 'owner_need') row.append(...todayOwnerActions(item));
       // M4: kod gerektirmeyen otomasyon önerisi (güven ver, onayı kaldır, Meczup yapsın) — tek dokunuş.
+      if (item.remedy?.startsWith('hesap_')) row.append(element('p', item.detail, 'hesap-metni'));  // ADR-083: ne, neden; kısaltılmadan
       if (item.kind === 'owner_action') row.append(...todayOwnerActions(item));
       // GEL-026-B1: düzeltmelerinden çıkan kural / beceri önerisi satırda tek dokunuş (ayrıntı satıra dokununca).
       if (item.kind === 'skill_growth') row.append(...todayOwnerActions({...item, apply_label: 'Onayla'}));
@@ -2180,6 +2181,12 @@ function atolyeUpdate(version) {
     };
     bridge.postMessage(String(version || ''));
   });
+}
+
+// ADR-083: profil metnini uygulamalara açmayan platformda (Instagram, Threads, TikTok) sahip yapıştırır.
+async function hesapMetniKopyala(detail) {
+  await navigator.clipboard.writeText(detail.split('\nYeni: ')[1].split('\nNeden: ')[0]);
+  notify('Metin kopyalandı; profilini açıp yapıştır.');
 }
 
 function todayOwnerActions(item, after = () => refreshToday(true)) {
@@ -2255,6 +2262,7 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
       if (result.message) notify(result.message);
       return after();
     }
+    if (action === 'apply' && item.remedy === 'hesap_metni') await hesapMetniKopyala(item.detail);
     if (action === 'apply' && item.client_pref) {
       try { localStorage.setItem('meczup-ayar-' + item.client_pref, item.client_value); } catch {}
     }

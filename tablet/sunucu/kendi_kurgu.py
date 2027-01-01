@@ -305,8 +305,9 @@ def media(db, run):
 
 def videos(db, turns):
     """Sohbetteki sonuç mesajlarının klipleri: {mesaj isteği: {'asset','name'}}."""
+    import hazir_video
     if not turns or not _has(db, 'kendi_kurgu_sonuc'):
-        return {}
+        return hazir_video.videolar(db, turns)
     marks = ','.join('?' * len(turns))
-    return {r['turn']: {'asset': r['asset'], 'name': r['name']} for r in db.execute(
-        f'SELECT s.* FROM kendi_kurgu_sonuc s JOIN assets a ON a.id=s.asset WHERE s.turn IN ({marks})', list(turns))}
+    return {**hazir_video.videolar(db, turns), **{r['turn']: {'asset': r['asset'], 'name': r['name']} for r in db.execute(
+        f'SELECT s.* FROM kendi_kurgu_sonuc s JOIN assets a ON a.id=s.asset WHERE s.turn IN ({marks})', list(turns))}}

@@ -408,7 +408,7 @@ def dispatch(db, root):
         else:
             station_job = mp4_station.enqueue_music(db, root, op, args, ids)
             db.execute("UPDATE music_ops SET state='istasyon',station_job=?,note=?,updated=? WHERE id=?",
-                       (station_job, 'Bilgisayar istasyonu bekleniyor (FFmpeg).', studio.stamp(), op['id']))
+                       (station_job, 'Bilgisayar istasyonu bekleniyor (FFmpeg).' if mp4_station.can_do(db, ('ffmpeg',)) else 'Atölye ekranı açıkken tablette yapılır.', studio.stamp(), op['id']))
     return local
 
 

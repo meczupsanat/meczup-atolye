@@ -1095,6 +1095,43 @@ Karar:
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `paylasim_karti_browser.cjs`, `living_automation_085_browser.cjs`. 1280×800 ve 800×1232 ekranda bakıldı; tablette denenmedi.
 İlgili sonraki iş: müzik kesme ve dikey videonun tablette yapılması; sahibin onayıyla `main`.
 
+## ADR-082 — 2027-01-02 — "Bilgisayar yapar" denen ses ve video işini açık tablet ekranı yapar
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027, 23.45: "ne eksikse ekle, zaten yaptığımız şeyler bunlar"; "eksik olanı yap, çalışanı bozma").
+
+Bağlam / sorun: Müzik kesme ve katman, ses düzeyi, kayıtlar arası boşluk ve dikey kesit FFmpeg istiyordu; eşli bilgisayar olmadığı için hiçbiri yapılmıyordu. Hazır bir videoya altyazı eklemek hiç yoktu.
+
+Karar:
+
+1. Kuyruk, teslim ve geri alma aynen kalır. İşi yapan değişir: eşli FFmpeg'li bilgisayar yoksa açık Atölye ekranı alır (`web/ekran-istasyonu.js`).
+2. Video kaydı gerçek zamanlıdır. Ekran beş saniye boştaysa başlar; dokununca ya da ekran kapanınca bırakılır, sonra baştan alınır. Bu bırakma hata sayılmaz.
+3. "Videoya altyazı ekle", "dikey yap", "0:10-0:40 arasını kes": eserdeki videoya uygulanır (`hazir_video.py`). Eserde altyazı dosyası varsa o kullanılır; yoksa ses dökülür, istenen dile çevrilir. Yanlış duyulan söz "düzelt" ile değişir, özgün video yerinde kalır.
+4. Müzik çıktısı 48 kHz WAV'dır. Suno için küçültme MP3 değil, 20 MB'ın altında tek kanal WAV olur.
+
+Bulunup düzeltilen: model yokken "Bunu iş olarak başlatayım mı?" sorusuna "evet" denince adı geçen eser yerine yeni eser açılıyordu.
+
+Risk ve bedeli: Tablet WebView'inin kayıt biçimi (MP4 ya da WebM) ve hızı gerçek cihazda görülmedi; yavaşsa küçük kareyle yeniden alır. Döküm sınırı altı dakika, video on dakikadır. ComfyUI ile yerel görsel üretimi bilgisayar ister.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_hazir_video`, `ekran_istasyonu_browser.cjs`, `test_gel026_d4_istasyon`.
+İlgili sonraki iş: ADR-083; tablette deneme.
+
+## ADR-083 — 2027-01-02 — Hesabın ajanı profil ayarını önerir, onayla kendisi değiştirir
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027: "her ajan kendi bağlı olduğu mecranın ayarlarını yapabiliyor mu … bana neyi neden yaptığını açıklar ve onay ister").
+
+Karar:
+
+1. Ajan hesabın şimdiki ayarını okur, model gerçekten eksik olanı nedeniyle önerir. Hesaba ayda bir bakılır; sahip sohbette isteyince hemen.
+2. Bugün'de ayar ayar "şimdi, yeni, neden" görünür. "Uygula" platformda değiştirir, "Geri al" eskisini geri yazar. Platform reddederse nedeni söylenir, öneri bekler.
+3. X: ad, tanıtım, site, yer. Facebook Sayfası: hakkında, açıklama, site. YouTube: kanal açıklaması, anahtar kelimeler, ülke. Öteki ayarlar silinmez.
+4. Instagram, Threads ve TikTok profil metnini uygulamalara açmaz; metin hazır gelir, sahip yapıştırır.
+5. Parola, güvenlik, gizlilik, kullanıcı adı ve ödeme ayarına dokunulmaz.
+
+Risk ve bedeli: Gerçek platformda denenmedi. Facebook ek izin (`pages_manage_metadata`) ister; bu izin yalnız bir ret sonrasındaki ilk yeniden bağlanmada istenir ki Meta uygulamasında tanımlı değilse bağlanma bozulmasın.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_hesap_ayari`.
+İlgili sonraki iş: sahibin onayıyla `main`, tablette deneme.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

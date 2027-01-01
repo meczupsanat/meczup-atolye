@@ -615,9 +615,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
                 db.execute("UPDATE personal_runs SET state='blocked',owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),reason,identity))
             return {'kind':'blocked','run':identity,'reason':reason}
-        if operation['tool']=='cizim':
-            import cizim  # C8: çizim açık ekranda yapılır; ekran kapalıysa iş vazgeçmeden bekler
-            result,reason=cizim.yap(database,root,run,position,args,agent)
+        if operation['tool'] in ('cizim','hazir_video'):
+            import cizim,hazir_video  # C8, ADR-082: çizim ve kayıt açık ekranda yapılır; ekran kapalıysa iş vazgeçmeden bekler
+            result,reason=(cizim if operation['tool']=='cizim' else hazir_video).yap(database,root,run,position,args,agent)
             with database() as db:
                 if result is None:
                     db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))

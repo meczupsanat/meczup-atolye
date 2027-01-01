@@ -82,7 +82,8 @@ def product(db, root, run_id, round_no):
                          (run_id, int(round_no or 1))).fetchone()
     text = (row['content'] or row['text']) if row else ''
     import cizim
-    if cizim.is_notu(text):  # K1: "kapağı çizdim (1280×720, JPEG)…" sahibe yazılmış nottur; çizim işinin metni yoktur
+    import hazir_video
+    if cizim.is_notu(text) or hazir_video.is_notu(text):  # K1: "kapağı çizdim (1280×720, JPEG)…" sahibe yazılmış nottur; çizim işinin metni yoktur
         text = ''
     media, seen = [], set()
     import kendi_kurgu  # L17: Flow işinin çıktısı kurgulanan klip (tek tek sahne klipleri değil)

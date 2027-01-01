@@ -271,10 +271,13 @@ function phoneApprovalItems(data) {
 
   // M4: otomasyon önerileri (güven ver, onayı kaldır, Meczup yapsın) — masadaki Bugün satırıyla aynı kaynak.
   for (const a of data.owner_actions || []) {
-    add(a.created, phoneApprovalCard(a.from || 'Meczup', a.title, 'Otomasyon önerisi', body => {
-      body.append(element('p', a.detail || '', 'sub'), phoneRow(
-        studioButton(a.apply_label || 'Uygula', () => phoneDecide('/api/telefon-karar', {kind: 'owner_action', id: a.key, decision: 'apply'},
-          'Uygulandı; Bugün’de tek dokunuşla geri alabilirsin.')),
+    add(a.created, phoneApprovalCard(a.from || 'Meczup', a.title, a.remedy.startsWith('hesap_') ? 'Hesap ayarı' : 'Otomasyon önerisi', body => {
+      body.append(element('p', a.detail || '', a.remedy.startsWith('hesap_') ? 'sub hesap-metni' : 'sub'), phoneRow(
+        studioButton(a.apply_label || 'Uygula', async () => {
+          if (a.remedy === 'hesap_metni') await hesapMetniKopyala(a.detail);
+          return phoneDecide('/api/telefon-karar', {kind: 'owner_action', id: a.key, decision: 'apply'},
+            a.remedy === 'hesap_metni' ? 'Metin kopyalandı; profilini açıp yapıştır.' : 'Uygulandı; Bugün’de tek dokunuşla geri alabilirsin.');
+        }),
         studioButton('Hayır', () => phoneDecide('/api/telefon-karar', {kind: 'owner_action', id: a.key, decision: 'decline'}))));
     }, 'owner-action', a.key));
   }

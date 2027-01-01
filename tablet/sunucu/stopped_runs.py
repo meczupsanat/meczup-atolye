@@ -37,7 +37,7 @@ def initialize(db):
 
 
 WAIT_MINUTES = 30
-_MODEL_WAIT = re.compile(r'Model bağlı değil|Model bütçesi bu işe yetmiyor|Kitap metni(?:nin tamamı)? (?:ücretsiz modele gitmez|olabilir)|Ekran açılınca çizerim')
+_MODEL_WAIT = re.compile(r'Model bağlı değil|Model bütçesi bu işe yetmiyor|Kitap metni(?:nin tamamı)? (?:ücretsiz modele gitmez|olabilir)|Ekran açılınca çizerim|Ekran açıkken kaydederim')
 
 
 def model_waiting(reason):

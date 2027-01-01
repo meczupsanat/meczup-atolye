@@ -223,6 +223,8 @@ import vade
 import community_sync
 import dubbing_studio
 import bolum_dublaj
+import hazir_video
+import hesap_ayari
 import kendi_kurgu
 from youtube_test import PrivateTest, UploadOutcomeUnknown, video_id
 import social_posts
@@ -290,6 +292,7 @@ STUDIO_POST.add('/api/guncelleme-islem')  # L13: APK imza parolası cihaz kasas�
 STUDIO_POST.add('/api/paylasim-metin')  # L21 (Ö39): Android'den paylaşılan metin/bağlantı Meczup sohbetine
 STUDIO_GET.add('/api/mp4-istasyonu')
 STUDIO_POST.add('/api/mp4-istasyonu')
+STUDIO_POST.add('/api/ekran-istasyonu')  # ADR-082: ses ve video işini açık tablet ekranı yapar
 STUDIO_POST.update(('/api/sonraki-tur','/api/hata-kaydi-karar','/api/kabul'))
 STUDIO_GET.add('/api/ajan-becerileri')
 STUDIO_GET.add('/api/oda-kart')
@@ -391,6 +394,7 @@ ASSETS = {
     '/cinecode-player.js': ('cinecode-player.js', 'text/javascript; charset=utf-8'),
     '/flow.js': ('flow.js', 'text/javascript; charset=utf-8'),
     '/kendi-kurgu.js': ('kendi-kurgu.js', 'text/javascript; charset=utf-8'),
+    '/ekran-istasyonu.js': ('ekran-istasyonu.js', 'text/javascript; charset=utf-8'),  # ADR-082
     '/suno.js': ('suno.js', 'text/javascript; charset=utf-8'),
     '/finans.js': ('finans.js', 'text/javascript; charset=utf-8'),
     '/kabul.js': ('kabul.js', 'text/javascript; charset=utf-8'),
@@ -750,6 +754,7 @@ def initialize():
         dubbing_studio.initialize(db)
         bolum_dublaj.initialize(db)
         kendi_kurgu.initialize(db)
+        hazir_video.initialize(db)
         upgrade_guard.initialize(db)
         schedule_watch.initialize(db)
         owner_touch.initialize(db)
@@ -3161,7 +3166,7 @@ def today_queue(db, work='', gemini=False):
     # L13: istemcinin işi (Termux'u başlatmak, paketi açmak) için gereken alanlar da geçer; eskiden düşüyordu ve
     # "Güncelle" yalnız kararı yazıyordu. Güncelleme satırı "Otomasyon önerisi" değil "Yeni sürüm" etiketiyle gelir.
     actions=[{'kind':'owner_action','id':a['key'],'work':'','work_title':'','title':a['title'],
-              'status':'Yeni sürüm' if a['remedy'] in guncelleme.KARTLAR else 'Otomasyon önerisi',
+              'remedy':a['remedy'],'status':'Yeni sürüm' if a['remedy'] in guncelleme.KARTLAR else 'Hesap ayarı' if a['remedy'].startswith('hesap_') else 'Otomasyon önerisi',
               'detail':a['detail'],'due':None,'created':a['created'],'lane':'approval','apply_label':a['apply_label'],
               **({'client_pref':a['client_pref'],'client_value':a['client_value']} if a.get('client_pref') else {}),
               **({'client_device':a['client_device'],'subject':a['subject']} if a.get('client_device') else {}),
@@ -3255,7 +3260,8 @@ class Handler(BaseHTTPRequestHandler):
                 intent['kind'] == 'ask' or intent.get('belirsiz') and not modelsiz.soru_mu(message) and modelsiz.is_gibi(message)):
             if intent['kind'] == 'chat':  # A13: kural emin değil, soracak model de yok
                 with database() as db:
-                    intent = {**intent, 'kind': 'ask', 'work': meczup_routing.chat_binding(db)['context_work'], 'reason': anlama.MODEL_NEDENI}
+                    named = meczup_intent._match_work(work_context.folded(message), meczup_intent.works_for(db))
+                    intent = {**intent, 'kind': 'ask', 'work': named['id'] if named else meczup_routing.chat_binding(db)['context_work'], 'reason': anlama.MODEL_NEDENI}
             return 'Bunu iş olarak başlatayım mı?', intent, False
         found = modelsiz.cevap(database, message, neden, onceki=next((t['message'] for t in reversed(history) if t['message']), ''),
                                dosyalar=claim['context']['shared'], yapistirilan=bool(pasted), donebilir=donebilir)
@@ -3301,6 +3307,14 @@ class Handler(BaseHTTPRequestHandler):
                     notes.append(line)
                 if started and not launched:
                     launched, goal = started, brief
+                continue
+            if kind == 'settings':  # ADR-083
+                with database() as db:
+                    neden = hesap_ayari.iste(db, target, content)
+                if neden:
+                    notes.append(neden)
+                else:
+                    threading.Thread(target=hesap_ayarina_bak, daemon=True).start()  # sahip bekliyor: sıradaki turu beklemez
                 continue
             number = re.search(r'\d+', target)
             item = rows.get(runs[int(number.group()) - 1]) if number and 0 < int(number.group()) <= len(runs) else None
@@ -4066,7 +4080,7 @@ class Handler(BaseHTTPRequestHandler):
                 if eser_adi and not work:
                     payload['eser_adi'] = eser_adi
                 wait_id = meczup_planner.defer(db, payload, work=work)
-                kendi = bool(oda_verisi.kendi_plani(db, goal) or cizim.plan(db, goal, work))  # model istemez: kota doluyken de hemen başlar
+                kendi = bool(oda_verisi.kendi_plani(db, goal) or hazir_video.plan(db, goal, work) or cizim.plan(db, goal, work))  # model istemez: kota doluyken de hemen başlar
                 row = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
             WAKE.set()
             self.repeat_note(goal, work, conversation, meczup_intent.WAIT_PREFIX + wait_id)
@@ -4808,7 +4822,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/sosyal-hesaplar':
             action=studio.field(data,'action',32,False) or 'save'
             if action=='oauth_start':
-                return social_accounts.oauth_start_platform(data)
+                return social_accounts.oauth_start_platform(data, hesap_ayari.ek_izin(database, str(data.get('provider') or '').lower()))
             if action=='oauth_finish':
                 got=social_accounts.oauth_exchange(data)  # 32: ağ beklerken veritabanı tutulmaz
                 with database() as db:
@@ -4938,6 +4952,12 @@ class Handler(BaseHTTPRequestHandler):
                 return paylasim.share_text(db, data.get('text'), data.get('subject'))
         if path=='/api/mp4-istasyonu':
             return mp4_istasyonu_islem(data)
+        if path=='/api/ekran-istasyonu':
+            if self.phone_only:raise PermissionError('Bu iş ana cihazın ekranında yapılır.')
+            with database() as db:
+                out=mp4_station.ekran(db,asset_root(),data)
+            if data.get('action')=='finish':WAKE.set()
+            return out
         if path=='/api/otonomi-kurallari':
             action=studio.field(data,'action',32,False) or 'policy'
             with database() as db:
@@ -5076,6 +5096,7 @@ class Handler(BaseHTTPRequestHandler):
             return {'remote':PHONE_REMOTE_URL,'lan':PHONE_LAN_URL}
         if path=='/api/telefon-karar':
             kind=studio.field(data,'kind',32)
+            if kind=='owner_action' and data.get('decision') in ('approve','grant','apply'):hesap_ayari.karar(database,DB.parent,studio.field(data,'id',120),'apply')
             pro_model=(live_default_gemini_model(prefer_pro=True) if API_KEY else '')
             if kind=='hierarchy':
                 adv_fn,adv_model=advisor_call()
@@ -5586,6 +5607,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Geçerli bir Flow ses işlemi seç.')
         if path == '/api/model-bildirim':
             identity = studio.field(data, 'id', 120)
+            hesap_ayari.karar(database, DB.parent, identity, str(data.get('action') or ''))  # ADR-083: platforma yazma kilit dışında
             with database() as db:
                 if owner_actions.owns(db, identity):  # M4: otomasyon önerisi (uygula / Hayır / Geri al / Tamam)
                     db.execute('BEGIN IMMEDIATE')
@@ -6926,7 +6948,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = cizim.teslim(database, asset_root(), studio.field(q, 'id', 32), int(q['no']), self.rfile.read(size))
                 else:
                     size = int(self.headers.get('Content-Length', '0'))
-                    limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi') else 250000 if path in ('/api/hiyerarsi-islem',) or path.startswith('/api/kisisel-calisma') else 50000
+                    limit=1100000 if path in ('/api/bulten-aktar','/api/sahne-recetesi','/api/ekran-istasyonu') else 250000 if path in ('/api/hiyerarsi-islem',) or path.startswith('/api/kisisel-calisma') else 50000
                     if not 0 < size <= limit or self.headers.get_content_type() != 'application/json':
                         raise ValueError('Geçersiz istek.')
                     data = json.loads(self.rfile.read(size))
@@ -7345,6 +7367,17 @@ def kendiliginden_kurtar():
     return tried
 
 
+HESAP_AYARI = threading.Lock()
+
+
+def hesap_ayarina_bak():
+    with HESAP_AYARI:
+        try:
+            hesap_ayari.tara(database, DB.parent)
+        except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
+            background_failure('Hesap ayarları', exc, location='hesap_ayarina_bak')
+
+
 @arka_plan_iscisi
 def reporting_worker(stop=None):
     stop = stop if stop is not None else threading.Event()
@@ -7355,6 +7388,7 @@ def reporting_worker(stop=None):
             social_accounts.izinleri_tamamla(database, DB.parent)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             background_failure('Sosyal hesap yenileme', exc, location='reporting_worker')
+        hesap_ayarina_bak()
         if stop.is_set():
             break
         try:
@@ -7532,6 +7566,9 @@ def waiting_stage_ctx(db, work_id, goal_text, explicit_model, route):
 
 
 atelier_hierarchy.STAGE_CTX = waiting_stage_ctx
+hazir_video.SOR = lambda prompt, work, parts=None: ask_gemini(
+    meczup_chat_model() if parts else free_agent_model() or resolve_live_gemini_tier('standard'), prompt, work=work, purpose='Video altyazısı', media_parts=parts) if API_KEY else None
+hesap_ayari.MODEL, hesap_ayari.VAR = lambda prompt: call_free_research_model(prompt, purpose='Hesap ayarı'), lambda: bool(API_KEY)  # ADR-083
 cizim.MODEL = lambda prompt: call_free_research_model(prompt, purpose='Ressam’ın sahne tarifi')
 
 

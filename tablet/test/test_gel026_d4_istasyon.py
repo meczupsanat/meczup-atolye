@@ -93,7 +93,7 @@ class VerticalClipTests(StationBase):
         self.fx.asset('bolum.srt', SRT)
         with atolye.database() as db:
             line = istasyon_isleri.dikey(db, atolye.asset_root(), self.work)
-            self.assertIn('bilgisayar eşlenip açılınca hazırlarım', line)
+            self.assertIn('Atölye ekranı açık kalınca tablette hazırlarım', line)  # ADR-082
             self.assertEqual(istasyon_isleri.dikey(db, atolye.asset_root(), self.work), '')  # ikinci kez kuyruğa girmez
             self.assertEqual({r[0] for r in db.execute("SELECT state FROM turevler WHERE kind='kesit'")}, {'sirada'})
         config = self.pair(CAPS)
