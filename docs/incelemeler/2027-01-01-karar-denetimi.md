@@ -19,7 +19,7 @@ Sahibin kurulumu kuruldu: FFmpeg yok, bilgisayar yok, yalnız ücretsiz anahtar,
 | Yorumlara eşlik (K9) | Dakikada bir okuyordu; okunamayınca susuyordu |
 
 ## Bilgisayar olmadan yapılamayan
-2 Ocak'ta kapandı (ADR-082): müzik odasında miks, kırpma ve ses düzeyi, videodan dikey kesit ve kayıtlar arası boşluk artık açık tablet ekranında yapılır; hazır videoya altyazı eklendi. Bilgisayar yalnız ComfyUI ile yerel görsel için gerekir.
+2 Ocak'ta kapandı (ADR-082): müzik odasında miks, kırpma ve ses düzeyi, videodan dikey kesit ve kayıtlar arası boşluk artık açık tablet ekranında yapılır; hazır videoya altyazı eklendi. Hâlâ bilgisayar isteyen iki iş: bölümden kendiliğinden çok dilli tanıtım kesiti (eldeki videoya istenen dilde altyazı tablette eklenebilir) ve ComfyUI ile yerel görsel.
 
 Meczup YouTube ve TikTok'a hâlâ kendiliğinden içerik önermez; tabletin hangi biçimde kaydettiği görülünce açılabilir.
 
