@@ -1001,6 +1001,27 @@ Doğrulanan: "Eşik"e verilen yazı işi ücretsiz modelle yalnız planlanır, y
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar`.
 İlgili sonraki iş: sahibin onayıyla `main`.
 
+## ADR-077 — 2027-01-01 — İş söylenen esere gider; kota haberi işle ilgisiz kayıt dizmez
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027, 15:16–15:18 tablet görüntüleri, 0.87-test.3; "bunlara da bak").
+
+Bağlam / sorun: "Merhaba eseri için … odalarına ver" denen iş, kayıtta "Merhaba" olmadığı için az önce konuşulan başka esere bağlandı; yazar sahipten iki konunun ilişkisini sordu. Aynı kusur ADR-075'in kodunda da üretildi. Kota haberi "Merhaba" adlı filmleri, platform gündemini ve bağlı hesapları dizdi, iki kez geldi. Sahibin "… emin misin?" sorusu ders sayılmıştı.
+
+Karar:
+
+1. Sahibin ya da modelin söylediği ad kayıtta yoksa iş o adla yeni esere açılır; konuşulan esere bağlanmaz. Model yeni iş için "yeni" yazar.
+2. Yeni eserin adı talimatın tamamı değil, söylenen addır ("Merhaba eseri için …" → Merhaba). Uzun ad kelimenin ortasından kesilmez.
+3. Eserin ve odaların adı konu sayılmaz; açık kaynakta aranmaz.
+4. Kota haberinde platform gündemi ve hesap listesi yoktur; aynı talimat için haber bir kez gelir.
+5. Soru ders değildir; daha önce deftere girmiş sorular da okunmaz. Kayıt silinmez. "Daha kısa yazar mısın?" istektir, derstir.
+6. İş satırında model adları ve anahtar ayrıntısı yerine neden yazar: "Ücretsiz kota doluydu".
+
+Önceki kararlarla bu dalda kapanmış olanlar: 429'da beş denemede vazgeçme (ADR-069), odadaki "Son bulgular", alttaki kutunun taşması, aynı onaydan kalan "Açık" kayıt (ADR-068).
+Karar bekleyen: aynı gün aynı konuda (ör. aynı gündem etiketinin iki hâli) iki ayrı paylaşım kartı açılabiliyor.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_tablet_0101`, `test_duran_is_haberi`.
+İlgili sonraki iş: sahibin onayıyla `main`.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

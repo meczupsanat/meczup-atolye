@@ -1044,7 +1044,7 @@ ELLER = ('ELLERİN (gizli satır): Sahip senden bir iş istiyorsa ya da teklif e
          'konuşmanın bütününden anla: kısa, dolaylı, sinirli, yarım söylenmiş olabilir; söylediğini daha önce yapmadığın için kızıyorsa o işi '
          'şimdi yap. Yanıtın en sonuna tek satır ekle:\n'
          '⟦yap|iş|eser adı|ne yapılacak⟧ yeni iş başlatır. Ne yapılacağını odaların konuşmayı bilmeden anlayacağı açıklıkta yaz: konu, biçim, yer, '
-         'konuşmada kararlaştırılan her ayrıntı. Eser eserlerin_adları’ndan biriyse adını aynen yaz, yeni bir işse boş bırak; '
+         'konuşmada kararlaştırılan her ayrıntı. Eser eserlerin_adları’ndan biriyse adını aynen yaz, yeni bir işse yeni yaz; '
          'hangisi olduğu belli değilse sor.\n'
          '⟦yap|düzelt|no|ne değişecek⟧ elimdeki_işler’den birini düzelttirir. ⟦yap|bitti|no|⟧ sahip onu beğenip kapattıysa. '
          '⟦yap|göster|no|⟧ metnini görmek istiyorsa; metni Atölye ekler, sen yazma.\n'

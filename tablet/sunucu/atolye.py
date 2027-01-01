@@ -3249,10 +3249,10 @@ class Handler(BaseHTTPRequestHandler):
                                dosyalar=claim['context']['shared'], yapistirilan=bool(pasted), donebilir=donebilir)
         return found['metin'], intent, found['sakla']
 
-    def sohbetten_ac(self, goal, work, model, **oda):
+    def sohbetten_ac(self, goal, work, model, eser_adi='', **oda):
         """→ (Meczup'un cevabı, başlayan iş ya da None)."""
         try:
-            launched = self.launch_from_chat(goal, work, work_choice='' if work else 'new',
+            launched = self.launch_from_chat(goal, work, work_choice='' if work else 'new', eser_adi=eser_adi,
                                              **(oda or {'meczup_model': model, 'background': CHAT_PLAN_IN_BACKGROUND}))
         except (ValueError, OSError, RuntimeError) as exc:
             return 'İşi başlatamadım: ' + str(exc)[:300], None
@@ -3276,12 +3276,15 @@ class Handler(BaseHTTPRequestHandler):
         for kind, target, content in acts[:3]:
             if kind == 'launch':
                 with database() as db:
-                    named = meczup_intent._match_work(work_context.folded(target or content), works)
-                    work = named['id'] if named else oda['work'] if oda else meczup_routing.chat_binding(db, message=content)['context_work']
+                    target = target.strip(' "“”\'‘’')
+                    yeni = work_context.folded(target) in ('yeni', 'yeni eser')
+                    named = None if yeni else meczup_intent._match_work(work_context.folded(target or content), works)
+                    ad = '' if yeni or named else studio.clip(target, 70)  # söylediği ad kayıtta yok: o adla açılır, başka esere bağlanmaz
+                    work = '' if yeni or ad else named['id'] if named else oda['work'] if oda else meczup_routing.chat_binding(db, message=content)['context_work']
                     brief = meczup_intent.tarif(db, content, message, oda['turlar'] if oda else None)
                 if gorsel:  # K8: odalar sahibin gösterdiği görseli sözle okur
                     brief = self.gorselle_is(brief, gorsel, work) or brief
-                line, started = self.sohbetten_ac(brief, work, model, **(oda['launch'] if oda else {}))
+                line, started = self.sohbetten_ac(brief, work, model, ad, **(oda['launch'] if oda else {}))
                 if not started or started.get('kitap') or not text:
                     notes.append(line)
                 if started and not launched:
@@ -4015,7 +4018,7 @@ class Handler(BaseHTTPRequestHandler):
             return {'id': result}
 
     def launch_from_chat(self, goal, work, conversation='meczup', focus='', work_choice='', meczup_model='',
-                         background=False, model_choice=''):
+                         background=False, model_choice='', eser_adi=''):
         """S12 (b): sohbetten niyeti anlaşılan ya da talimata çevrilen işi başlatır.
 
         Meczup sohbeti Meczup yönetiminde zincir açar; oda/ajan sohbeti o odaya (ajana) gider.
@@ -4026,7 +4029,7 @@ class Handler(BaseHTTPRequestHandler):
         scope = meczup_intent.parse_conversation(conversation)
         pro_model = live_default_gemini_model(prefer_pro=True) if API_KEY else ''
         payload = {'action': 'launch', 'route': 'meczup', 'work': work, 'brief': goal,
-                   'title': goal.splitlines()[0][:90], 'request_id': studio.identifier(),
+                   'title': studio.clip(goal.splitlines()[0], 90), 'request_id': studio.identifier(),
                    'focus': focus or '', 'work_choice': work_choice or '',
                    # S27: sohbet penceresinde elle seçilen model bu işte Meczup'un iş anlarına geçer
                    # (son paket okuması); odalar/ajanlar değişmez. Boş = Otomatik (Pro zinciri).
@@ -4048,6 +4051,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not work:
                         payload['work_choice'] = 'new'
                 payload['work'] = work
+                if eser_adi and not work:
+                    payload['eser_adi'] = eser_adi
                 wait_id = meczup_planner.defer(db, payload, work=work)
                 kitap = kitap_metni.kanal_yok(db, work)
                 kendi = bool(oda_verisi.kendi_plani(db, goal) or cizim.plan(db, goal, work))  # model istemez: kota doluyken de hemen başlar
@@ -4057,8 +4062,10 @@ class Handler(BaseHTTPRequestHandler):
             if not row:  # yol haritası 8: eser planla birlikte açılır; adı talimattan, şimdiden söylenir
                 why = meczup_routing.NAMED_WHY
             return {'run': meczup_intent.WAIT_PREFIX + wait_id, 'waiting': True, 'deferred': True, 'work': work,
-                    'work_title': row[0] if row else meczup_routing.new_work_title(goal),
+                    'work_title': row[0] if row else eser_adi or meczup_routing.yeni_eser_adi(goal),
                     'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar', 'kitap': kitap and not kendi, 'kendi': kendi}
+        if eser_adi and not work:
+            payload['create_work_title'] = eser_adi
         try:
             result = atelier_hierarchy.launch_chain(
                 database, asset_root(), payload, api_key=API_KEY, default_gemini_model=pro_model,

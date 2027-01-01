@@ -210,6 +210,11 @@ def kokler(text):
 def konu_kelimeleri(goal, title=''):
     """İşin konusu, sahibin yazdığı biçimle ve sırayla (biçim ve eylem sözleri atılır); konu yoksa eserin adı."""
     import meczup_routing
+    import room_files
+    named = meczup_routing.soylenen_ad(goal)
+    if named:  # eserin adı konu değildir: "Merhaba eseri için" diye "Merhaba" filmi aranmaz
+        goal, title = re.sub(r'(?i)\b' + re.escape(named) + r'\b', ' ', re.sub(r'\beseri\w*', ' ', str(goal), count=1)), ''
+    goal = re.sub('|'.join(map(re.escape, room_files.ROOM_NAMES.values())) + r'|\boda(?:lar)?[ıi]?n?a?\b', ' ', str(goal or ''))  # işin verildiği yer
     for text in (goal, title):
         text = re.sub(r"['’`´]\w+", ' ', str(text or ''))  # "Eşik'in" → "Eşik"
         subject = meczup_routing._subject_words(work_context.folded(text))

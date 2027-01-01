@@ -822,6 +822,11 @@ def _gemini_ok_for(db, work, api_key):
     return not autonomy_policy.text_protected(db, work) or autonomy_policy.paid_gemini_ready()
 
 
+def _sade_neden(note):
+    """İş satırına model adı ve anahtar ayrıntısı değil, neden yazılır."""
+    return 'Ücretsiz kota doluydu' if 'kota' in str(note) else 'Modele ulaşamadım'
+
+
 def _no_model_reason(db, work, api_key):
     """A9: iş durduysa nedeni doğru söylenir: model bağlı ama metin kitaptan (ya da kitaptan mı, bilinmiyor)."""
     if (api_key or model_gateway.listing(db)) and autonomy_policy.text_protected(db, work):
@@ -917,7 +922,7 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     defter = defterler.okut(db, work, room, agent, skip=revision_note)  # C12: kendi defteri, odasınınki, Meczup'un verdiği
     written = [d.split(' (')[0] for k, v in defter.items() if k != 'kural' for d in v]
     lessons = [r for r in learning_loop.list_room_lessons(db, work, room, limit=8)
-               if not any(defterler.ayni(d, w) or defterler.ters(d, w) for d in defterler.dersler(r['note'].split(': ', 1)[-1]) for w in written)]
+               if not defterler.soru_mu(r['note'].split(': ', 1)[-1]) and not any(defterler.ayni(d, w) or defterler.ters(d, w) for d in defterler.dersler(r['note'].split(': ', 1)[-1]) for w in written)]
     # GEL-026-B5: eserin ve odanın ≤40 satırlık DURUM kartı (burada ne var, son karar, duran/sıradaki iş).
     durum = {k: v for k, v in room_files.refresh_status(db, root, work, room).items()} if root is not None else {
         'eser': room_files.status_text(db, work=work), 'oda': room_files.status_text(db, room=room)}
@@ -1736,12 +1741,12 @@ def _meczup_model_plan(database, planner, data, goal_text, *, work_id, work_choi
     own = owner_path.from_path(path)
     if own:
         # Sahip odaları adıyla verdi: plan sahibin kararıdır, tahmin değil → beklemeden başlar (0 token).
-        own['note'] = note + ' · senin yolunla başlattım'
+        own['note'] = _sade_neden(note) + ' · senin yolunla başlattım'
         return own, picked
     with database() as db:
         reused = _owner_fit(meczup_planner.similar_approved(db, work_row, goal_text), path)
     if reused:
-        reused['note'] = note + ' · bu işin onaylı planını kullandım'
+        reused['note'] = _sade_neden(note) + ' · bu işin onaylı planını kullandım'
         return reused, picked
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -1814,9 +1819,9 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 create = not work_id
             if create and not work_id:
                 import eser_adi
-                given_title = studio.field(data, 'create_work_title', 110, False) or eser_adi.bekleyen_ad(db, wait_id)  # ADR-067
+                given_title = eser_adi.bekleyen_ad(db, wait_id) or studio.field(data, 'create_work_title', 110, False)  # ADR-067
                 w_title = (given_title
-                           or meczup_routing.new_work_title(goal_text))
+                           or meczup_routing.yeni_eser_adi(goal_text))
                 w_kind = (studio.field(data, 'create_work_kind', 40, False)
                           or meczup_routing.new_work_kind(goal_text, work_choice))
                 work_id = studio.identifier()

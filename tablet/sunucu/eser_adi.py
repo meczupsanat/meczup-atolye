@@ -88,7 +88,7 @@ def _planlanan(db, name=''):
     meczup_planner.initialize(db)
     for row in db.execute("SELECT id,payload FROM meczup_plan_waits WHERE state='waiting' AND work='' ORDER BY created DESC,rowid DESC LIMIT 5"):
         data = json.loads(row['payload'])
-        old = data.get('eser_adi') or meczup_routing.new_work_title(data.get('goal') or data.get('instruction') or '')
+        old = data.get('eser_adi') or meczup_routing.yeni_eser_adi(data.get('goal') or data.get('instruction') or '')
         if not name or tr_lower(old) == tr_lower(name):
             return {'id': row['id'], 'data': data, 'ad': old}
     return None
