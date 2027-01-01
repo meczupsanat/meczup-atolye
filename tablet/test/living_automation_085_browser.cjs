@@ -151,7 +151,7 @@ finally:
     await feb6TodayItem.waitFor();
     await feb6TodayItem.click();
     await pad.getByRole('heading', {name: /Otomatik Paylaşım Onayı/}).waitFor();
-    await pad.getByRole('button', {name: /Reels MP4 indir|9:16 Meczup Kartını indir/}).first().waitFor();
+    await pad.getByRole('button', {name: /Reels MP4 indir|Meczup kartını indir/}).first().waitFor();
     await pad.getByRole('button', {name: 'Onayla ve Takvime Al', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
 

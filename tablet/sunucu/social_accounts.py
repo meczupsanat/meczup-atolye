@@ -481,6 +481,33 @@ def get_valid_token(db, data_dir, provider, account_id='', *, requester=None):
     return token, dict(row)
 
 
+def meta_izinleri(token):
+    """Meta belirteç cevabında izinleri yazmaz; verilenler ayrıca okunur ('' : okunamadı, sonra yeniden denenir)."""
+    try:
+        rows = _http_get_json('https://graph.facebook.com/v24.0/me/permissions', token=token).get('data') or []
+    except (OSError, ValueError, AttributeError):
+        return ''
+    return ' '.join(str(r.get('permission')) for r in rows if isinstance(r, dict) and r.get('status') == 'granted')
+
+
+def izinleri_tamamla(database, data_dir):
+    """ADR-078: izinleri kaydedilmemiş Meta bağlantısı sahip yeniden bağlamadan tamamlanır. Döner: tamamlanan hesap sayısı."""
+    with database() as db:
+        rows = [r[0] for r in db.execute("SELECT account_id FROM social_accounts WHERE provider='instagram' AND connected=1 AND COALESCE(scopes,'')=''")]
+    done = 0
+    for account in rows:
+        try:
+            with database() as db:
+                token, _ = get_valid_token(db, data_dir, 'instagram', account)
+        except (OSError, ValueError, RuntimeError):
+            continue
+        found = meta_izinleri(token)  # ağ, kilit dışında
+        if found:
+            with database() as db:
+                done += db.execute("UPDATE social_accounts SET scopes=? WHERE provider='instagram' AND account_id=?", (found[:2000], account)).rowcount
+    return done
+
+
 def refresh_due_accounts(database, data_dir, *, requester=None):
     """Background keep-alive loop: proactively refreshes expiring tokens so sessions stay alive."""
     refreshed = []
@@ -714,7 +741,8 @@ def oauth_exchange(data, *, exchanger=None, profile_reader=None):
         client_secret=pending['client_secret'],
         expires_in=expires_in,
         remember=pending['remember'],
-        scopes=str((token_data or {}).get('scope') or (cfg['scopes'] if provider == 'threads' else '')),
+        scopes=str((token_data or {}).get('scope') or (cfg['scopes'] if provider == 'threads' else '')
+                   or (meta_izinleri(access_token) if provider == 'instagram' and exchanger is None else '')),
     )
 
 

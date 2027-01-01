@@ -2679,6 +2679,9 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                         mode = 'live'
                     elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and is_video:
                         mode = social_accounts.OAUTH_PROVIDERS[prov]['mode']
+                    elif p == 'Instagram' and acc and asset:
+                        import bicim  # ADR-078: görsel kendiliğinden çıkar
+                        mode = bicim.kip(db, root, asset)
                     else:
                         mode = 'manual'
                     db.execute(

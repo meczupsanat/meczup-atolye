@@ -633,11 +633,12 @@ def _teslim_yaz(database, root, row, position, agent):
 
 # ------------------------------------------------------------------ paylaşım kartı
 
-def kart_iste(db, asset, title, body, platform, look, *, work='', sanat_mi=False):
-    """FFmpeg olmayan cihazda (tablet) hazırlanan SVG kart, ekranda JPEG'e çizilir; dosyanın kimliği değişmez."""
+def kart_iste(db, asset, title, body, platform, look, *, work='', sanat_mi=False, boy=1920, yalin=False):
+    """FFmpeg olmayan cihazda (tablet) hazırlanan SVG kart, ekranda JPEG'e çizilir; dosyanın kimliği değişmez. `yalin`: takipçinin göreceği
+    görsel; iç başlık ("günlük not") ve platform adı yazılmaz, yalnız söz."""
     now = studio.stamp()
-    recipe = {'kart': {'baslik': ' '.join(str(title or '').split())[:140], 'metin': ' '.join(str(body or '').split())[:420], 'ad': f"{look['ad']} · {str(platform).upper()}", 'vurgu': look['vurgu'], 'zemin': list(look['zemin'])},
-              'arsiv': not sanat_mi, 'kareler': []}
+    recipe = {'kart': {'baslik': ' '.join(str(title or '').split())[:140], 'metin': ' '.join(str(body or '').split())[:420], 'ad': f"{look['ad']} · {str(platform).upper()}", 'vurgu': look['vurgu'], 'zemin': list(look['zemin']), 'yalin': yalin},
+              'arsiv': not sanat_mi, 'boy': boy, 'kareler': []}
     db.execute("INSERT OR REPLACE INTO cizim_istek(id,tur,hedef,work,tarif,state,created,updated) VALUES(?,'kart',?,?,?,'hazirlanacak',?,?)", (asset, asset, work or '', json.dumps(recipe, ensure_ascii=False), now, now))
 
 
@@ -668,7 +669,7 @@ def _hazirla(database, root):
     photo = None
     if words and recipe['arsiv']:
         photo = _arsivden(database, root, '', words[:3], ()) if parts is None else None  # sahnesi bilinen konu için arşive çıkılmaz: kart yüzlercedir
-    recipe['kareler'] = [{'en': 1080, 'boy': 1920, 'kart': card, 'tohum': int(row['id'][:6], 16), 'gorsel': photo, 'parcalar': [] if photo else parts or [],
+    recipe['kareler'] = [{'en': 1080, 'boy': recipe.get('boy', 1920), 'kart': card, 'tohum': int(row['id'][:6], 16), 'gorsel': photo, 'parcalar': [] if photo else parts or [],
                           'palet': {**palet(card['vurgu'], koyu=True), 'ust': card['zemin'][0], 'alt': card['zemin'][1], 'yer': card['zemin'][2], 'vurgu': card['vurgu']}}]
     with database() as db:
         db.execute("UPDATE cizim_istek SET tarif=?,state='bekliyor',updated=? WHERE id=? AND state='hazirlanacak'", (json.dumps(recipe, ensure_ascii=False), studio.stamp(), row['id']))

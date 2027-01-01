@@ -608,11 +608,13 @@ def threads_publish(uid, token, text, *, call=None):
     text = str(text or '').strip()
     if not text:
         raise ServiceError('Threads için metin boş.')
+    import bicim
+    alanlar = bicim.threads_alanlari(text)  # ADR-078: soru ve seçenekler gerçek anket olur
     if len(text) > THREADS_LIMIT:
         raise ServiceError(f"Metin {len(text)} karakter; Threads sınırı {THREADS_LIMIT}. Kesmedim, Threads'e gitmedi.")
     if not re.fullmatch(r'[0-9]{1,32}', str(uid)):
         raise ServiceError('Threads hesap kimliği geçersiz.')
-    container = call('POST', THREADS + uid + '/threads', token, {'media_type': 'TEXT', 'text': text}, form=True)
+    container = call('POST', THREADS + uid + '/threads', token, {'media_type': 'TEXT', **alanlar}, form=True)
     creation = str(container.get('id') or '')
     if not re.fullmatch(r'[0-9]{1,40}', creation):
         raise ServiceError('Threads kapsayıcısı oluşmadı.')

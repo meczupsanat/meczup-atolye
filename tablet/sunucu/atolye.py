@@ -120,6 +120,7 @@ import stopped_runs
 import anlama
 import chain_keeper
 import usta
+import bicim  # ADR-078
 import cizim  # C8
 import kapak
 import kitap_metni
@@ -6524,7 +6525,7 @@ class Handler(BaseHTTPRequestHandler):
                         connected = account['account_id'] if way == mode else None
                     elif not connected or connected != entry['account']:
                         prov = ('x' if mode == 'live' else 'youtube' if mode == 'youtube_private'
-                                else 'instagram' if mode == social_posts.INSTAGRAM else 'tiktok')
+                                else 'instagram' if mode == social_posts.INSTAGRAM or mode in bicim.KIPLER else 'tiktok')
                         row_acc = db.execute(
                             "SELECT account_id FROM social_accounts WHERE provider=? AND account_id=? AND connected=1",
                             (prov, entry['account']),
@@ -7336,6 +7337,7 @@ def reporting_worker(stop=None):
         yield_to_chat(stop)  # M13
         try:
             social_accounts.refresh_due_accounts(database, DB.parent)
+            social_accounts.izinleri_tamamla(database, DB.parent)
         except (sqlite3.Error, ValueError, OSError, RuntimeError) as exc:
             background_failure('Sosyal hesap yenileme', exc, location='reporting_worker')
         if stop.is_set():
@@ -8163,7 +8165,7 @@ def send_publication(entry):
         return 'Bağlantı bekliyor', str(exc)
     except (OSError, ValueError, KeyError, TypeError):
         return 'Yayın hatası', 'X hesap doğrulaması tamamlanamadı.'
-    body = {'text': entry['body']}
+    body = {'text': entry['body']} if entry['asset'] else bicim.x_govdesi(entry['body'])  # ADR-078: soru ve seçenekler gerçek anket olur
     if entry['asset']:
         with database() as db:
             media = db.execute('SELECT name,size,url FROM assets WHERE id=? AND work=?',
@@ -8214,6 +8216,8 @@ def _social_token_for(mode, account):
 def start_social_publication(entry):
     mode = entry['mode']
     account = entry['account']
+    if mode in bicim.KIPLER:
+        return start_instagram_image(entry)
     token = _social_token_for(mode, account)
     with database() as db:
         media = db.execute('SELECT url, size, name FROM assets WHERE id=? AND work=?',
@@ -8247,8 +8251,49 @@ def start_social_publication(entry):
         finish_publication(db, entry['id'], 'Platform işliyor', None)
 
 
+CIZIM_BEKLE = timedelta(hours=6)
+
+
+def start_instagram_image(entry):
+    """ADR-078: görselli gönderi ya da hikâye. Kartın görseli henüz çizilmediyse (ekran kapalı) yayın on dakika ertelenir, altı saatten
+    sonra nedeniyle durur."""
+    path = asset_root() / str(entry['asset'] or '')
+    raw = path.read_bytes() if entry['asset'] and path.is_file() else b''
+    if not bicim.olcu(raw):
+        now = datetime.now(timezone.utc)
+        with database() as db:
+            if datetime.fromisoformat(entry['approved'] or entry['created']) + CIZIM_BEKLE > now:
+                db.execute("UPDATE publication SET status='Planlandı',due=? WHERE id=? AND status='Gönderiliyor'",
+                           ((now + timedelta(minutes=10)).isoformat(timespec='microseconds'), entry['id']))
+            else:
+                finish_publication(db, entry['id'], 'Yayın hatası', 'Görsel çizilemedi: çizim Atölye ekranı açıkken yapılıyor. Hiçbir şey paylaşılmadı.')
+        return
+    token = _social_token_for(social_posts.INSTAGRAM, entry['account'])
+    call = dis_servisler.http
+    with database() as db:
+        row = db.execute("SELECT page_id FROM social_accounts WHERE provider='instagram' AND account_id=? AND connected=1", (entry['account'],)).fetchone()
+    page = row[0] if row else ''
+    if not page:
+        raise ConnectionRequired('Instagram hesabının Facebook Sayfası bağlı değil; hesabı yeniden bağla.')
+    try:
+        page_token = str(call('GET', dis_servisler.GRAPH + page + '?fields=access_token', token).get('access_token') or '')
+        if not page_token:
+            raise ConnectionRequired('Facebook Sayfası belirteci alınamadı; Meta izinlerini genişlet.')
+        made = bicim.instagram_basla(page, page_token, token, entry['account'], raw, entry['body'], entry['mode'] == bicim.HIKAYE, call=call)
+    except ConnectionRequired:
+        raise
+    except (dis_servisler.ServiceError, ValueError) as exc:  # henüz hiçbir şey yayımlanmadı
+        with database() as db:
+            finish_publication(db, entry['id'], 'Yayın hatası', str(exc)[:300])
+        return
+    with database() as db:
+        db.execute('INSERT INTO publication_social(publication,remote_id,next_check,checks) VALUES(?,?,?,0)', (entry['id'], made, social_schedule('')))
+        finish_publication(db, entry['id'], 'Platform işliyor', None)
+
+
 def check_social_publication(entry):
-    mode = entry['mode']
+    gorsel = entry['mode'] in bicim.KIPLER
+    mode = social_posts.INSTAGRAM if gorsel else entry['mode']
     token = _social_token_for(mode, entry['account'])
     if mode == social_posts.INSTAGRAM:
         def before_publish():
@@ -8263,7 +8308,7 @@ def check_social_publication(entry):
                 if not changed:
                     raise ValueError('Yayın işleminin durumu değişti.')
         result = social_posts.instagram_check(token, entry['account'], entry['remote_id'],
-                                              before_publish=before_publish)
+                                              before_publish=before_publish, **({'tur': 'Yayımlandı'} if gorsel else {}))
     else:
         result = social_posts.tiktok_check(token, entry['remote_id'])
     with database() as db:
@@ -8347,7 +8392,7 @@ def publication_tick():
                 except (OSError, ValueError):
                     finish_publication(db, entry['id'], 'Hata', 'Onaylı teslim dosyası doğrulanamadı.')
                     return
-    if entry['mode'] not in social_posts.SOCIAL_MODES:
+    if entry['mode'] not in (*social_posts.SOCIAL_MODES, *bicim.KIPLER):
         status, result = send_publication(entry)
         with database() as db:
             finish_publication(db, entry['id'], status, result)

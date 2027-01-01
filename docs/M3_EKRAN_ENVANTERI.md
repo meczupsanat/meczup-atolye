@@ -204,32 +204,32 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/automation-studio.js:486 | düğme | Onayla ve Yanıtla | karar | G38 |
 | web/automation-studio.js:492 | düğme | Kapat | gezinme | G10 |
 | web/automation-studio.js:512 | form | Taslak oluştur | istek | G34 |
-| web/automation-studio.js:558 | düğme | Reels MP4 indir / 9:16 Meczup Kartını indir | çıktı | G35 |
-| web/automation-studio.js:610 | düğme | Onayla ve Takvime Al | karar | G38 |
-| web/automation-studio.js:619 | düğme | Düzeltme İste | karar | G38 |
-| web/automation-studio.js:629 | düğme | Reddet | karar | G38 |
-| web/automation-studio.js:664 | düğme | Onayla ve Odada Başlat | karar | G38 |
-| web/automation-studio.js:673 | düğme | Ertele | vazgeç | G39 |
-| web/automation-studio.js:681 | düğme | Reddet | karar | G38 |
-| web/automation-studio.js:708 | düğme | Beceri Önerisini Onayla | karar | G38 |
-| web/automation-studio.js:716 | düğme | Reddet | karar | G38 |
-| web/automation-studio.js:743 | düğme | Onayla ve Yanıtla | karar | G38 |
-| web/automation-studio.js:749 | düğme | Kapat | gezinme | G10 |
-| web/automation-studio.js:771 | düğme | Uzman önerisini onayla | karar | G38 |
-| web/automation-studio.js:777 | düğme | Şimdilik kalsın | vazgeç | G39 |
-| web/automation-studio.js:824 | form | Eser ayarını elle kaydet | ayar | G37 |
-| web/automation-studio.js:849 | düğme | Eski kalkana dön (tam metin kapalı) | ayar | G37 |
-| web/automation-studio.js:856 | düğme | Otomatik kurala dön | ayar | G37 |
-| web/automation-studio.js:872 | düğme | Dublajı kapat / Dublajı aç | ayar | G37 |
-| web/automation-studio.js:873 | düğme | Varsayılana dön | ayar | G37 |
-| web/automation-studio.js:903 | düğme | WAV indir | çıktı | G35 |
-| web/automation-studio.js:922 | düğme | Geri al | vazgeç | G39 |
-| web/automation-studio.js:960 | düğme | Tüm platformlarda güven | ayar | G37 |
-| web/automation-studio.js:962 | düğme | Güveni geri çek | ayar | G37 |
-| web/automation-studio.js:968 | düğme | Yeniden güven | ayar | G37 |
-| web/automation-studio.js:999 | düğme | Kaldır | karar | G38 |
-| web/automation-studio.js:1006 | form | Kalıp ekle | ayar | G37 |
-| web/automation-studio.js:1016 | form | Eşiği kaydet | ayar | G37 |
+| web/automation-studio.js:559 | düğme | Reels MP4 indir / Meczup kartını indir | çıktı | G35 |
+| web/automation-studio.js:611 | düğme | Onayla ve Takvime Al | karar | G38 |
+| web/automation-studio.js:620 | düğme | Düzeltme İste | karar | G38 |
+| web/automation-studio.js:630 | düğme | Reddet | karar | G38 |
+| web/automation-studio.js:665 | düğme | Onayla ve Odada Başlat | karar | G38 |
+| web/automation-studio.js:674 | düğme | Ertele | vazgeç | G39 |
+| web/automation-studio.js:682 | düğme | Reddet | karar | G38 |
+| web/automation-studio.js:709 | düğme | Beceri Önerisini Onayla | karar | G38 |
+| web/automation-studio.js:717 | düğme | Reddet | karar | G38 |
+| web/automation-studio.js:744 | düğme | Onayla ve Yanıtla | karar | G38 |
+| web/automation-studio.js:750 | düğme | Kapat | gezinme | G10 |
+| web/automation-studio.js:772 | düğme | Uzman önerisini onayla | karar | G38 |
+| web/automation-studio.js:778 | düğme | Şimdilik kalsın | vazgeç | G39 |
+| web/automation-studio.js:825 | form | Eser ayarını elle kaydet | ayar | G37 |
+| web/automation-studio.js:850 | düğme | Eski kalkana dön (tam metin kapalı) | ayar | G37 |
+| web/automation-studio.js:857 | düğme | Otomatik kurala dön | ayar | G37 |
+| web/automation-studio.js:873 | düğme | Dublajı kapat / Dublajı aç | ayar | G37 |
+| web/automation-studio.js:874 | düğme | Varsayılana dön | ayar | G37 |
+| web/automation-studio.js:904 | düğme | WAV indir | çıktı | G35 |
+| web/automation-studio.js:923 | düğme | Geri al | vazgeç | G39 |
+| web/automation-studio.js:961 | düğme | Tüm platformlarda güven | ayar | G37 |
+| web/automation-studio.js:963 | düğme | Güveni geri çek | ayar | G37 |
+| web/automation-studio.js:969 | düğme | Yeniden güven | ayar | G37 |
+| web/automation-studio.js:1000 | düğme | Kaldır | karar | G38 |
+| web/automation-studio.js:1007 | form | Kalıp ekle | ayar | G37 |
+| web/automation-studio.js:1017 | form | Eşiği kaydet | ayar | G37 |
 | web/calisma.js:39 | düğme | «label» | istek | G34 |
 | web/calisma.js:72 | düğme | Son eser () «…» | istek | G34 |
 | web/calisma.js:78 | düğme | Başka eser · Başlat | karar | G38 |

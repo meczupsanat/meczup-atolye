@@ -203,18 +203,18 @@ def instagram_start_local(token, account, path, size, caption, *, on_created):
     return container
 
 
-def instagram_check(token, account, container, *, before_publish):
+def instagram_check(token, account, container, *, before_publish, tur='Reels yayımlandı'):
     status = api_json(META + container + '?fields=status_code', token)['status_code']
     if status == 'IN_PROGRESS':
         return None
     if status != 'FINISHED':
         if status == 'PUBLISHED':
-            return 'Reels yayımlandı', 'Instagram medya kapsayıcısı · ' + container
+            return tur, 'Instagram medya kapsayıcısı · ' + container
         raise ValueError('Instagram videoyu işleyemedi veya kapsayıcının süresi doldu.')
     before_publish()
     result = api_json(META + account + '/media_publish', token, {'creation_id': container}, form=True)
     media = remote_id(result['id'], r'[0-9]{1,32}')
-    return 'Reels yayımlandı', 'Instagram medya kimliği · ' + media
+    return tur, 'Instagram medya kimliği · ' + media
 
 
 def tiktok_start(token, path, size):

@@ -157,7 +157,7 @@ class Kart(unittest.TestCase):
             with Ekran(a) as ekran:
                 self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM character_posts WHERE media_kind='jpeg'"), 40), 'kart JPEG olmadı')
             kare = ekran.kareler[0]
-            self.assertEqual((kare['en'], kare['boy'], bool(kare['parcalar'])), (1080, 1920, True))
+            self.assertEqual((kare['en'], kare['boy'], bool(kare['parcalar'])), (1080, 1350, True))  # ADR-078: akış gönderisi 4:5
             self.assertIn('aynı yerdeyiz', kare['kart']['metin'])
             ad, boyut = a.oku('SELECT name,size FROM assets WHERE id=?', post['media_asset_id'])[0]
             ham = (a.data / 'eser-dosyalari' / post['media_asset_id']).read_bytes()

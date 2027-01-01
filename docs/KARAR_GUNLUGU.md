@@ -1022,6 +1022,28 @@ Karar bekleyen: aynı gün aynı konuda (ör. aynı gündem etiketinin iki hâli
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_tablet_0101`, `test_duran_is_haberi`.
 İlgili sonraki iş: sahibin onayıyla `main`.
 
+## ADR-078 — 2027-01-01 — Biçimi de Meczup seçer; anket gerçek anket, Instagram'a görsel ve hikâye
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027: "ajanlar kendi platformlarının gündemine göre içerik önerecekti ve bu bazen oylama, etkinlik vs de olabilir"; "evet tabi yapalım").
+
+Bağlam / sorun: 16 Aralık kararının yarısı yapılmıştı. Yer ve söz Meczup'undu, biçim hep listedeki ilk biçimdi: X'te düz söz. Anket hiç seçilmiyor, elle yazılsa düz yazı gidiyordu. Instagram tablette (FFmpeg yok) aday bile değildi; kart görseli yalnız indiriliyordu. Meta izinleri belirteç cevabında yazmadığı için hiç kaydedilmiyordu; Facebook Sayfası gönderisi de bu yüzden hiç açılmıyordu.
+
+Karar:
+
+1. Meczup her platform için biçimi de seçer: düz söz, anket, etkinlik; Instagram'da görselli gönderi, hikâye, soru kutusu. Sıra, oran ve şablon yoktur; seçim okunamazsa düz söz kalır (`bicim.py`).
+2. X ve Threads'te anket gerçek anket olarak gider (2–4 seçenek, en çok 25 harf, bir gün). Metin yeniden yazılırsa seçenekler düşmez.
+3. Instagram, Sayfası ve `pages_manage_posts` izni olan bağlantıda yeniden adaydır. Görsel, yayımlanmamış geçici Sayfa fotoğrafı olarak yüklenir, Instagram onu oradan alır.
+4. Soru kutusu çıkartması dışarıdan eklenemez: görsel hazırlanır, sahip elle paylaşır. Kart bunu söyler.
+5. Etkinlik, güven açık olsa da sahibe sorulur; sahibin adına çağrıdır. Gün ve saat sözü verilmez.
+6. Instagram görselinde yalnız söz ve "Meczup" imzası vardır; "günlük not", platform adı yazmaz. Sahip onaylarken sözü düzeltirse görsel de yeniden çizilir.
+7. Görsel, Atölye ekranı açıkken çizilir. Çizilmediyse yayın on dakika arayla, en çok altı saat bekler; sonra nedeni yazılır.
+8. Meta'nın verdiği izinler `me/permissions`'tan okunur; eski bağlantı için sahip yeniden bağlamadan tamamlanır. İzin verilmemişse Instagram aday olmaz.
+
+Risk ve bedeli: Gerçek Meta, X ve Threads ile denenmedi; gövdeler resmî belgelere göre yazıldı ve taklitle doğrulandı. Gerçek modelin ne sıklıkta anket ya da etkinlik seçeceği bilinmiyor.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bicim`, `test_c8_cizim`, `test_t4_meta_bagla`.
+İlgili sonraki iş: "yapıldı" denen eski kararların çalıştırılarak denetlenmesi.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

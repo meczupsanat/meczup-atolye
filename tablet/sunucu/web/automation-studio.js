@@ -550,12 +550,13 @@ function paylasimMetinleri(card) {
       check.addEventListener('change', () => { body.disabled = !check.checked; row.classList.toggle('cikti', !check.checked); });
       row.append(label);
     } else row.append(element('strong', name));
+    if (post.bicim_etiketi) row.append(element('p', post.bicim_etiketi, 'sub paylasim-bicim'));
     row.append(body);
     if (post.media_asset_id && !document.body.classList.contains('phone')) {
       const isMp4 = post.media_kind === 'mp4', isJpeg = post.media_kind === 'jpeg';
       const fname = 'meczup-' + String(post.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : isJpeg ? '-kart.jpg' : '-kart.svg');
       if (isJpeg) row.append(resultImages([{asset: post.media_asset_id, name: fname}]));
-      row.append(studioButton(isMp4 ? 'Reels MP4 indir' : '9:16 Meczup Kartını indir', () => downloadWorkAsset(post.media_asset_id, fname)));
+      row.append(studioButton(isMp4 ? 'Reels MP4 indir' : 'Meczup kartını indir', () => downloadWorkAsset(post.media_asset_id, fname)));
     }
     box.append(row);
     return {post, body, check};

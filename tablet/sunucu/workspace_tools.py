@@ -716,7 +716,7 @@ def publication_action(db, data, connected_account=None):
         return db.execute("""UPDATE publication SET status='Planlandı', approved=?
                             WHERE id=? AND status='Onay bekliyor' AND due>?
                             AND (mode!='live' OR length(body)<=280)
-                            AND ((mode NOT IN ('youtube_private','instagram_reel','tiktok_draft') AND (mode!='live' OR asset IS NULL)) OR ?)
+                            AND ((mode NOT IN ('youtube_private','instagram_reel','tiktok_draft','instagram_gorsel','instagram_hikaye') AND (mode!='live' OR asset IS NULL)) OR ?)
                             """, (stamp(), publication, stamp(), data.get('confirmed') is True)).rowcount
     if action == 'resume':
         if data.get('confirmed') is not True or not connected_account:
@@ -732,7 +732,7 @@ def publication_action(db, data, connected_account=None):
         return db.execute("""UPDATE publication SET status='İptal edildi' WHERE id=?
                             AND (status IN ('Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada',
                                             'Kaynak bekliyor')
-                                 OR (mode='instagram_reel' AND status IN ('Platform işliyor','Durum sorgulanıyor')))""", (publication,)).rowcount
+                                 OR (mode IN ('instagram_reel','instagram_gorsel','instagram_hikaye') AND status IN ('Platform işliyor','Durum sorgulanıyor')))""", (publication,)).rowcount
     if action == 'reconcile':
         entry = db.execute('SELECT platform,mode,status FROM publication WHERE id=?', (publication,)).fetchone()
         if not entry or entry['status'] not in ('Teslim durumu belirsiz', 'YouTube yüklemesi doğrulanmadı') or data.get('confirmed') is not True:
@@ -797,7 +797,7 @@ def recover_publications(db):
         UPDATE publication SET status='Yayın saati geçti',
             result='Atölye yeniden açıldığında yayın saati geçmişti. Yeni bir saatle taslak oluşturup onayla.'
         WHERE status='Planlandı' AND due<=?
-        AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page')
+        AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page','instagram_gorsel','instagram_hikaye')
     """, (stamp(),))
 
 
@@ -824,7 +824,7 @@ def advance_publications(db):
     missed = (current - timedelta(minutes=5)).isoformat(timespec='microseconds')
     lead = (current + timedelta(hours=24)).isoformat(timespec='microseconds')
     db.execute("UPDATE publication SET status='Onay süresi doldu' WHERE status='Onay bekliyor' AND due<=?", (instant,))
-    db.execute("UPDATE publication SET status='Yayın saati geçti' WHERE status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<?", (missed,))
+    db.execute("UPDATE publication SET status='Yayın saati geçti' WHERE status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page','instagram_gorsel','instagram_hikaye') AND due<?", (missed,))
     for rule in rows(db.execute('SELECT * FROM publication_routine WHERE active=1 AND next_due<=?', (lead,))):
         following = datetime.fromisoformat(rule['next_due'])
         step = timedelta(days=rule['cadence'])
@@ -838,10 +838,10 @@ def advance_publications(db):
             due = (following + step).isoformat(timespec='microseconds')
         db.execute('UPDATE publication_routine SET next_due=? WHERE id=?', (due, rule['id']))
     db.execute("""UPDATE publication SET status=CASE WHEN mode='test' THEN 'Test tamamlandı'
-                  ELSE 'Elle yayın bekliyor' END WHERE status='Planlandı' AND mode NOT IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<=?""", (instant,))
+                  ELSE 'Elle yayın bekliyor' END WHERE status='Planlandı' AND mode NOT IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page','instagram_gorsel','instagram_hikaye') AND due<=?""", (instant,))
     row = db.execute(
         "SELECT * FROM publication LEFT JOIN publication_youtube ON publication.id=publication_youtube.publication "
-        "WHERE status='Yeniden sırada' OR (status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page') AND due<=?) ORDER BY due LIMIT 1",
+        "WHERE status='Yeniden sırada' OR (status='Planlandı' AND mode IN ('live','youtube_private','instagram_reel','tiktok_draft','threads_text','facebook_page','instagram_gorsel','instagram_hikaye') AND due<=?) ORDER BY due LIMIT 1",
         (instant,)
     ).fetchone()
     if row:

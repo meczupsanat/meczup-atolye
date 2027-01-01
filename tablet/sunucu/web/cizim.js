@@ -168,18 +168,29 @@ function kapak(c, kare, img) {
 function kart(c, kare, img) {
   const {en, boy, palet, kart: k} = kare;
   zemin(c, kare);
-  let ust = 390;
+  const kisa = boy < 1900;  // akış gönderisi (4:5): platform yazısına pay kalmaz
+  const gorselAlt = kisa ? 480 : 660, alt = kisa ? boy - 130 : 1440;
+  let ust = kisa ? 200 : 390;
   if (img || kare.parcalar.length) {
     if (img) {
-      c.save(); c.beginPath(); c.rect(0, 0, en, 660); c.clip(); doldur(c, img, en, 660); c.restore();
-      const g = c.createLinearGradient(0, 380, 0, 662);
+      c.save(); c.beginPath(); c.rect(0, 0, en, gorselAlt); c.clip(); doldur(c, img, en, gorselAlt); c.restore();
+      const g = c.createLinearGradient(0, gorselAlt - 280, 0, gorselAlt + 2);
       g.addColorStop(0, seffaf(palet.ust, 0)); g.addColorStop(1, palet.ust);
-      c.fillStyle = g; c.fillRect(0, 380, en, 282);
+      c.fillStyle = g; c.fillRect(0, gorselAlt - 280, en, 282);
     } else {
       const cizim = nesne(kare, {x: .16, y: .06, w: .68, h: .25});
       if (cizim) c.drawImage(cizim, 0, 0);
     }
-    ust = 700;
+    ust = gorselAlt + 40;
+  }
+  if (k.yalin) {  // ADR-078: takipçinin göreceği görsel: yalnız söz ve imza
+    const h = alt - 60 - ust, olcu = {x: 110, w: 860, h, punto: 92, font: YAZI, renk: '#f3eee6', agir: 600, satir: 1.22};
+    const {yuksek} = yaz(document.createElement('canvas').getContext('2d'), k.metin, {...olcu, y: 0});
+    const bas = ust + Math.max(0, (h - yuksek) / 2);
+    c.fillStyle = palet.vurgu; c.fillRect(110, bas - 46, 140, 6);
+    yaz(c, k.metin, {...olcu, y: bas});
+    c.fillStyle = palet.vurgu; c.font = `600 40px ${YAZI}`; c.fillText('Meczup', 110, alt + 40);
+    return;
   }
   c.fillStyle = palet.vurgu; c.font = `600 28px ${DUZ}`;
   if ('letterSpacing' in c) c.letterSpacing = '4px';
@@ -187,12 +198,12 @@ function kart(c, kare, img) {
   if ('letterSpacing' in c) c.letterSpacing = '0px';
   c.fillRect(110, ust, 140, 6);
   // Alttan yüzde yirmi, platformların kendi yazısına kalır (GEL-026-C5).
-  const baslik = yaz(c, k.baslik, {x: 110, y: ust + 50, w: 860, h: 300, punto: 84, font: YAZI, renk: '#f3eee6', agir: 700});
+  const baslik = yaz(c, k.baslik, {x: 110, y: ust + 50, w: 860, h: kisa ? 240 : 300, punto: kisa ? 72 : 84, font: YAZI, renk: '#f3eee6', agir: 700});
   const metinUst = ust + 50 + baslik.yuksek + 44;
-  if (k.metin && k.metin !== k.baslik) yaz(c, k.metin, {x: 110, y: metinUst, w: 860, h: 1400 - metinUst, punto: 44, font: DUZ, renk: '#d6dce6', agir: 400, satir: 1.45});
+  if (k.metin && k.metin !== k.baslik) yaz(c, k.metin, {x: 110, y: metinUst, w: 860, h: alt - 40 - metinUst, punto: 44, font: DUZ, renk: '#d6dce6', agir: 400, satir: 1.45});
   c.strokeStyle = seffaf(palet.vurgu, .35); c.lineWidth = 2;
-  c.beginPath(); c.moveTo(110, 1440); c.lineTo(970, 1440); c.stroke();
-  c.fillStyle = '#9fb0c7'; c.font = `400 28px ${DUZ}`; c.fillText('Meczup Atölye', 110, 1496);
+  c.beginPath(); c.moveTo(110, alt); c.lineTo(970, alt); c.stroke();
+  c.fillStyle = '#9fb0c7'; c.font = `400 28px ${DUZ}`; c.fillText('Meczup Atölye', 110, alt + 56);
 }
 
 export async function ciz(kare, img = null, sinir = 2 * 1024 * 1024) {

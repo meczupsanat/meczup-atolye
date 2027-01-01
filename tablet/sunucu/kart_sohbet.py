@@ -359,7 +359,7 @@ def _goster(db, act, card_id, bas='', cikan=()):
     """Kartın yayına gidecek son metinleri ve sorusu; evet yalnız bunların hemen ardından sayılır."""
     card = next(c for c in _kartlar(db) if c['id'] == card_id)
     lines = [(bas + ' ' if bas else '') + f"“{card['etiket']}” paylaşımı:"]
-    lines += [f"**{p['platform']}**\n{p['body']}" for p in card['posts']]
+    lines += [f"**{p['platform']}**" + (f" · {p['bicim_etiketi']}" if p['bicim_etiketi'] else '') + f"\n{p['body']}" for p in card['posts']]
     changed = db.execute(f"SELECT 1 FROM character_posts WHERE {yer_secimi.ANAHTAR}=? AND state='rejected'", (card_id,)).fetchone()
     notes = [card['why']] if card['why'] and not bas and not changed else []  # yer çıkınca seçimin nedeni eskir
     if card['gone']:

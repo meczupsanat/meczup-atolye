@@ -58,6 +58,9 @@ def _gonder(yol, body):
     return json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(istek, timeout=10).read())
 atolye.x_request = lambda path, token, body=None: _gonder('x/' + path, body)
 dis_servisler.http = lambda method, url, token='', body=None, **_: _gonder(url, body if isinstance(body, dict) else None)
+import social_accounts, social_posts
+social_posts.api_json = lambda url, token='', body=None, form=False: _gonder(url, body)
+social_accounts.meta_izinleri = lambda token: ' '.join(_gonder('izinler', None).get('izinler', []))
 import community_sync
 _asil = community_sync._api_json
 community_sync._api_json = lambda url, token='', *a, **k: _gonder('gundem/' + url, None) if 'trends/by/woeid' in url or 'chart=mostPopular' in url \
@@ -185,6 +188,7 @@ class FakeGemini:
         self.tepki, self.modeller, self.dusunce = None, MODELS, None
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = self.denetim = None
         self.gorsel, self.ret, self.anlar = None, None, True
+        self.gonderiler, self.izinler = [], []  # `sosyal=True`: [(yol, gövde)]; Meta'nın verdiği izinler
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
 
@@ -298,6 +302,20 @@ class FakeGemini:
         if path.startswith('gundem/'):
             return {'data': [{'trend_name': t} for t in GUNDEM.get('X', [])]} if 'woeid' in path else {
                 'items': [{'id': f'v{n}', 'snippet': {'title': t}} for n, t in enumerate(GUNDEM.get('YouTube', []))]}
+        if path == 'izinler':
+            return {'izinler': self.izinler}
+        if body:
+            with self.lock:
+                self.gonderiler.append((path, body))
+        if '?fields=images' in path:
+            return {'images': [{'source': 'https://scontent.fbcdn.net/gorsel.jpg'}]}
+        if 'instagram_business_account' in path:
+            return {'instagram_business_account': {'id': '42', 'username': 'meczupsanat'}}
+        if 'status_code' in path:
+            return {'status_code': 'FINISHED'}
+        if path.endswith('/media_publish'):
+            with self.lock:
+                self.yayinlar.append(('Instagram', next((b.get('caption', '') for p, b in reversed(self.gonderiler) if p.endswith('/media')), '')))
         if path == 'x/tweets' or path.endswith(('/threads', '/feed')):
             with self.lock:
                 self.yayinlar.append(('X' if path[:2] == 'x/' else 'Threads' if path.endswith('/threads') else 'Facebook', body.get('text') or body.get('message')))
@@ -416,11 +434,11 @@ class Atolye:
     def ucretli_anahtar(self):
         return self.api('/api/gemini-oturum', {'slot': 'paid', 'key': PAID_KEY, 'remember': False})
 
-    def hesap(self, *providers):
+    def hesap(self, *providers, sayfa=''):
         """Sahibin sosyal hesap bağlaması (ekrandaki aynı işlem); `sosyal=True` ile gönderiler taklide gider."""
         for provider in providers:
             out = self.api('/api/sosyal-hesaplar', {'action': 'save', 'provider': provider, 'account_id': '42', 'label': '@meczupsanat',
-                                                    'access_token': 'deneme', 'expires_in': 90 * 86400})
+                                                    'access_token': 'deneme', 'expires_in': 90 * 86400, **({'page_id': sayfa} if sayfa else {})})
             assert 'hata' not in out, out
 
     def oku(self, sql, *args):
@@ -428,6 +446,15 @@ class Atolye:
         db = sqlite3.connect((self.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True, timeout=20)
         try:
             return db.execute(sql, args).fetchall()
+        finally:
+            db.close()
+
+    def yaz(self, sql, *args):
+        """Yalnız saat ve ayar gibi, ekranda beklemeyi gerektirecek değişiklik için."""
+        db = sqlite3.connect(self.data / 'atolye.sqlite3', timeout=20)
+        try:
+            with db:
+                db.execute(sql, args)
         finally:
             db.close()
 

@@ -172,11 +172,12 @@ def bagli(db):
 
 
 def kartlik(db):
-    """K4: Meczup'un kendi paylaşım kartının adayları: Atölye'nin kendisinin yayımlayabileceği yerler. Instagram, TikTok ve YouTube yalnız video alır;
-    kartın videosu FFmpeg olan cihazda yapılır. Öyle bir yer yoksa bağlı olanlar, hiç hesap bağlı değilse hepsi (sahip elle paylaşır)."""
+    """K4: Meczup'un kendi paylaşım kartının adayları: Atölye'nin kendisinin yayımlayabileceği yerler. TikTok ve YouTube yalnız video alır;
+    kartın videosu FFmpeg olan cihazda yapılır. Instagram'a görsel de gider (ADR-078). Öyle bir yer yoksa bağlı olanlar, hiç hesap bağlı değilse hepsi (sahip elle paylaşır)."""
+    import bicim
     import shutil
     own = bagli(db)
-    return [p for p in own if 'text' in NEEDS[p] or shutil.which('ffmpeg')] or own or hepsi(db)
+    return [p for p in own if 'text' in NEEDS[p] or shutil.which('ffmpeg') or p == 'Instagram' and bicim.instagram_gorsel(db)] or own or hepsi(db)
 
 
 def _engagement(metrics):

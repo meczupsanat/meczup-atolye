@@ -26,6 +26,7 @@ import textwrap
 from xml.sax.saxutils import escape as xml_escape
 
 import autonomy_policy
+import bicim
 import dis_servisler
 import karakter
 import kitap_metni
@@ -543,15 +544,15 @@ def _track_uncovered_domain(db, route_info, topic):
 def _default_format(platform, requested=''):
     allowed = {
         'YouTube': ('uzun_video', 'shorts', 'topluluk'),
-        'X': ('kisa_fikir', 'tartisma', 'anket', 'uzun_yazi'),
-        'Instagram': ('reels', 'alinti_karti', 'hikaye'),
+        'X': ('kisa_fikir', 'tartisma', 'anket', 'uzun_yazi', 'etkinlik'),
+        'Instagram': ('reels', 'alinti_karti', 'hikaye', 'hikaye_soru', 'etkinlik'),
         'TikTok': ('dikey_kesit', 'siir_notu'),
-        'Threads': ('sohbet',),
+        'Threads': ('sohbet', 'anket', 'etkinlik'),
         'Facebook': ('sayfa_yazisi',),
     }.get(platform, ('kisa_fikir',))
     if requested in allowed:
         return requested
-    return allowed[0]
+    return bicim.varsayilan(platform, allowed[0])
 
 
 class ModelSilent(RuntimeError):
@@ -759,7 +760,7 @@ def _rgb(color):
     return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def render_meczup_vertical_card(db, root, title, body, *, platform, work='', domain=''):
+def render_meczup_vertical_card(db, root, title, body, *, platform, work='', domain='', bicim_adi=''):
     """Kurgu agent 0-token visual tool: builds a 9:16 Meczup Reels MP4 (via FFmpeg if present)
     or a ready 1080x1920 SVG quote card (on tablet/environments without FFmpeg)."""
     if root is None:
@@ -769,7 +770,8 @@ def render_meczup_vertical_card(db, root, title, body, *, platform, work='', dom
     plat_slug = ''.join(ch for ch in str(platform or 'kart').lower() if ch.isalnum()) or 'kart'
     asset_id = studio.identifier()
     now_iso = studio.stamp()
-    ffmpeg_bin = shutil.which('ffmpeg')
+    gorsel = platform == 'Instagram' and bicim_adi not in ('', 'reels')  # ADR-078: Meczup görsel ya da hikâye seçti
+    ffmpeg_bin = None if gorsel else shutil.which('ffmpeg')
     look = sanat.kart(domain, sanat.seri(db, work))  # C1
 
     if ffmpeg_bin:
@@ -811,7 +813,8 @@ def render_meczup_vertical_card(db, root, title, body, *, platform, work='', dom
         (asset_id, work or '', name, len(svg_bytes), None, now_iso),
     )
     import cizim  # C8: FFmpeg'siz cihazda kart, ekran açıkken aynı dosya kimliğiyle JPEG olur
-    cizim.kart_iste(db, asset_id, title, body, platform, look, work=work, sanat_mi=look == sanat.kart('muzik'))
+    cizim.kart_iste(db, asset_id, title, body, platform, look, work=work, sanat_mi=look == sanat.kart('muzik'),
+                    boy=1350 if gorsel and bicim_adi not in bicim.DIKEY else 1920, yalin=gorsel)
     return {'asset_id': asset_id, 'kind': 'svg_card', 'name': name, 'size': len(svg_bytes)}
 
 
@@ -898,10 +901,11 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
         if sahip_istedi:  # sahip bu konuyu kendisi istedi: kart yine açılır, kusuru kartta yazar
             denetim_notu = ' '.join(f'{p} metni {why}.' for p, why in kalan.items())
             gecen, kalan = {**{p: yazilan[p] for p in kalan}, **gecen}, {}
-        bodies = {p: gecen.get(p, t) for p, t in bodies.items() if p not in kalan}
+        bodies = {p: bicim.koru(p, t, gecen.get(p, t)) for p, t in bodies.items() if p not in kalan}
         if secilen:
             secilen = {**secilen, 'metinler': bodies, 'susan': {**secilen['susan'], **kalan}, 'neden': secilen['neden'] if bodies else ''}
-    platform_formats = [(p, fmt) for p, fmt in platform_formats if p in bodies]
+    secilen_bicim = (secilen or {}).get('bicimler') or {}
+    platform_formats = [(p, _default_format(p, secilen_bicim.get(p, fmt))) for p, fmt in platform_formats if p in bodies]
 
     def classify(platform, body, din=''):
         # K4 sensitivity + approval tier classification (NEVER bans political/sensitive topics!)
@@ -920,9 +924,9 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
 
     for platform, fmt in platform_formats:
         body = bodies[platform]
-        poll_options = []
-        if fmt == 'anket':
-            poll_options = [ln.lstrip('-• ').strip()[:60] for ln in body.splitlines()[1:] if ln.strip().startswith(('-', '•'))][:4]
+        found = bicim.anket(platform, body)
+        poll_options = found[1] if found else []
+        fmt = 'anket' if found else _default_format(platform) if fmt == 'anket' else fmt
         title = (studio.field(data, 'title', 110, False) or topic[:100]).strip()
 
         # K13, A11: kitabın dizeleri hangi eserden (ya da esersiz) çıkarsa çıksın sayılır
@@ -943,7 +947,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
         # Kurgu agent auto-attaches a 9:16 Meczup Reels MP4 (or SVG quote card) for video platforms (0 LLM tokens!)
         media_asset_id, media_kind = '', ''
         if root is not None and platform in VIDEO_PLATFORMS:
-            media_info = render_meczup_vertical_card(db, root, title, body, platform=platform, work=work, domain=route_info['domain'])
+            media_info = render_meczup_vertical_card(db, root, title, body, platform=platform, work=work, domain=route_info['domain'], bicim_adi=fmt)
             if media_info:
                 media_asset_id = media_info['asset_id']
                 media_kind = media_info['kind']
@@ -952,6 +956,8 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
         state = 'meczup_approved' if pol_decision['decision'] == 'meczup_approved' else 'pending_approval'
         if data.get('bilgi') is True:  # Meczup'un sözü değil, kaynaktan alınmış bilgi: güven verilmiş olsa da sorulur
             state, pol_decision = 'pending_approval', {**pol_decision, 'decision': 'owner_required', 'reason': 'Modele ulaşamadım; yorumsuz, yalnız bilgi notu.'}
+        if fmt == 'etkinlik' and state == 'meczup_approved':  # takipçiyi sahibin adına çağırır
+            state, pol_decision = 'pending_approval', {**pol_decision, 'decision': 'owner_required', 'reason': 'Takipçiyi çağırıyor; söz senin adına.'}
         by_trust = state == 'meczup_approved' and bool(trust_info.get('trusted'))
         owner_reason = '' if state == 'meczup_approved' else pol_decision.get('reason', '')
         pid = studio.identifier()
@@ -961,7 +967,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
             pub_id = _schedule_publication(
                 db, platform, acc_id, title, body, scheduled_for,
                 work=work, media_asset_id=media_asset_id, media_kind=media_kind,
-                kind='gundem' if source_kind.startswith('gundem') else '',
+                kind='gundem' if source_kind.startswith('gundem') else '', bicim_adi=fmt, root=root,
             )
 
         trace_list = data.get('pipeline_trace') if isinstance(data.get('pipeline_trace'), list) else []
@@ -1011,7 +1017,7 @@ def generate_post(db, data, *, model_call=None, root=None, denetci=None):
 
 
 def _schedule_publication(db, platform, account_id, title, body, scheduled_for='', work='', media_asset_id='', media_kind='',
-                          kind=''):
+                          kind='', bicim_adi='', root=None):
     """Insert an approved character post into the unified `publication` schedule (K4 single approval).
     Video-required platforms (YouTube/Instagram/TikTok) use automatic upload mode ONLY when a real .mp4
     asset is attached; otherwise fall back safely to 'manual' so start_social_publication never crashes.
@@ -1027,6 +1033,8 @@ def _schedule_publication(db, platform, account_id, title, body, scheduled_for='
         pub_mode = 'live'
     elif platform in VIDEO_PLATFORMS and account_id and media_asset_id and media_kind == 'mp4':
         pub_mode = social_accounts.OAUTH_PROVIDERS[social_accounts.PROVIDER_BY_PLATFORM[platform]]['mode']
+    elif platform == 'Instagram' and account_id and media_kind in ('jpeg', 'svg_card'):
+        pub_mode = bicim.kip(db, Path(root) if root else None, media_asset_id, bicim_adi)
     else:
         pub_mode = 'manual'
     pub_id = studio.identifier()
@@ -1086,13 +1094,20 @@ def decide_post(db, data, *, model_call=None, root=None):
             import learning_loop
             learning_loop.capture(db, work=row_d.get('work', ''), room=row_d['room'], agent=row_d['agent'],
                                   source='Paylaşım düzenlemesi', before=row_d['body'], after=final_body)
+            if root is not None and row_d.get('media_kind') in ('svg_card', 'jpeg'):  # ADR-078: görselin üstündeki söz de sahibin düzelttiği olur
+                fresh = render_meczup_vertical_card(
+                    db, root, row_d['title'], final_body, platform=row_d['platform'], work=row_d.get('work', ''),
+                    domain=route_topic_to_specialist(row_d['topic'], db=db)['domain'], bicim_adi=row_d['format'])
+                if fresh:
+                    row_d.update(media_asset_id=fresh['asset_id'], media_kind=fresh['kind'])
+                    db.execute('UPDATE character_posts SET media_asset_id=?,media_kind=? WHERE id=?', (fresh['asset_id'], fresh['kind'], pid))
         pub_id = row_d['publication_id'] or _schedule_publication(
             db, row_d['platform'], row_d['account_id'], row_d['title'], final_body,
             scheduled_for or row_d['scheduled_for'],
             work=row_d.get('work', ''),
             media_asset_id=row_d.get('media_asset_id', ''),
             media_kind=row_d.get('media_kind', ''),
-            kind='gundem' if str(row_d.get('source_kind')).startswith('gundem') else '',
+            kind='gundem' if str(row_d.get('source_kind')).startswith('gundem') else '', bicim_adi=row_d['format'], root=root,
         )
         db.execute(
             "UPDATE character_posts SET body=?,state='approved',scheduled_for=?,publication_id=?,updated=? WHERE id=?",
@@ -1115,7 +1130,7 @@ def decide_post(db, data, *, model_call=None, root=None):
             try:
                 ai_out = str(model_call(prompt) or '').strip()
                 if ai_out:
-                    revised = ai_out[:3800]
+                    revised = bicim.koru(row_d['platform'], row_d['body'], ai_out[:3800])
             except Exception:
                 revised = ''
         rewritten = bool(revised)
@@ -1134,7 +1149,7 @@ def decide_post(db, data, *, model_call=None, root=None):
         if root is not None and row_d['platform'] in VIDEO_PLATFORMS:
             media_info = render_meczup_vertical_card(
                 db, root, row_d['title'], revised, platform=row_d['platform'], work=row_d.get('work', ''),
-                domain=route_topic_to_specialist(row_d['topic'], db=db)['domain'],
+                domain=route_topic_to_specialist(row_d['topic'], db=db)['domain'], bicim_adi=row_d['format'],
             )
             if media_info:
                 new_media_id = media_info['asset_id']
@@ -3260,6 +3275,7 @@ def _run_meczup_creative_pipeline(
                             reviewed = False  # seçim okunamadı: sustu sayılmaz, 10 dakika sonra yeniden sorulur
                         if keep and secilen['metinler']:
                             gecen, kalan = meczup_sesi.son_hali(synth_call, secilen['metinler'], haber, ses=ses, uzun=meczup_sesi.uzunlar(parsed), son=son, konu=headline)
+                            gecen = {p: bicim.koru(p, secilen['metinler'].get(p, ''), t) for p, t in gecen.items()}
                             secilen = {**secilen, 'metinler': gecen, 'susan': {**secilen['susan'], **kalan}, 'neden': secilen['neden'] if gecen else ''}
         except meczup_sesi.Okunamadi:
             reviewed = False  # denetlenmemiş metin karta çıkmaz; sonra yeniden denenir
