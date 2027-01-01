@@ -666,6 +666,10 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     return model_gateway.call(database,args['model'],prompt,work=run['work'],
                         subject=job['id'],expected_version=args['model_version'],maximum_approved=args['maximum_micros'])
                 if model_call is None:raise ValueError('Gemini yürütücüsü bağlı değil.')
+                if args.get('_translation_part'):  # ADR-080: çeviri metnin tamamını ister; kısaltılmışıyla çağrı harcanmaz
+                    import autonomy_policy,kitap_metni
+                    with database() as check:
+                        if not autonomy_policy.paid_gemini_ready() and kitap_metni.fazla(check,prompt):raise RuntimeError(kitap_metni.YOK_TAM)
                 return model_call(args['model'],prompt,run['work'],job['id'],args['work_budget_micros'],args['maximum_micros'])
             try:
                 answer=paid_requests.run(database,{'request_id':request_id,'run':identity,'ordinal':operation['ordinal'],

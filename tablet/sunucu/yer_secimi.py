@@ -166,6 +166,42 @@ def susuldu(db, marker):
     return bool(db.execute('SELECT 1 FROM yer_sustu WHERE marker=?', (marker,)).fetchone())
 
 
+# ------------------------------------------------------------------ aynı konu (ADR-080)
+
+AYNI_GUN = timedelta(days=3)
+
+
+def acik_konular(db, now=None):
+    """Son üç günün gündem kartları: [{'kart','title','bekliyor','metinler','bekleyen'}], en yeni önce. Reddedilen konu ``ret_dersi``'nindir."""
+    since = ((now or datetime.now(timezone.utc)) - AYNI_GUN).isoformat()
+    out = {}
+    for r in db.execute(f"SELECT {ANAHTAR} AS kart,title,platform,body,format,state FROM character_posts WHERE source_kind='gundem_otomatik' AND created>=? "
+                        "AND state IN ('pending_approval','approved','meczup_approved') ORDER BY created DESC,rowid", (since,)):
+        card = out.setdefault(r['kart'], {'kart': r['kart'], 'title': r['title'], 'bekliyor': False, 'metinler': {}, 'bekleyen': {}})
+        if r['state'] == 'pending_approval':
+            card['bekliyor'], card['bekleyen'][r['platform']] = True, (r['body'], r['format'])
+        card['metinler'][r['platform']] = r['body']
+    return list(out.values())[:8]
+
+
+def ayni_istem(konular):
+    if not konular:
+        return ''
+    lines = [f"{n}. {studio.clip(k['title'], 110)} ({'sahibin onayını bekliyor' if k['bekliyor'] else 'onaylandı'}): "
+             + ' | '.join(f'{p}: {studio.clip(t, 220)}' for p, t in k['metinler'].items()) for n, k in enumerate(konular, 1)]
+    return ('\nSON KARTLARIN (aynı konuda ikinci kart açılmaz):\n' + '\n'.join(lines) + '\nBu haber onlardan biriyle aynı olayı ya da aynı konuşmayı '
+            'anlatıyorsa (etiketi, başlığı başka olsa da) "ayni_kart" olarak numarasını yaz; değilse 0. Aynıysa: onay bekleyen kartın metinlerini bu '
+            'haberdeki yeni bilgiyle birlikte baştan yaz; yeni bir bilgi yoksa ya da kart onaylanmışsa "metinler"de her yere uymuyor de.\n')
+
+
+def ayni_kart(parsed, konular):
+    try:
+        no = int(parsed.get('ayni_kart') or 0)
+    except (TypeError, ValueError):
+        return None
+    return konular[no - 1] if 1 <= no <= len(konular) else None
+
+
 # ------------------------------------------------------------------ kart
 
 ANAHTAR = "COALESCE(NULLIF(card,''),id)"  # eski sürümün paylaşımı tek başına bir karttır

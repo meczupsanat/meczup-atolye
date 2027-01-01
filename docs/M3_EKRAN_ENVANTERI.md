@@ -204,189 +204,189 @@ Ekran bütçesi, sürüm başına (yol haritası 22; önceki sürümü gerekçes
 | web/automation-studio.js:486 | düğme | Onayla ve Yanıtla | karar | G38 |
 | web/automation-studio.js:492 | düğme | Kapat | gezinme | G10 |
 | web/automation-studio.js:512 | form | Taslak oluştur | istek | G34 |
-| web/automation-studio.js:559 | düğme | Reels MP4 indir / Meczup kartını indir | çıktı | G35 |
-| web/automation-studio.js:611 | düğme | Onayla ve Takvime Al | karar | G38 |
-| web/automation-studio.js:620 | düğme | Düzeltme İste | karar | G38 |
-| web/automation-studio.js:630 | düğme | Reddet | karar | G38 |
-| web/automation-studio.js:665 | düğme | Onayla ve Odada Başlat | karar | G38 |
-| web/automation-studio.js:674 | düğme | Ertele | vazgeç | G39 |
-| web/automation-studio.js:682 | düğme | Reddet | karar | G38 |
-| web/automation-studio.js:709 | düğme | Beceri Önerisini Onayla | karar | G38 |
-| web/automation-studio.js:717 | düğme | Reddet | karar | G38 |
-| web/automation-studio.js:744 | düğme | Onayla ve Yanıtla | karar | G38 |
-| web/automation-studio.js:750 | düğme | Kapat | gezinme | G10 |
-| web/automation-studio.js:772 | düğme | Uzman önerisini onayla | karar | G38 |
-| web/automation-studio.js:778 | düğme | Şimdilik kalsın | vazgeç | G39 |
-| web/automation-studio.js:825 | form | Eser ayarını elle kaydet | ayar | G37 |
-| web/automation-studio.js:850 | düğme | Eski kalkana dön (tam metin kapalı) | ayar | G37 |
-| web/automation-studio.js:857 | düğme | Otomatik kurala dön | ayar | G37 |
-| web/automation-studio.js:873 | düğme | Dublajı kapat / Dublajı aç | ayar | G37 |
-| web/automation-studio.js:874 | düğme | Varsayılana dön | ayar | G37 |
-| web/automation-studio.js:904 | düğme | WAV indir | çıktı | G35 |
-| web/automation-studio.js:923 | düğme | Geri al | vazgeç | G39 |
-| web/automation-studio.js:961 | düğme | Tüm platformlarda güven | ayar | G37 |
-| web/automation-studio.js:963 | düğme | Güveni geri çek | ayar | G37 |
-| web/automation-studio.js:969 | düğme | Yeniden güven | ayar | G37 |
-| web/automation-studio.js:1000 | düğme | Kaldır | karar | G38 |
-| web/automation-studio.js:1007 | form | Kalıp ekle | ayar | G37 |
-| web/automation-studio.js:1017 | form | Eşiği kaydet | ayar | G37 |
-| web/calisma.js:39 | düğme | «label» | istek | G34 |
-| web/calisma.js:72 | düğme | Son eser () «…» | istek | G34 |
-| web/calisma.js:78 | düğme | Başka eser · Başlat | karar | G38 |
-| web/calisma.js:80 | düğme | Yeni eser / araştırma | istek | G34 |
-| web/calisma.js:155 | düğme | ← «…» | gezinme | G10 |
-| web/calisma.js:232 | form | Eseri güncelle / Eseri oluştur | istek | G34 |
-| web/calisma.js:278 | düğme | Eseri sil | karar | G38 |
-| web/calisma.js:307 | düğme | «boş» | istek | G34 |
-| web/calisma.js:424 | form | Değişikliği onayla | karar | G38 |
-| web/calisma.js:438 | düğme | Sohbete dön | gezinme | G10 |
-| web/calisma.js:453 | form | İş tanımını onaya sun | karar | G38 |
-| web/calisma.js:467 | form | Kural önerisini hazırla | istek | G34 |
-| web/calisma.js:484 | düğme | Sohbete dön | gezinme | G10 |
-| web/calisma.js:496 | form | Bu eser için izni kapat / Bu eser için izin ver | ayar | G37 |
-| web/calisma.js:515 | form | Yeni beceriyi onaya sun | karar | G38 |
-| web/calisma.js:536 | form | Beceriyi onayla ve bu eserde etkinleştir | karar | G38 |
-| web/calisma.js:602 | düğme | Ajan iş tanımı ve kurallar | gezinme | G10 |
-| web/calisma.js:604 | düğme | Ajanın beceri kataloğu ve izinleri | gezinme | G10 |
-| web/calisma.js:635 | form | Kaydı onayla | karar | G38 |
-| web/calisma.js:656 | düğme | Yeni hafıza kaydı | istek | G34 |
-| web/calisma.js:656 | düğme | Karar olarak kaydet | istek | G34 |
-| web/calisma.js:661 | düğme | Yeni sürüm kaydet | istek | G34 |
-| web/calisma.js:796 | düğme | Düzeltmeyi kurala dönüştür | karar | G38 |
-| web/calisma.js:798 | düğme | Yanıttan beceri taslağı çıkar | istek | G34 |
-| web/calisma.js:801 | düğme | Karar olarak kaydet | istek | G34 |
-| web/calisma.js:805 | düğme | Yayın taslağına al | istek | G34 |
-| web/calisma.js:808 | düğme | Kampanya taslağına al | istek | G34 |
-| web/calisma.js:812 | düğme | Yanıtı ajan klasörüne kaydet | istek | G34 |
-| web/calisma.js:815 | form | Dosyayı kaydet | istek | G34 |
-| web/calisma.js:825 | düğme | Üretim teklifine al | istek | G34 |
-| web/calisma.js:828 | düğme | Yanıtı teslim için düzenle | istek | G34 |
-| web/calisma.js:831 | form | Bu metni onaya sun | karar | G38 |
-| web/calisma.js:867 | düğme | Gemini bağla | bağlantı | G36 |
-| web/calisma.js:875 | düğme | @ «…» | istek | G34 |
-| web/calisma.js:965 | form | Gönder | istek | G34 |
-| web/calisma.js:985 | düğme | Çıkar | istek | G34 |
-| web/calisma.js:998 | düğme | Gemini’ye gönder | istek | G33 |
-| web/calisma.js:1004 | düğme | Vazgeç | vazgeç | G39 |
-| web/calisma.js:1079 | form | Arama ifadesini Crossref’e gönder | istek | G34 |
-| web/calisma.js:1084 | düğme | Kaynak notu oluştur | istek | G34 |
-| web/calisma.js:1124 | düğme | Tüm piyasa ve rutin kaynaklarını yönet | gezinme | G10 |
-| web/calisma.js:1170 | form | YouTube kanalını doğrula | bağlantı | G36 |
-| web/calisma.js:1183 | düğme | YouTube bağlantısını kaldır | bağlantı | G36 |
-| web/calisma.js:1198 | form | YouTube’a özel yükle | istek | G34 |
-| web/calisma.js:1242 | form | Ücretsiz anahtarı değiştir / Ücretsiz anahtarı kaydet | bağlantı | G36 |
-| web/calisma.js:1252 | düğme | Ücretsiz anahtarı kaldır | bağlantı | G36 |
-| web/calisma.js:1259 | form | Ücretli anahtarı değiştir / Ücretli anahtarı kaydet | bağlantı | G36 |
-| web/calisma.js:1269 | düğme | Ücretli anahtarı kaldır | bağlantı | G36 |
-| web/calisma.js:1290 | form | X hesabını doğrula | bağlantı | G36 |
-| web/calisma.js:1298 | düğme | X bağlantısını kaldır | bağlantı | G36 |
-| web/calisma.js:1319 | form | hesabını doğrula «…» | bağlantı | G36 |
-| web/calisma.js:1335 | düğme | Bağlantıyı kaldır | bağlantı | G36 |
-| web/calisma.js:1357 | düğme | ‹ | gezinme | G10 |
-| web/calisma.js:1357 | düğme | › | gezinme | G10 |
-| web/calisma.js:1388 | düğme | Tüm yayınlara dön | gezinme | G10 |
-| web/calisma.js:1493 | form | Onaya gönder | karar | G38 |
-| web/calisma.js:1564 | düğme | Önceki yayın kaydını aç | gezinme | G10 |
-| web/calisma.js:1583 | düğme | Zamanlanan özel yüklemeyi onayla / Reels’in Instagram’da yayımlanmasını onayla / Videonun TikTok gelen kutusuna gönderilmesini onayla / Bu gönderinin otomatik yayınını onayla / Bu taslağı onayla | karar | G38 |
-| web/calisma.js:1593 | düğme | Düzenle | istek | G34 |
-| web/calisma.js:1598 | düğme | İşlemi yeniden sıraya al | karar | G38 |
-| web/calisma.js:1605 | düğme | Onay bekliyor / İptal et / Onayı geri al | karar | G38 |
-| web/calisma.js:1625 | düğme | Buldum | karar | G6 |
-| web/calisma.js:1625 | düğme | Bulamadım | karar | G6 |
-| web/calisma.js:1629 | düğme | Yeni taslağa kopyala | çıktı | G35 |
-| web/calisma.js:1643 | düğme | Kaydet | istek | G34 |
-| web/calisma.js:1655 | düğme | Yeni taslak üretimini durdur | karar | G38 |
-| web/calisma.js:1694 | form | Fırsatı kaydet | istek | G34 |
-| web/calisma.js:1742 | düğme | Kartı düzenle | istek | G34 |
-| web/calisma.js:1752 | düğme | Görev aç | gezinme | G10 |
-| web/calisma.js:1755 | düğme | Mevcut kampanya görevini aç | gezinme | G10 |
-| web/calisma.js:1756 | düğme | Arşivden çıkar / Arşivle | karar | G38 |
-| web/calisma.js:1793 | form | Kampanya görevini aç | gezinme | G10 |
-| web/calisma.js:1824 | düğme | Yanıt taslağı hazırla / Pazarlamada değerlendir | karar | G38 |
-| web/calisma.js:1868 | form | Veriyi getir | istek | G34 |
-| web/calisma.js:1991 | düğme | Kaydet | istek | G34 |
-| web/calisma.js:1992 | düğme | Hayır | karar | G38 |
-| web/calisma.js:1997 | düğme | Geri al / Tamam | vazgeç | G39 |
-| web/calisma.js:2008 | düğme | Ekle | karar | G38 |
+| web/automation-studio.js:560 | düğme | Reels MP4 indir / Meczup kartını indir | çıktı | G35 |
+| web/automation-studio.js:616 | düğme | Düzeltme İste | karar | G38 |
+| web/automation-studio.js:626 | düğme | Onayla ve Takvime Al | karar | G38 |
+| web/automation-studio.js:635 | düğme | Reddet | karar | G38 |
+| web/automation-studio.js:663 | düğme | Onayla ve Odada Başlat | karar | G38 |
+| web/automation-studio.js:672 | düğme | Ertele | vazgeç | G39 |
+| web/automation-studio.js:680 | düğme | Reddet | karar | G38 |
+| web/automation-studio.js:707 | düğme | Beceri Önerisini Onayla | karar | G38 |
+| web/automation-studio.js:715 | düğme | Reddet | karar | G38 |
+| web/automation-studio.js:742 | düğme | Onayla ve Yanıtla | karar | G38 |
+| web/automation-studio.js:748 | düğme | Kapat | gezinme | G10 |
+| web/automation-studio.js:770 | düğme | Uzman önerisini onayla | karar | G38 |
+| web/automation-studio.js:776 | düğme | Şimdilik kalsın | vazgeç | G39 |
+| web/automation-studio.js:823 | form | Eser ayarını elle kaydet | ayar | G37 |
+| web/automation-studio.js:848 | düğme | Eski kalkana dön (tam metin kapalı) | ayar | G37 |
+| web/automation-studio.js:855 | düğme | Otomatik kurala dön | ayar | G37 |
+| web/automation-studio.js:871 | düğme | Dublajı kapat / Dublajı aç | ayar | G37 |
+| web/automation-studio.js:872 | düğme | Varsayılana dön | ayar | G37 |
+| web/automation-studio.js:902 | düğme | WAV indir | çıktı | G35 |
+| web/automation-studio.js:921 | düğme | Geri al | vazgeç | G39 |
+| web/automation-studio.js:959 | düğme | Tüm platformlarda güven | ayar | G37 |
+| web/automation-studio.js:961 | düğme | Güveni geri çek | ayar | G37 |
+| web/automation-studio.js:967 | düğme | Yeniden güven | ayar | G37 |
+| web/automation-studio.js:998 | düğme | Kaldır | karar | G38 |
+| web/automation-studio.js:1005 | form | Kalıp ekle | ayar | G37 |
+| web/automation-studio.js:1015 | form | Eşiği kaydet | ayar | G37 |
+| web/calisma.js:56 | düğme | «label» | istek | G34 |
+| web/calisma.js:89 | düğme | Son eser () «…» | istek | G34 |
+| web/calisma.js:95 | düğme | Başka eser · Başlat | karar | G38 |
+| web/calisma.js:97 | düğme | Yeni eser / araştırma | istek | G34 |
+| web/calisma.js:172 | düğme | ← «…» | gezinme | G10 |
+| web/calisma.js:249 | form | Eseri güncelle / Eseri oluştur | istek | G34 |
+| web/calisma.js:295 | düğme | Eseri sil | karar | G38 |
+| web/calisma.js:324 | düğme | «boş» | istek | G34 |
+| web/calisma.js:441 | form | Değişikliği onayla | karar | G38 |
+| web/calisma.js:455 | düğme | Sohbete dön | gezinme | G10 |
+| web/calisma.js:470 | form | İş tanımını onaya sun | karar | G38 |
+| web/calisma.js:484 | form | Kural önerisini hazırla | istek | G34 |
+| web/calisma.js:501 | düğme | Sohbete dön | gezinme | G10 |
+| web/calisma.js:513 | form | Bu eser için izni kapat / Bu eser için izin ver | ayar | G37 |
+| web/calisma.js:532 | form | Yeni beceriyi onaya sun | karar | G38 |
+| web/calisma.js:553 | form | Beceriyi onayla ve bu eserde etkinleştir | karar | G38 |
+| web/calisma.js:619 | düğme | Ajan iş tanımı ve kurallar | gezinme | G10 |
+| web/calisma.js:621 | düğme | Ajanın beceri kataloğu ve izinleri | gezinme | G10 |
+| web/calisma.js:652 | form | Kaydı onayla | karar | G38 |
+| web/calisma.js:673 | düğme | Yeni hafıza kaydı | istek | G34 |
+| web/calisma.js:673 | düğme | Karar olarak kaydet | istek | G34 |
+| web/calisma.js:678 | düğme | Yeni sürüm kaydet | istek | G34 |
+| web/calisma.js:813 | düğme | Düzeltmeyi kurala dönüştür | karar | G38 |
+| web/calisma.js:815 | düğme | Yanıttan beceri taslağı çıkar | istek | G34 |
+| web/calisma.js:818 | düğme | Karar olarak kaydet | istek | G34 |
+| web/calisma.js:822 | düğme | Yayın taslağına al | istek | G34 |
+| web/calisma.js:825 | düğme | Kampanya taslağına al | istek | G34 |
+| web/calisma.js:829 | düğme | Yanıtı ajan klasörüne kaydet | istek | G34 |
+| web/calisma.js:832 | form | Dosyayı kaydet | istek | G34 |
+| web/calisma.js:842 | düğme | Üretim teklifine al | istek | G34 |
+| web/calisma.js:845 | düğme | Yanıtı teslim için düzenle | istek | G34 |
+| web/calisma.js:848 | form | Bu metni onaya sun | karar | G38 |
+| web/calisma.js:884 | düğme | Gemini bağla | bağlantı | G36 |
+| web/calisma.js:892 | düğme | @ «…» | istek | G34 |
+| web/calisma.js:982 | form | Gönder | istek | G34 |
+| web/calisma.js:1002 | düğme | Çıkar | istek | G34 |
+| web/calisma.js:1015 | düğme | Gemini’ye gönder | istek | G33 |
+| web/calisma.js:1021 | düğme | Vazgeç | vazgeç | G39 |
+| web/calisma.js:1096 | form | Arama ifadesini Crossref’e gönder | istek | G34 |
+| web/calisma.js:1101 | düğme | Kaynak notu oluştur | istek | G34 |
+| web/calisma.js:1141 | düğme | Tüm piyasa ve rutin kaynaklarını yönet | gezinme | G10 |
+| web/calisma.js:1187 | form | YouTube kanalını doğrula | bağlantı | G36 |
+| web/calisma.js:1200 | düğme | YouTube bağlantısını kaldır | bağlantı | G36 |
+| web/calisma.js:1215 | form | YouTube’a özel yükle | istek | G34 |
+| web/calisma.js:1259 | form | Ücretsiz anahtarı değiştir / Ücretsiz anahtarı kaydet | bağlantı | G36 |
+| web/calisma.js:1269 | düğme | Ücretsiz anahtarı kaldır | bağlantı | G36 |
+| web/calisma.js:1276 | form | Ücretli anahtarı değiştir / Ücretli anahtarı kaydet | bağlantı | G36 |
+| web/calisma.js:1286 | düğme | Ücretli anahtarı kaldır | bağlantı | G36 |
+| web/calisma.js:1307 | form | X hesabını doğrula | bağlantı | G36 |
+| web/calisma.js:1315 | düğme | X bağlantısını kaldır | bağlantı | G36 |
+| web/calisma.js:1336 | form | hesabını doğrula «…» | bağlantı | G36 |
+| web/calisma.js:1352 | düğme | Bağlantıyı kaldır | bağlantı | G36 |
+| web/calisma.js:1374 | düğme | ‹ | gezinme | G10 |
+| web/calisma.js:1374 | düğme | › | gezinme | G10 |
+| web/calisma.js:1405 | düğme | Tüm yayınlara dön | gezinme | G10 |
+| web/calisma.js:1510 | form | Onaya gönder | karar | G38 |
+| web/calisma.js:1581 | düğme | Önceki yayın kaydını aç | gezinme | G10 |
+| web/calisma.js:1600 | düğme | Zamanlanan özel yüklemeyi onayla / Reels’in Instagram’da yayımlanmasını onayla / Videonun TikTok gelen kutusuna gönderilmesini onayla / Bu gönderinin otomatik yayınını onayla / Bu taslağı onayla | karar | G38 |
+| web/calisma.js:1610 | düğme | Düzenle | istek | G34 |
+| web/calisma.js:1615 | düğme | İşlemi yeniden sıraya al | karar | G38 |
+| web/calisma.js:1622 | düğme | Onay bekliyor / İptal et / Onayı geri al | karar | G38 |
+| web/calisma.js:1642 | düğme | Buldum | karar | G6 |
+| web/calisma.js:1642 | düğme | Bulamadım | karar | G6 |
+| web/calisma.js:1646 | düğme | Yeni taslağa kopyala | çıktı | G35 |
+| web/calisma.js:1660 | düğme | Kaydet | istek | G34 |
+| web/calisma.js:1672 | düğme | Yeni taslak üretimini durdur | karar | G38 |
+| web/calisma.js:1711 | form | Fırsatı kaydet | istek | G34 |
+| web/calisma.js:1759 | düğme | Kartı düzenle | istek | G34 |
+| web/calisma.js:1769 | düğme | Görev aç | gezinme | G10 |
+| web/calisma.js:1772 | düğme | Mevcut kampanya görevini aç | gezinme | G10 |
+| web/calisma.js:1773 | düğme | Arşivden çıkar / Arşivle | karar | G38 |
+| web/calisma.js:1810 | form | Kampanya görevini aç | gezinme | G10 |
+| web/calisma.js:1841 | düğme | Yanıt taslağı hazırla / Pazarlamada değerlendir | karar | G38 |
+| web/calisma.js:1885 | form | Veriyi getir | istek | G34 |
+| web/calisma.js:2008 | düğme | Kaydet | istek | G34 |
 | web/calisma.js:2009 | düğme | Hayır | karar | G38 |
-| web/calisma.js:2014 | düğme | Tamam | vazgeç | G39 |
-| web/calisma.js:2063 | düğme | «boş» | istek | G34 |
-| web/calisma.js:2090 | düğme | Yeniden dene | karar | G38 |
-| web/calisma.js:2102 | düğme | Geri al | vazgeç | G39 |
-| web/calisma.js:2110 | düğme | Daha az göster / Tümünü göster | gezinme | G10 |
-| web/calisma.js:2260 | düğme | Uygula | karar | G38 |
-| web/calisma.js:2261 | düğme | Hayır | karar | G38 |
-| web/calisma.js:2281 | düğme | Sohbet olarak kalsın | vazgeç | G39 |
-| web/calisma.js:2286 | düğme | Başlat | karar | G38 |
-| web/calisma.js:2410 | düğme | Bağlantıyı kaldır | bağlantı | G36 |
-| web/calisma.js:2412 | düğme | Suno’yu yeniden bağla / Suno’yu bağla | bağlantı | G36 |
-| web/calisma.js:2503 | form | Onaylı sürümü devret / Görevi aç | karar | G38 |
-| web/calisma.js:2552 | düğme | Adımı aç | gezinme | G10 |
-| web/calisma.js:2573 | düğme | Son başarılı dosyayı indir | çıktı | G35 |
-| web/calisma.js:2577 | düğme | İşlem çıktısını indir | çıktı | G35 |
-| web/calisma.js:2581 | düğme | Hata / Yeniden dene / İşlemi başlat | karar | G38 |
-| web/calisma.js:2596 | düğme | Bu denemeyi onayla ve başlat | karar | G38 |
-| web/calisma.js:2600 | düğme | Vazgeç | vazgeç | G39 |
-| web/calisma.js:2635 | form | Kaynak ses aralığını sabitle | istek | G34 |
-| web/calisma.js:2641 | düğme | Ajan iş tanımı ve kurallar | gezinme | G10 |
-| web/calisma.js:2659 | düğme | Onaylı sesi indir | çıktı | G35 |
-| web/calisma.js:2660 | düğme | Kampanya planı ve sonuçlar | gezinme | G10 |
-| web/calisma.js:2663 | düğme | görevini aç «…» | istek | G34 |
-| web/calisma.js:2675 | düğme | Devralınan dosya | çıktı | G12 |
-| web/calisma.js:2689 | düğme | Paket dosyasını indir · «…» | çıktı | G35 |
-| web/calisma.js:2694 | düğme | Sürüm dosyasını indir | çıktı | G35 |
-| web/calisma.js:2733 | form | Sürümü onaya sun | karar | G38 |
-| web/calisma.js:2741 | düğme | Ajan çalışmasını başlat | karar | G38 |
-| web/calisma.js:2770 | düğme | Üretim teklifi hazırla | karar | G38 |
-| web/calisma.js:2774 | düğme | Sohbette çalış | gezinme | G10 |
-| web/calisma.js:2783 | form | Düzeltmeye gönder | karar | G38 |
-| web/calisma.js:2785 | düğme | Bu düzeltme için kural öner | karar | G38 |
-| web/calisma.js:2799 | form | Bu sürümü onayla | karar | G38 |
-| web/calisma.js:2801 | düğme | Bu sürümü onayla | karar | G38 |
-| web/calisma.js:2807 | düğme | Yayın taslağı hazırla | karar | G38 |
-| web/calisma.js:2872 | düğme | Bu ekip görevini aç | gezinme | G10 |
-| web/calisma.js:2890 | düğme | «labels[action]» | istek | G34 |
-| web/calisma.js:2912 | düğme | Esere dön | gezinme | G10 |
-| web/calisma.js:2917 | düğme | Tüm ekip akışı | gezinme | G10 |
-| web/calisma.js:2950 | düğme | Bu sınırı kaldır | karar | G38 |
-| web/calisma.js:2969 | düğme | Eserlere git | gezinme | G10 |
-| web/calisma.js:2975 | düğme | Esere dön | gezinme | G10 |
-| web/calisma.js:2986 | düğme | YouTube’u bağla | bağlantı | G36 |
-| web/calisma.js:2992 | form | Bu videoyu esere bağla ve takip et | istek | G34 |
-| web/calisma.js:3014 | düğme | Takibi durdur / Takibi yeniden aç | karar | G38 |
-| web/calisma.js:3038 | düğme | Kampanya taslağına al | istek | G34 |
-| web/calisma.js:3041 | düğme | Pazarlama ajanıyla değerlendir | karar | G38 |
-| web/calisma.js:3106 | form | Takibe ekle | istek | G34 |
-| web/calisma.js:3130 | düğme | «entry.document_name» | istek | G34 |
-| web/calisma.js:3134 | form | Belgeyi güncelle | istek | G34 |
-| web/calisma.js:3141 | düğme | Gerçekleşti olarak işaretle | karar | G38 |
-| web/calisma.js:3142 | düğme | Takibi iptal et | karar | G38 |
-| web/calisma.js:3163 | form | Dönemi göster | gezinme | G10 |
-| web/calisma.js:3165 | düğme | Kampanyalar | gezinme | G10 |
-| web/calisma.js:3166 | düğme | Proje bütçesi ve gider kaydı | gezinme | G10 |
-| web/calisma.js:3171 | düğme | CSV olarak kaydet | çıktı | G35 |
-| web/calisma.js:3228 | form | Kaynağı teslim sürümüne ekle | istek | G34 |
-| web/calisma.js:3245 | form | Denetim sonucunu kaydet | istek | G34 |
-| web/calisma.js:3315 | düğme | Ölçüm kaydını indir | çıktı | G35 |
-| web/calisma.js:3323 | form | Değerlendirmeyi kaydet | istek | G34 |
-| web/calisma.js:3362 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G34 |
-| web/calisma.js:3406 | form | Çalıştır | karar | G38 |
-| web/calisma.js:3428 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G32 |
-| web/calisma.js:3444 | düğme | Esere dön | gezinme | G10 |
-| web/calisma.js:3463 | form | Klasöre yerleştir | istek | G34 |
-| web/calisma.js:3471 | düğme | İndir | çıktı | G35 |
-| web/calisma.js:3483 | düğme | Esere dön | gezinme | G10 |
-| web/calisma.js:3484 | düğme | Oda ve ajan dosyaları | gezinme | G10 |
-| web/calisma.js:3502 | düğme | Araç seçeneği ekle | istek | G34 |
-| web/calisma.js:3565 | düğme | Seçeneği kaldır | karar | G38 |
-| web/calisma.js:3584 | form | Teklifi onaya sun | karar | G38 |
-| web/calisma.js:3601 | düğme | Ajandan araç önerisi al | istek | G34 |
-| web/calisma.js:3634 | düğme | Tüm teklifleri göster | gezinme | G10 |
-| web/calisma.js:3715 | form | Bu seçeneği onayla | karar | G38 |
-| web/calisma.js:3732 | form | Üretim sonucunu kaydet | karar | G38 |
-| web/calisma.js:3749 | düğme | Teklifi iptal et | karar | G38 |
-| web/calisma.js:3753 | düğme | · İndir «…» | çıktı | G35 |
-| web/calisma.js:3761 | form | Sonucu seçilen işe bağla | istek | G2 |
+| web/calisma.js:2014 | düğme | Geri al / Tamam | vazgeç | G39 |
+| web/calisma.js:2025 | düğme | Ekle | karar | G38 |
+| web/calisma.js:2026 | düğme | Hayır | karar | G38 |
+| web/calisma.js:2031 | düğme | Tamam | vazgeç | G39 |
+| web/calisma.js:2080 | düğme | «boş» | istek | G34 |
+| web/calisma.js:2107 | düğme | Yeniden dene | karar | G38 |
+| web/calisma.js:2119 | düğme | Geri al | vazgeç | G39 |
+| web/calisma.js:2127 | düğme | Daha az göster / Tümünü göster | gezinme | G10 |
+| web/calisma.js:2277 | düğme | Uygula | karar | G38 |
+| web/calisma.js:2278 | düğme | Hayır | karar | G38 |
+| web/calisma.js:2298 | düğme | Sohbet olarak kalsın | vazgeç | G39 |
+| web/calisma.js:2303 | düğme | Başlat | karar | G38 |
+| web/calisma.js:2427 | düğme | Bağlantıyı kaldır | bağlantı | G36 |
+| web/calisma.js:2429 | düğme | Suno’yu yeniden bağla / Suno’yu bağla | bağlantı | G36 |
+| web/calisma.js:2520 | form | Onaylı sürümü devret / Görevi aç | karar | G38 |
+| web/calisma.js:2569 | düğme | Adımı aç | gezinme | G10 |
+| web/calisma.js:2590 | düğme | Son başarılı dosyayı indir | çıktı | G35 |
+| web/calisma.js:2594 | düğme | İşlem çıktısını indir | çıktı | G35 |
+| web/calisma.js:2598 | düğme | Hata / Yeniden dene / İşlemi başlat | karar | G38 |
+| web/calisma.js:2613 | düğme | Bu denemeyi onayla ve başlat | karar | G38 |
+| web/calisma.js:2617 | düğme | Vazgeç | vazgeç | G39 |
+| web/calisma.js:2652 | form | Kaynak ses aralığını sabitle | istek | G34 |
+| web/calisma.js:2658 | düğme | Ajan iş tanımı ve kurallar | gezinme | G10 |
+| web/calisma.js:2676 | düğme | Onaylı sesi indir | çıktı | G35 |
+| web/calisma.js:2677 | düğme | Kampanya planı ve sonuçlar | gezinme | G10 |
+| web/calisma.js:2680 | düğme | görevini aç «…» | istek | G34 |
+| web/calisma.js:2692 | düğme | Devralınan dosya | çıktı | G12 |
+| web/calisma.js:2706 | düğme | Paket dosyasını indir · «…» | çıktı | G35 |
+| web/calisma.js:2711 | düğme | Sürüm dosyasını indir | çıktı | G35 |
+| web/calisma.js:2750 | form | Sürümü onaya sun | karar | G38 |
+| web/calisma.js:2758 | düğme | Ajan çalışmasını başlat | karar | G38 |
+| web/calisma.js:2787 | düğme | Üretim teklifi hazırla | karar | G38 |
+| web/calisma.js:2791 | düğme | Sohbette çalış | gezinme | G10 |
+| web/calisma.js:2800 | form | Düzeltmeye gönder | karar | G38 |
+| web/calisma.js:2802 | düğme | Bu düzeltme için kural öner | karar | G38 |
+| web/calisma.js:2816 | form | Bu sürümü onayla | karar | G38 |
+| web/calisma.js:2818 | düğme | Bu sürümü onayla | karar | G38 |
+| web/calisma.js:2824 | düğme | Yayın taslağı hazırla | karar | G38 |
+| web/calisma.js:2889 | düğme | Bu ekip görevini aç | gezinme | G10 |
+| web/calisma.js:2907 | düğme | «labels[action]» | istek | G34 |
+| web/calisma.js:2929 | düğme | Esere dön | gezinme | G10 |
+| web/calisma.js:2934 | düğme | Tüm ekip akışı | gezinme | G10 |
+| web/calisma.js:2967 | düğme | Bu sınırı kaldır | karar | G38 |
+| web/calisma.js:2986 | düğme | Eserlere git | gezinme | G10 |
+| web/calisma.js:2992 | düğme | Esere dön | gezinme | G10 |
+| web/calisma.js:3003 | düğme | YouTube’u bağla | bağlantı | G36 |
+| web/calisma.js:3009 | form | Bu videoyu esere bağla ve takip et | istek | G34 |
+| web/calisma.js:3031 | düğme | Takibi durdur / Takibi yeniden aç | karar | G38 |
+| web/calisma.js:3055 | düğme | Kampanya taslağına al | istek | G34 |
+| web/calisma.js:3058 | düğme | Pazarlama ajanıyla değerlendir | karar | G38 |
+| web/calisma.js:3123 | form | Takibe ekle | istek | G34 |
+| web/calisma.js:3147 | düğme | «entry.document_name» | istek | G34 |
+| web/calisma.js:3151 | form | Belgeyi güncelle | istek | G34 |
+| web/calisma.js:3158 | düğme | Gerçekleşti olarak işaretle | karar | G38 |
+| web/calisma.js:3159 | düğme | Takibi iptal et | karar | G38 |
+| web/calisma.js:3180 | form | Dönemi göster | gezinme | G10 |
+| web/calisma.js:3182 | düğme | Kampanyalar | gezinme | G10 |
+| web/calisma.js:3183 | düğme | Proje bütçesi ve gider kaydı | gezinme | G10 |
+| web/calisma.js:3188 | düğme | CSV olarak kaydet | çıktı | G35 |
+| web/calisma.js:3245 | form | Kaynağı teslim sürümüne ekle | istek | G34 |
+| web/calisma.js:3262 | form | Denetim sonucunu kaydet | istek | G34 |
+| web/calisma.js:3332 | düğme | Ölçüm kaydını indir | çıktı | G35 |
+| web/calisma.js:3340 | form | Değerlendirmeyi kaydet | istek | G34 |
+| web/calisma.js:3379 | form | Sesi yerelde oku ve sahne planını kaydet | istek | G34 |
+| web/calisma.js:3423 | form | Çalıştır | karar | G38 |
+| web/calisma.js:3445 | düğme | Ücretli çağrıyı onayla ve Gemini’ye gönder | karar | G32 |
+| web/calisma.js:3461 | düğme | Esere dön | gezinme | G10 |
+| web/calisma.js:3480 | form | Klasöre yerleştir | istek | G34 |
+| web/calisma.js:3488 | düğme | İndir | çıktı | G35 |
+| web/calisma.js:3500 | düğme | Esere dön | gezinme | G10 |
+| web/calisma.js:3501 | düğme | Oda ve ajan dosyaları | gezinme | G10 |
+| web/calisma.js:3519 | düğme | Araç seçeneği ekle | istek | G34 |
+| web/calisma.js:3582 | düğme | Seçeneği kaldır | karar | G38 |
+| web/calisma.js:3601 | form | Teklifi onaya sun | karar | G38 |
+| web/calisma.js:3618 | düğme | Ajandan araç önerisi al | istek | G34 |
+| web/calisma.js:3651 | düğme | Tüm teklifleri göster | gezinme | G10 |
+| web/calisma.js:3732 | form | Bu seçeneği onayla | karar | G38 |
+| web/calisma.js:3749 | form | Üretim sonucunu kaydet | karar | G38 |
+| web/calisma.js:3766 | düğme | Teklifi iptal et | karar | G38 |
+| web/calisma.js:3770 | düğme | · İndir «…» | çıktı | G35 |
+| web/calisma.js:3778 | form | Sonucu seçilen işe bağla | istek | G2 |
 | web/chat-workspace.js:54 | düğme | − | istek | G34 |
 | web/chat-workspace.js:60 | düğme | × | istek | G34 |
 | web/chat-workspace.js:86 | pencere | frame | sonraki · M17 | G5 |

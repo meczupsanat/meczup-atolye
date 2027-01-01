@@ -2453,7 +2453,7 @@ def _bos_yer(db, ref, kart=GUNLUK_KART, oneri=GUNLUK_ONERI):
     Üç kart karar bekliyorsa yenisi (8. madde), yarım iş birikmişse yeni öneri (B1) açılmaz."""
     import owner_waiting
     day = ref.date().isoformat() + '%'
-    posts = db.execute("SELECT COUNT(DISTINCT source_evidence) FROM character_posts WHERE source_kind='gundem_otomatik' AND created LIKE ?",
+    posts = db.execute("SELECT COUNT(DISTINCT source_evidence) FROM character_posts WHERE source_kind='gundem_otomatik' AND state!='birlesti' AND created LIKE ?",
                        (day,)).fetchone()[0]
     has = db.execute("SELECT 1 FROM sqlite_master WHERE name='trend_project_pitches'").fetchone()
     pitches = db.execute("SELECT COUNT(*) FROM trend_project_pitches WHERE signal_key LIKE 'agenda:%' AND created LIKE ?", (day,)).fetchone()[0] if has else oneri
@@ -3210,6 +3210,7 @@ def _run_meczup_creative_pipeline(
     secilen = {'metinler': {}, 'susan': {}, 'neden': '', 'tur': ''}  # ADR-041: yeri Meczup seçer, her yerin kendi metni
     reviewed = False  # M5: Meczup süzgeci gerçekten (modelle) çalıştı mı
 
+    konular = yer_secimi.acik_konular(db, now) if platforms else []
     synth_call = (
         (lambda p: model_call_by_tier('standard', p))
         if callable(model_call_by_tier)
@@ -3224,14 +3225,14 @@ def _run_meczup_creative_pipeline(
             f"{work_list}." + (f" İlkeler: {principles}." if principles else '') + "\n"
             f"Kaynak başlık: {headline}\nKaynak URL: {url}\n" + ('' if platforms else f"Hedef platform: {platform}\n") + meczup_sesi.istem(haber, etiket=url.startswith('https://x.com/search')) +
             (f"{room_label} odasının notu ({agent}; haber değil, bir görüş; metne taşımak zorunda değilsin): {specialist_core}\n" if specialist_core != headline else '')
-            + ses + (
+            + ses + yer_secimi.ayni_istem(konular) + (
                 "Meczup bu bulguyu zaten seçti; alaka puanı verme, yalnız paylaşımı hazırla.\n" if decided else
                 RELEVANCE_RULE + f"Puan eşiği {RELEVANCE_MIN}; altındaysa keep=false döndür.\n") +
             "YALNIZCA geçerli JSON döndür: "
             + ('{' if decided else '{"alaka":7,"keep":true,"meczup_note":"Meczup neden seçti (1 cümle)",') +
             '"olay":"haberde kim, ne yaptı, nerede, ne zaman (bir cümle; yazmayanı ekleme)","tavir":"bu haber karşısında benim sözüm (bir cümle); yoksa boş bırak",'
             '"tasari_frame":"Tasarı yayın çerçevesi (1 cümle)",'
-            '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)",' + (
+            '"kurgu_angle":"Görsel/Kurgu anlatım fikri (1 cümle)",' + ('"ayni_kart":0,' if konular else '') + (
                 '"metinler":{' + ','.join(f'"{p}":…' for p in platforms) + '},"yer_nedeni":"…","konu_turu":"…"}\nPLATFORM METİNLERİ\n' + platform_metni.satirlar(platforms) + '\n'
                 + platform_metni.KURAL + '\n' + yer_secimi.istem(db, platforms, geldigi=geldigi, now=now)
                 if platforms else '"social_copy":"Hedef platforma hazır son paylaşım metni"}')
@@ -3261,7 +3262,7 @@ def _run_meczup_creative_pipeline(
                     if platforms and not str(parsed.get('tavir', '-') or '').strip():
                         secilen['susan'] = {p: 'bu haber üzerine kendi sözüm yok' for p in platforms}
                     elif platforms:
-                        secilen = yer_secimi.sec(db, {**parsed, 'metinler': parsed.get('metinler') or {}}, platforms, now)
+                        secilen = {**yer_secimi.sec(db, {**parsed, 'metinler': parsed.get('metinler') or {}}, platforms, now), 'ayni': yer_secimi.ayni_kart(parsed, konular)}
                         if parsed.get('social_copy') and all(why == yer_secimi.CIKMADI for why in secilen['susan'].values()) and not secilen['metinler']:
                             secilen['metinler'] = {platforms[0]: yayin_plani.body_for(platforms[0], headline, social_copy)}
                             secilen['susan'].pop(platforms[0])
@@ -3313,19 +3314,31 @@ def _tek_kart(db, ev, pipe, skipped, *, uzman, work='', root=None, denetci=None)
     marker = f"agenda_event:{ev['event_key']}"
     silent = [*skipped, *secilen['susan'].items()]
     yayin_plani.note_skips(db, skipped, 'gundem')
+    ayni = secilen.get('ayni')
+    if ayni and not ayni['bekliyor']:  # ADR-080: bu konuda sözü onaylanmış; ikinci kart açılmaz
+        silent, secilen = [('Gündem', f"bu konuda kart var: {ayni['title']}")], {**secilen, 'metinler': {}}
     if not secilen['metinler']:
         yer_secimi.sustu(db, marker, ev['title'], dict(silent))
         return []
+    if ayni:
+        for p, (text, fmt) in ayni['bekleyen'].items():  # yeni sözü olmayan yerdeki metin kaybolmaz
+            if p not in secilen['metinler']:
+                secilen['metinler'][p], secilen['bicimler'] = text, {**(secilen.get('bicimler') or {}), p: fmt}
+        silent = [(p, why) for p, why in silent if p not in secilen['metinler']]
+        secilen['neden'] = f"{secilen['neden']} “{studio.clip(ayni['title'], 80)}” ile aynı konu; ikisini bu kartta topladım.".strip()
     platforms = list(secilen['metinler'])
     pipe['pipeline_trace'][-1]['note'] = ('Platformlar: ' + ', '.join(platforms) + '.' + (
         ' Atlananlar: ' + '; '.join(f'{p} ({why})' for p, why in silent) + '.' if silent else ''))
     sensitivity, _ = autonomy_policy.detect_sensitivity(f"{ev['title']} {ev['body'][:600]}")
-    return generate_post(db, {
+    made = generate_post(db, {
         'topic': (f"{ev['title']} ({studio.clip(ev['body'], 160)})" if ev['body'] else ev['title'])[:390],
         'title': studio.clip(ev['title'], 108), 'platforms': platforms, 'secilen': secilen,
         'uzman': {k: uzman[k] for k in ('room', 'agent', 'domain')}, 'source_kind': 'gundem_otomatik', 'sensitivity': sensitivity, 'work': work,
         'source_evidence': f"{marker} · {ev['url']}"[:495], 'pipeline_trace': pipe['pipeline_trace'],
     }, model_call=None, root=root, denetci=denetci).get('posts') or []
+    if made and ayni:  # eski kartın yerini bu kart alır; ret sayılmaz, ders çıkmaz
+        db.execute(f"UPDATE character_posts SET state='birlesti',updated=? WHERE {yer_secimi.ANAHTAR}=? AND state='pending_approval'", (studio.stamp(), ayni['kart']))
+    return made
 
 
 def _deliver_route(db, ev, route, *, posts_left, pitches_left, platform, free_model_call=None,

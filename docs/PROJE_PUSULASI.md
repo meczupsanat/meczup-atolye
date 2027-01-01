@@ -40,7 +40,7 @@ Bu bölümden "Tam tarihsel bağlam"a kadar olan kısım Atölye'nin ilk sınama
 
 ### 3. Meczup kitabı
 - **Meczup — Bir Asıldan Arta Kalan:** altı bölüm ve 60 şiirli kitabın (son hali 15 Mayıs 2026) çalışma ve yayın hattı.
-- Asıl nüsha (son hal) **değiştirilemez**; kitap yayınlanana kadar şiirler kamuya yalnız kısa kesitle çıkar, kitap metni yapay zekâya yalnız ücretli/yerel kanaldan gider (SON_HAL 6e). İçe alınan şiir, metin sürümleri, redaksiyon önerileri, fark, kullanıcı kararı ve DOCX/HTML çıktı birbirinden ayrılır.
+- Asıl nüsha (son hal) **değiştirilemez**; kitap yayınlanana kadar şiirler kamuya yalnız kısa kesitle çıkar, kitap metninin tamamı yapay zekâya yalnız ücretli/yerel kanaldan gider, ücretsiz modele en çok beşte biri (SON_HAL 6e, ADR-080). İçe alınan şiir, metin sürümleri, redaksiyon önerileri, fark, kullanıcı kararı ve DOCX/HTML çıktı birbirinden ayrılır.
 - Dize, beyit/kıta boşluğu, yazım, Türkçe harfler, yazarın ses ritmi ve italik, yaratıcı amacın parçasıdır. Otomatik belge çıktısı basıma hazır mizanpaj demek değildir.
 - Önce gerçek bir şiir/çalışma kopyasıyla kabul edilir; bütün kitap bir anda haricî sağlayıcıya gönderilmez.
 

@@ -540,23 +540,25 @@ function paylasimMetinleri(card) {
   const box = element('div', '', 'paylasim-metinleri');
   const rows = card.posts.map(post => {
     const name = SOCIAL_PROVIDER_LABELS[post.platform] || post.platform;
-    const body = studioControl('textarea', {rows: 4, maxLength: 3800, value: studioWithoutInternalNote(post.body)});
+    const body = studioControl('textarea', {rows: 2, maxLength: 3800, value: studioWithoutInternalNote(post.body)});
     body.setAttribute('aria-label', name + ' metni');
     const row = element('div', '', 'paylasim-metni');
     const check = studioControl('input', {type: 'checkbox', checked: true});
+    const head = element(card.posts.length > 1 ? 'label' : 'div', '', 'paylasim-yer');
     if (card.posts.length > 1) {
-      const label = element('label', '', 'paylasim-yer');
-      label.append(check, element('strong', name));
       check.addEventListener('change', () => { body.disabled = !check.checked; row.classList.toggle('cikti', !check.checked); });
-      row.append(label);
-    } else row.append(element('strong', name));
-    if (post.bicim_etiketi) row.append(element('p', post.bicim_etiketi, 'sub paylasim-bicim'));
-    row.append(body);
+      head.append(check);
+    }
+    head.append(element('strong', name));
+    if (post.bicim_etiketi) head.append(element('span', post.bicim_etiketi, 'sub paylasim-bicim'));
+    row.append(head, body);
     if (post.media_asset_id && !document.body.classList.contains('phone')) {
       const isMp4 = post.media_kind === 'mp4', isJpeg = post.media_kind === 'jpeg';
       const fname = 'meczup-' + String(post.platform || 'kart').toLowerCase() + (isMp4 ? '-reels.mp4' : isJpeg ? '-kart.jpg' : '-kart.svg');
-      if (isJpeg) row.append(resultImages([{asset: post.media_asset_id, name: fname}]));
-      row.append(studioButton(isMp4 ? 'Reels MP4 indir' : 'Meczup kartını indir', () => downloadWorkAsset(post.media_asset_id, fname)));
+      const media = element('div', '', 'paylasim-gorsel');
+      if (isJpeg) media.append(resultImages([{asset: post.media_asset_id, name: fname}]));
+      media.append(studioButton(isMp4 ? 'Reels MP4 indir' : 'Meczup kartını indir', () => downloadWorkAsset(post.media_asset_id, fname)));
+      row.append(media);
     }
     box.append(row);
     return {post, body, check};
@@ -567,36 +569,35 @@ function paylasimMetinleri(card) {
   })};
 }
 
+// ADR-081: önce ne dediği okunur: başlık, neden, metinler. Karar altta hep görünür; kalan her şey "Ayrıntı"da.
 async function openTodayCharacterPost(cardId) {
   const charData = await api('/api/karakter-akisi');
   const post = (charData.cards || []).find(c => c.id === cardId);
   if (!post) throw new Error('Paylaşım taslağı bulunamadı veya zaten işlendi.');
-  const panel = studioSection('Otomatik Paylaşım Onayı · ' + post.platforms.join(', '));
-  const triadNote = post.used_core_triad ? ' · Araştırmacı ve Yazar birlikte' : '';
-  const sensBadge = post.sensitivity !== 'normal' ? ' · Hassas' : '';
-  const card = element('article', '', 'studio-record');
+  const panel = studioSection(post.title);
+  panel.classList.add('paylasim-panel');
+  const card = element('article', '', 'paylasim-karti');
   card.dataset.card = 'paylasim-onayi';  // M4
-  card.append(
-    element('strong', post.title),
-    element('p', 'Hazırlayan: ' + post.agent + triadNote + sensBadge, 'sub')
-  );
+  panel.append(card);
   if (post.why) card.append(element('p', post.why, 'paylasim-neden'));
-  if (post.gone.length) card.append(element('p', 'Güvenle gitti: ' + post.gone.join(', '), 'sub'));
-  if (post.owner_reason) card.append(element('p', post.owner_reason, 'sub trust-reason'));
-  const evidenceUrls = studioSourceUrls(post.source_evidence);
-  if (evidenceUrls.length) card.append(studioSourceLine('Kaynak', evidenceUrls));
+  if (post.sensitivity !== 'normal') card.append(element('p', ['Hassas konu', post.owner_reason].filter(Boolean).join(' · '), 'sub trust-reason'));
   const revision = post.posts.map(p => p.revision_note).find(Boolean);
   if (revision) card.append(element('p', 'Düzeltme isteğin: ' + revision, 'sub'));
-  if (Array.isArray(post.pipeline_trace) && post.pipeline_trace.length) {
-    const trail = element('details', '', 'studio-record');
-    const summarySteps = post.pipeline_trace.map(st => (st.step || '') + '. ' + (st.room || '')).join(' → ');
-    trail.append(element('summary', 'Atölye Akışı: ' + summarySteps));
-    for (const st of post.pipeline_trace) {
-      trail.append(element('p', (st.step || '') + '. ' + (st.room || '') + ' (' + (st.agent || '') + ') · ' + (st.role || '') + ': ' + (st.note || ''), 'sub'));
-    }
-    card.append(trail);
-  }
   const metinler = paylasimMetinleri(post);
+  card.append(metinler.box);
+
+  const detail = element('details', '', 'paylasim-ayrinti');
+  detail.append(element('summary', 'Ayrıntı: kaynak ve hazırlanışı'),
+    element('p', 'Hazırlayan: ' + post.agent + (post.used_core_triad ? ' · Araştırmacı ve Yazar birlikte' : ''), 'sub'));
+  if (post.gone.length) detail.append(element('p', 'Güvenle gitti: ' + post.gone.join(', '), 'sub'));
+  if (post.sensitivity === 'normal' && post.owner_reason) detail.append(element('p', post.owner_reason, 'sub trust-reason'));
+  const evidenceUrls = studioSourceUrls(post.source_evidence);
+  if (evidenceUrls.length) detail.append(studioSourceLine('Kaynak', evidenceUrls));
+  for (const st of Array.isArray(post.pipeline_trace) ? post.pipeline_trace : []) {
+    detail.append(element('p', (st.step || '') + '. ' + (st.room || '') + ' (' + (st.agent || '') + ') · ' + (st.role || '') + ': ' + (st.note || ''), 'sub'));
+  }
+  card.append(detail);
+
   const sched = studioControl('input', {type: 'datetime-local'});
   if (post.scheduled_for) {
     const dt = new Date(post.scheduled_for);
@@ -605,42 +606,39 @@ async function openTodayCharacterPost(cardId) {
       sched.value = dt.toISOString().slice(0, 16);
     }
   }
-  const revNote = studioControl('input', {maxLength: 1000, placeholder: 'Düzeltme notu (isteğe bağlı)'});
-  const row = element('div', '', 'studio-actions-row');
-  row.append(
-    studioButton('Onayla ve Takvime Al', async () => {
-      await api('/api/karakter-akisi', {
-        action: 'decide', id: post.id, decision: 'approve', ...metinler.karar(),
-        ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
-      });
-      notify('Paylaşım onaylandı ve yayın takvimine alındı.');
-      await refreshToday(true);
-      if (deskDialog.open) deskDialog.close();
-    }),
-    studioButton('Düzeltme İste', async () => {
-      if (!revNote.value.trim()) throw new Error('Nasıl bir düzeltme istediğini yaz.');
-      const revised = await api('/api/karakter-akisi', {
-        action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(), texts: metinler.karar().texts
-      });
-      notify(revised && revised.rewritten === false
-        ? 'Düzeltme notun kaydedildi; metin bu kez kendiliğinden yeniden yazılamadı.'
-        : 'Düzeltme uygulandı.');
-      await openTodayCharacterPost(post.id);
-    }),
-    studioButton('Reddet', async () => {
-      await api('/api/karakter-akisi', {action: 'decide', id: post.id, decision: 'reject', note: revNote.value.trim()});
-      notify('Taslak reddedildi.');
-      await refreshToday(true);
-      if (deskDialog.open) deskDialog.close();
-    })
-  );
-  card.append(
-    metinler.box,
-    studioField('Yayın zamanı (isteğe bağlı)', sched),
-    studioField('Düzeltme / ret notu', revNote),
-    row
-  );
-  panel.append(card);
+  const revNote = studioControl('input', {maxLength: 1000, placeholder: 'Neyi değiştirsin ya da neden olmasın?'});
+  const bitir = async message => {
+    notify(message);
+    await refreshToday(true);
+    if (deskDialog.open) deskDialog.close();
+  };
+  const fix = element('div', '', 'paylasim-duzelt');
+  fix.append(studioField('Düzeltme / ret notu', revNote), studioButton('Düzeltme İste', async () => {
+    if (!revNote.value.trim()) throw new Error('Nasıl bir düzeltme istediğini yaz.');
+    const revised = await api('/api/karakter-akisi', {
+      action: 'decide', id: post.id, decision: 'revise', note: revNote.value.trim(), texts: metinler.karar().texts
+    });
+    notify(revised && revised.rewritten === false
+      ? 'Düzeltme notun kaydedildi; metin bu kez kendiliğinden yeniden yazılamadı.'
+      : 'Düzeltme uygulandı.');
+    await openTodayCharacterPost(post.id);
+  }));
+  const ok = studioButton('Onayla ve Takvime Al', async () => {
+    await api('/api/karakter-akisi', {
+      action: 'decide', id: post.id, decision: 'approve', ...metinler.karar(),
+      ...(sched.value ? {scheduled_for: new Date(sched.value).toISOString()} : {})
+    });
+    await bitir('Paylaşım onaylandı ve yayın takvimine alındı.');
+  });
+  ok.classList.add('primary');
+  const decide = element('div', '', 'paylasim-karar');
+  decide.append(studioField('Yayın zamanı (isteğe bağlı)', sched), studioButton('Reddet', async () => {
+    await api('/api/karakter-akisi', {action: 'decide', id: post.id, decision: 'reject', note: revNote.value.trim()});
+    await bitir('Taslak reddedildi.');
+  }), ok);
+  const bar = element('div', '', 'paylasim-alt');
+  bar.append(fix, decide);
+  card.append(bar);
 }
 
 async function openTodayResearchPitch(pitchId) {
@@ -835,10 +833,10 @@ function renderWorkAutomationCards(work, refresh) {
     const status = element('p', '', 'sub');
     const source = wp.source === 'manual' ? 'Elle ayarlandı' : 'Otomatik';
     status.textContent = source + ' · ' + (wp.scope_label || '') +
-      (wp.paid_channel_only ? ' · Tam metin yalnız ücretli kanaldan ya da yerel modelden gider' +
+      (wp.paid_channel_only ? ' · Metnin tamamı yalnız ücretli kanaldan ya da yerel modelden gider' +
         (autoRes.book_channel_ready ? '.' : ' — şu an ücretli anahtar ya da yerel model yok, metin gönderilmiyor.') : '.');
     permForm.form.append(
-      element('p', 'Kitabın son hali (asıl nüsha) hiç değişmez. Yapay zekâ tam metni görür; kitap metni taşıyan eserlerde metin ücretsiz katmana gitmez. Kitap yayınlanana kadar kamuya açık metinde yalnız kısa kesit çıkar.', 'sub'),
+      element('p', 'Kitabın son hali (asıl nüsha) hiç değişmez. Yapay zekâ tam metni görür; ücretsiz modele kitaptan yalnız beş dizede bir dize gider, tamamı gitmez. Kitap yayınlanana kadar kamuya açık metinde yalnız kısa kesit çıkar.', 'sub'),
       status,
       studioField('Tam metin yapay zekâya gönderilebilir', allowFull),
       studioField('Yayın koruması: kamuya açık metinde dize sınırı', shield),

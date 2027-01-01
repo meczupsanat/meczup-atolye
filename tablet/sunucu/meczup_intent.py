@@ -454,10 +454,7 @@ def _offer_question(summary):
     return (' '.join(asks) + ' ') if asks else ''
 
 
-def launched_reply(work_title, summary, why='', waiting=False, deferred=False, kitap=False, kendi=False):
-    if kitap:  # başlayamayacağı baştan belli: "başlıyorum, getireceğim" denmez
-        return (f'İşi aldım ama şimdi başlayamam. “{work_title}” senin kitabından metin taşıyor; onu ücretsiz modele göndermem. '
-                'Ücretli Gemini anahtarı ya da yerel model bağlanınca kendim başlar, sonucu buraya getiririm. ' + _offer_question(summary)).strip()
+def launched_reply(work_title, summary, why='', waiting=False, deferred=False, kendi=False):
     import model_hali
     kapali = '' if kendi or waiting and not deferred else model_hali.bekleme()  # ADR-069: kota doluyken "başlıyorum" denmez
     if why == meczup_routing.NAMED_WHY:

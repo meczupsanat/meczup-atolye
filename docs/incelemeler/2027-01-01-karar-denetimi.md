@@ -24,6 +24,5 @@ Kod var, FFmpeg ister; eşli bilgisayar olmadan iş sırada bekler: müzik odas�
 ## Yalnız gerçek hesapla görülebilecek
 Gerçek Gemini'nin ne sıklıkta anket, etkinlik ya da hikâye seçeceği; X'in yorum ve gündem okumaya izin verip vermediği; Instagram görsel yolu; Suno.
 
-## Karar bekleyen
-- Kitapla ilgili işler (Eşik, Ses ve Yankı) ücretsiz modelde planlanır, yazılmaz. Koruma gevşetilmedi.
-- Aynı gündem konusunda iki ayrı kart açılabiliyor.
+## Karar bekleyenler
+İkisi de aynı akşam karara bağlandı: kitap metninin ücretsiz modele giden payı ve aynı konunun tek kartı (ADR-080). Bilgisayar isteyen işlerin tabletteki karşılığı sırada.

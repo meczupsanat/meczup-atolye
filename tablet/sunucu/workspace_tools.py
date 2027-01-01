@@ -348,6 +348,7 @@ def chat_context(db, data, root, load_methods=None):
         raise ValueError('Eser dosyası eklemek için önce bir eser seç.')
     if assets and work and str(data.get('mode') or '').strip().lower() in ('gemini', 'gateway'):
         import autonomy_policy
+        import kitap_metni
         perm = autonomy_policy.work_permission(db, work)
         if not perm.get('allow_full_text_ai', True):
             raise ValueError(
@@ -355,7 +356,7 @@ def chat_context(db, data, root, load_methods=None):
                 'dış yapay zekâ modeline eklenemez. Önce Otonomi Kurallarından izin aç veya yerel kip kullan.'
             )
         if (perm.get('paid_channel_only') and str(data.get('mode') or '').strip().lower() == 'gemini'
-                and not autonomy_policy.paid_gemini_ready()):
+                and not autonomy_policy.paid_gemini_ready() and not kitap_metni.ucretsiz_olur(db, work)):
             raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
     text_assets = []
     for asset in dict.fromkeys(assets):

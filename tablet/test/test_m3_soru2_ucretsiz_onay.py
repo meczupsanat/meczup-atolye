@@ -66,9 +66,9 @@ class UcretsizOnayTest(unittest.TestCase):
             self.assertFalse(atolye.free_tier_call(HYD))
         with patch.object(atolye, 'GEMINI_CATALOG', {self.flash}):   # canlı katalogda Hydrogen yok
             self.assertFalse(atolye.free_tier_call(HYD))
-        # Kitap metni taşıyan eser ücretsiz katmana gitmez: ücretli anahtar yoksa hiç, varsa ücretli (onaylı).
+        # Kitap metni taşıyan eser: ücretli anahtar yoksa kısaltılmış metinle ücretsiz (ADR-080), varsa ücretli (onaylı).
         with patch.object(autonomy_policy, 'text_protected', return_value=True):
-            self.assertFalse(atolye.free_tier_call(HYD, self.work))
+            self.assertTrue(atolye.free_tier_call(HYD, self.work))
             with patch.object(atolye, 'API_KEY_PAID', 'paid-key'):
                 self.assertFalse(atolye.free_tier_call(HYD, self.work))
         self.assertTrue(atolye.free_tier_calls([HYD, HYD]))
@@ -92,12 +92,11 @@ class UcretsizOnayTest(unittest.TestCase):
             self.api('/api/uretim-oneri', {**scope, 'model': self.flash, 'consent': True,
                                             'request_id': uuid.uuid4().hex})
             self.assertEqual(ask.call_args.args[0], self.flash)
-            # Kitap metni: ücretsiz model seçilse de onay kalır.
+            # Kitap metni taşıyan eser de ücretsiz modelde onay istemez; metni kısaltılır (ADR-080).
             ask.reset_mock()
             with patch.object(autonomy_policy, 'text_protected', return_value=True):
-                body = self.refused('/api/uretim-oneri', {**scope, 'model': HYD, 'request_id': uuid.uuid4().hex})
-            self.assertTrue(body.get('consent_required'))
-            ask.assert_not_called()
+                self.api('/api/uretim-oneri', {**scope, 'model': HYD, 'request_id': uuid.uuid4().hex})
+            self.assertEqual(ask.call_args.args[0], HYD)
 
     # --- ajan görevi ve yeniden deneme ---------------------------------------------------------------
     def task(self, **extra):

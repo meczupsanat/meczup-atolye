@@ -1,8 +1,9 @@
-"""A9, A11, C6 — aynı kitap koruması: koruma eserin adına değil, sahibin kitabına ve metnine bakar.
+"""A9, A11, C6, ADR-080 — aynı kitap koruması: koruma eserin adına değil, sahibin kitabına ve metnine bakar.
 
 * Adında "şiir", "kitap" ya da "meczup" geçen iş ücretsiz modelle yürür (A9); iş durursa nedeni doğru söylenir.
 * Kitabın metni hangi eserden çıkarsa çıksın paylaşımda durur (A11).
-* Sohbete yapıştırılan kitap şiiri ücretsiz modele gitmez; Atölye emin değilse sorar (C6).
+* Ücretsiz modele kitabın yalnız küçük, değişmeyen bir payı gider (sahip, 1 Ocak 2027); metnin tamamını isteyen iş bekler.
+* Kitaptan mı bilinmeyen şiir sorulur (C6).
 
 Dizeler deneme için uydurulmuştur; hiçbir gerçek eserden değildir. Hepsi sohbetten."""
 import unittest
@@ -42,6 +43,13 @@ class Deneme(unittest.TestCase):
             sizan = [c for c in a.gemini.calls if c['ucretsiz'] and any(d in c['prompt'] for d in siir)]
         self.assertEqual(len(sizan), 0, 'dizeler ücretsiz modele gitti: ' + (sizan[0]['prompt'][:200] if sizan else ''))
 
+    def azi_gitti(self, a, siir=SIIR):
+        """Bütün çağrılar birlikte sayılır: kitabın dizelerinin en çok üçte biri ücretsiz modele gitmiş olabilir."""
+        with a.gemini.lock:
+            giden = {d for c in a.gemini.calls if c['ucretsiz'] for d in siir if d in c['prompt']}
+        print('ücretsiz modele giden dize:', len(giden), '/', len(siir))
+        self.assertLessEqual(len(giden) * 3, len(siir), giden)
+
     def durum(self, a, seconds=45):
         """Duran işin sahibe söylenen nedeni."""
         return a.bekle(lambda: (a.oku("SELECT error FROM personal_runs WHERE state='blocked' ORDER BY rowid DESC LIMIT 1")
@@ -62,19 +70,28 @@ class AdaBakmaz(Deneme):
             self.assertTrue(a.ver('düzelt, daha kısa olsun', 60)[2], 'düzeltme takıldı')  # kendi yazdığı kitap sayılmaz
             self.ucretsize_gitmedi(a)
 
-    def test_kitabin_kendi_isi_durur_ve_nedeni_dogru_soylenir(self):
+    def test_kitabin_tanitimi_ucretsiz_modelle_yazilir(self):
         with Atolye() as a:
             self.kitap(a)
-            reply, _, geldi = a.ver('Bir Asıldan Arta Kalan için arka kapak yazısı yaz', 12)
+            self.assertTrue(a.ver('Bir Asıldan Arta Kalan için arka kapak yazısı yaz', 60)[2], 'iş bekledi: ' + self.durum(a, 1))
+            self.assertTrue(any('kısaltılarak verildi' in p for p in a.istemler('ajanısın')), 'model metnin kısaldığını bilmiyor')
+            self.assertTrue(a.ver('düzelt, daha kısa olsun', 60)[2])
+            self.azi_gitti(a)
+
+    def test_metnin_tamamini_isteyen_is_bekler(self):
+        with Atolye() as a:
+            self.kitap(a)
+            a.gemini.metin = lambda p: 'TAM METİN GEREK' if 'kısaltılarak verildi' in p else 'Düzeltilmiş metin burada, dizeler yerli yerinde duruyor.'
+            reply, _, geldi = a.ver('Bir Asıldan Arta Kalan için düzeltilmiş baskı metni hazırla', 25)
             neden = self.durum(a)
             print('neden:', neden, '|', reply.get('reply'))
             self.assertFalse(geldi)
             self.assertNotIn('Model bağlı değil', neden)
-            self.assertIn('Ücretli anahtar', neden)
-            self.ucretsize_gitmedi(a)
+            self.assertIn('metnin tamamını istiyor', neden)
+            self.azi_gitti(a)
             a.ucretli_anahtar()  # bağlanınca kendiliğinden sürer
             self.assertTrue(a.bekle(lambda: a.sonuc_sayisi() > 0, 60), 'ücretli anahtar gelince iş sürmedi')
-            self.ucretsize_gitmedi(a)
+            self.azi_gitti(a)
 
     def test_kitaptan_mi_bilinmeyen_metin_sorulur(self):
         with Atolye() as a:
@@ -127,19 +144,18 @@ class MetneBakar(Deneme):
 
 
 class Sohbet(Deneme):
-    def test_yapistirilan_kitap_siiri_ucretsiz_modele_gitmez(self):
+    def test_yapistirilan_kitap_siirinin_azi_gider(self):
         with Atolye() as a:
             self.kitap(a)
             reply = self.soyle(a, 'Şu şiir sence nasıl olmuş?\n\n' + '\n'.join(SIIR[:8]))
-            self.assertIn('kitab', reply.lower())
-            self.assertIn('ücretsiz', reply)
+            self.assertIn('tamamını değil', reply)  # gördüğü kadarını gördüğünü söyler
             self.soyle(a, 'merhaba, bugün nasılsın?')  # sonraki sözle geçmişten de gitmez
-            self.ucretsize_gitmedi(a)
+            self.azi_gitti(a)
             self.assertTrue(a.istemler('bugün nasılsın'), 'sohbet kilitlendi')
             a.ucretli_anahtar()
             self.soyle(a, 'Peki bunu nasıl buldun?\n\n' + '\n'.join(SIIR[:8]))
-            self.assertTrue(dizeler(a.istemler('"yeni_mesaj"')), 'ücretli anahtar varken Meczup şiiri görmeli')
-            self.ucretsize_gitmedi(a)
+            self.assertTrue(all(any(d in p for p in a.istemler('"yeni_mesaj"')) for d in SIIR[:8]), 'ücretli anahtar varken Meczup şiiri görmeli')
+            self.azi_gitti(a)
 
     def test_kitap_kayitli_degilken_sorar(self):
         with Atolye() as a:
@@ -149,7 +165,7 @@ class Sohbet(Deneme):
             self.soyle(a, 'evet')
             self.soyle(a, 'ikinci kıtası sence nasıl?')
             self.soyle(a, 'bir daha bakar mısın:\n' + '\n'.join(SIIR[:8]))
-            self.ucretsize_gitmedi(a)
+            self.azi_gitti(a)
 
     def test_kitaptan_degilse_konusur(self):
         with Atolye() as a:
@@ -161,47 +177,39 @@ class Sohbet(Deneme):
             reply = self.soyle(a, 'Peki şimdi nasıl:\n\n' + '\n'.join(YABANCI))
             self.assertNotIn('kitab', reply.lower())  # aynı metin ikinci kez sorulmaz
 
-    def test_siirle_verilen_is_ucretsiz_modele_gitmez(self):
+    def test_siirle_verilen_ceviri_bekler(self):
         with Atolye() as a:
             self.kitap(a)
+            a.gemini.metin = lambda p: 'TAM METİN GEREK'
             a.ver('Şu şiirin İngilizce çevirisini yaz:\n\n' + '\n'.join(SIIR[:8]), 15)
             neden = self.durum(a)
             print('neden:', neden)
-            self.assertIn('Ücretli anahtar', neden)
-            self.ucretsize_gitmedi(a)
+            self.assertIn('metnin tamamını istiyor', neden)
+            self.azi_gitti(a)
 
     def test_kitaptan_mi_bilinmeyen_siirle_is(self):
         with Atolye() as a:
             reply = self.soyle(a, 'Şu şiiri İngilizceye çevir:\n\n' + '\n'.join(YABANCI))
             self.assertTrue(reply.rstrip().endswith('?'), reply)
             self.assertIn('sordum', self.durum(a))
-            self.ucretsize_gitmedi(a, YABANCI)
+            self.azi_gitti(a, YABANCI)
             self.soyle(a, 'hayır, kitaptan değil')
             self.assertTrue(a.bekle(lambda: a.sonuc_sayisi() > 0, 60), '"hayır" denince iş sürmedi')
 
-    def test_ucretsiz_anahtarla_baslayamayacagini_basta_soyler(self):
-        """17 karar yüklü olduğu için "Eşik" kendiliğinden seriye bağlıdır. Meczup yapamayacağı işe "başlıyorum, getireceğim" demez."""
+    def test_dizesi_olmayan_seri_isi_hemen_baslar(self):
+        """17 karar yüklü olduğu için "Eşik" kendiliğinden seriye bağlıdır; bu onu bekletmez."""
         with Atolye() as a:
             a.eser('Eşik', 'Video', ('Kurgu',))
-            for soz in ('Eşik için kapak görseli tasarla', 'Eşik için tanıtım yazısı yaz'):
-                reply = self.soyle(a, soz)
-                self.assertNotIn('başlıyorum', reply, soz)
-                self.assertIn('onu ücretsiz modele göndermem', reply)
-                self.assertIn('Ücretli Gemini anahtarı ya da yerel model bağlanınca', reply)
-            self.assertFalse(a.istemler('ajanısın'))
-            self.assertTrue(self.soyle(a, 'Kuş evleri üzerine kısa bir yazı yaz').startswith('Tamam, başlıyorum.'))
-            a.ucretli_anahtar()  # söylediği gibi: kendisi sürdürür
-            self.assertTrue(a.bekle(lambda: [p for p in a.istemler('Eşik için kapak görseli tasarla') if 'ajanısın' in p[:200]], 60))
-            self.assertTrue(self.soyle(a, 'Eşik için afiş tasarla').startswith('Tamam, başlıyorum.'))
+            self.assertTrue(a.ver('Eşik için tanıtım yazısı yaz', 60)[2], 'iş bekledi: ' + self.durum(a, 1))
 
-    def test_oda_sohbetinde_de_gitmez(self):
+    def test_oda_sohbetinde_de_azi_gider(self):
         with Atolye() as a:
             self.kitap(a)
             work = a.eser('Liman notları')
             for soz in ('Şuna bakar mısın:\n' + '\n'.join(SIIR[:6]), 'bugün nasılsın?'):
                 self.assertNotIn('hata', a.api('/api/sohbet', {'work': work, 'room': 'Redaktör', 'agent': 'Yazar',
                                                                'mode': 'local', 'message': soz}))
-            self.ucretsize_gitmedi(a)
+            self.azi_gitti(a)
             self.assertTrue(a.istemler('bugün nasılsın'))
 
 

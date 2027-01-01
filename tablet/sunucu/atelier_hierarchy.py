@@ -815,11 +815,12 @@ def extract_inspiration_and_trends(db, work):
 
 
 def _gemini_ok_for(db, work, api_key):
-    """Kitap metni taşıyan eserde Gemini yalnız ücretli anahtar varken seçilir."""
+    """Kitap metni taşıyan eser ücretsiz modelde kısaltılmış metinle yürür (ADR-080); kitaptan mı bilinmeyen metin cevabı bekler."""
     import autonomy_policy
+    import kitap_metni
     if not api_key:
         return False
-    return not autonomy_policy.text_protected(db, work) or autonomy_policy.paid_gemini_ready()
+    return autonomy_policy.paid_gemini_ready() or kitap_metni.ucretsiz_olur(db, work)
 
 
 def _sade_neden(note):
@@ -1639,7 +1640,8 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
 
 def _stage_ctx(db, work_id, *, api_key, default_gemini_model, model_resolver, explicit_model, route, goal_text):
     gateway_cfgs = [c for c in model_gateway.listing(db) if c['connected'] and c['enabled']]
-    if autonomy_policy.text_protected(db, work_id):
+    import kitap_metni
+    if not kitap_metni.ucretsiz_olur(db, work_id):
         gateway_cfgs = [c for c in gateway_cfgs if autonomy_policy.gateway_allows_book_text(c)]
     return {
         'api_key': api_key, 'default_gemini_model': default_gemini_model, 'model_resolver': model_resolver,

@@ -4,7 +4,24 @@ const roomNames = Object.fromEntries(Object.entries(rooms).map(([key, room]) => 
 const stampLabel = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeStyle:'short'});
 
 function studioControl(tag, properties = {}) {
-  return Object.assign(element(tag), properties);
+  const control = Object.assign(element(tag), properties);
+  return tag === 'textarea' ? buyuyenMetin(control) : control;
+}
+
+// ADR-081: yazı kutusu metni kadar uzar; içinde kaydırarak okunmaz.
+function buyuyenMetin(box) {
+  const olc = () => {
+    if (!box.isConnected || !box.clientWidth || box.closest('.chat-composer, .chat-entry, .chat-entry-row, .desk-chat')) return;
+    box.classList.add('buyuyen');
+    box.style.height = 'auto';
+    box.style.height = box.scrollHeight + box.offsetHeight - box.clientHeight + 'px';
+  };
+  box.addEventListener('input', olc);
+  if (typeof ResizeObserver === 'function') {
+    let en = 0;
+    new ResizeObserver(() => requestAnimationFrame(() => { if (box.clientWidth !== en) { en = box.clientWidth; olc(); } })).observe(box);
+  } else requestAnimationFrame(olc);
+  return box;
 }
 
 function studioField(label, control) {

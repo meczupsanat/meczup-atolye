@@ -1062,6 +1062,39 @@ Karar:
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_ne_olup_bittigi`, `test_bicim`.
 İlgili sonraki iş: sahibin onayıyla `main`.
 
+## ADR-080 — 2027-01-01 — Ücretsiz modele kitabın az bir payı gider; aynı konu tek karttır
+
+Durum: kabul (ADR-030 ve SON_HAL 6e'deki "kitap metni ücretsiz modele gitmez" kuralını değiştirir)
+Kararı veren: sahip (1 Ocak 2027, 21.54: "eserlerimin tamamı çıkmadığı sürece sorun yok, örn. %20–30'u çıkarabilir ya da ihtiyaca yönelik bir özeti, anlattığı şey, üslubu"; aynı konu için "önerine katılıyorum").
+
+Bağlam / sorun: Eşik ve serinin bütün yazı işleri ücretli modeli bekliyordu; içinde dize olmayan tanıtım yazısı da. Aynı gündemin iki etiketi iki ayrı kart açıyordu.
+
+Karar:
+
+1. Art arda her beş dizeden biri açıktır. Hangisi olduğu dizelerden belirlenir: kaç çağrı yapılırsa yapılsın aynı dizeler gider, toplam büyümez. Sürümler arasında bir yerde kapalı olan dize kapalıdır.
+2. Kalan yerlere `[…]` yazılır; model eksik dizeyi tamamlamaz. Metnin tamamını isteyen iş (düzelti, çeviri, altyazı) "TAM METİN GEREK" der ve ücretli ya da yerel modeli bekler. Bölüm çevirisi ve seslendirme modele sorulmadan bekler.
+3. Ücretli anahtar varsa düzen değişmez. Kitaptan mı bilinmeyen dosya yine sorulur. Kamuya çıkan dize sınırı değişmez.
+4. Sohbete kitap şiiri yapıştırılırsa Meczup konuşur, ama tamamını görmediğini söyler.
+5. Gündem yazılırken son üç günün kartları Meczup'un önündedir. Aynı konuysa bekleyen kartı yeni bilgiyle baştan yazar; yeni sözü olmayan platformun metni kalır. Onaylanmış konuda ikinci kart açılmaz. Aynı konu olup olmadığına model karar verir. Eski kart `birlesti` olur, ret sayılmaz.
+
+Risk ve bedeli: Kitabın başka dile çevrilmiş dizesi tanınmaz. Ücretsiz Gemini'nin "TAM METİN GEREK" demeyi ve aynı konuyu ne kadar iyi tanıdığı gerçek modelle denenmedi.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_a9_kitap_korumasi`, `test_yer_secimi`, `test_m3_soru2_ucretsiz_onay`.
+İlgili sonraki iş: ADR-081.
+
+## ADR-081 — 2027-01-01 — Paylaşım kartı okunur
+
+Durum: kabul
+Kararı veren: sahip ("pencereyi açıyorum sanki kaotik ve göz yoran bir ortam"; "X için önerdiği metni okumak için yavaş yavaş aşağı inmek gerekiyor").
+
+Karar:
+
+1. Kartta önce başlık, neden ve metinler vardır. Hazırlayan, kaynak, güven ve oda adımları "Ayrıntı"dadır. Hassas konu açıkta yazar.
+2. Yazı kutusu metni kadar uzar, pencerenin enini kullanır; içinde kaydırılmaz. Aynı kural öteki pencerelerdeki yazı kutularında da geçerlidir (sohbet kutusu hariç).
+3. Düzeltme, yayın zamanı, ret ve onay altta hep görünür.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `paylasim_karti_browser.cjs`, `living_automation_085_browser.cjs`. 1280×800 ve 800×1232 ekranda bakıldı; tablette denenmedi.
+İlgili sonraki iş: müzik kesme ve dikey videonun tablette yapılması; sahibin onayıyla `main`.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

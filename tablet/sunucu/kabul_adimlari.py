@@ -276,7 +276,7 @@ STEPS = [
      'see': 'Kamuya açık dize sınırı devreye girdi; kitaptaki satırla eşleşme gösterildi.'},
     {'id': 'k13-ucretli', 'group': 'K13', 'device': 'tablet', 'source': '6e',
      'do': 'Kitap metni içeren bir eserde Meczup’a iş ver.',
-     'see': 'İş yalnız ücretli anahtarla gitti (Model kullanımı listesinde görünür); ücretsiz kanala gitmedi.', 'evidence': 'model_usage'},
+     'see': 'Ücretli anahtar bağlıysa iş onunla gitti (Model kullanımı listesinde görünür); değilse ücretsiz modelle yürüdü, metnin tamamını isteyen iş bekledi.', 'evidence': 'model_usage'},
 
     # ------------------------------------------------------------------ Flow
     {'id': 's26-kart', 'group': 'S26', 'device': 'tablet', 'source': '6u S26-a',
