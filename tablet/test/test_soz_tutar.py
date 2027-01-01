@@ -107,6 +107,45 @@ class Sohbet(unittest.TestCase):
         a.odaya(eser, 'Redaktör', 'Şair', 'bir şiir yazar mıydın benim yerimde olsan')
         self.assertEqual(len(a.oku(ISLER)), 1)
 
+    def test_model_kapaliyken_kayittan_cevap(self):
+        a = self.ac()
+        a.gemini.anlar = True
+        a.ver('Kuş evleri üzerine kısa bir yazı yaz')
+        a.gemini.status = lambda p: 429
+        for soz in ('göster', 'Getir bakalım', 'oku'):
+            self.assertIn('Kuş evleri”, son hâli', a.soyle(soz)['reply'], soz)
+        for soz in ('ne bekliyor?', 'Neler bekliyor', 'bekleyen var mı?'):
+            self.assertIn('Senden cevap bekleyen', a.soyle(soz)['reply'], soz)
+        self.assertNotIn('son hâli', a.soyle('fotoğrafı göster')['reply'])
+        a.soyle('kuş evleri yazısını onaylama')
+        self.assertEqual(a.oku('SELECT state FROM hierarchy_chains'), [('awaiting_owner_approval',)])
+        a.soyle('kuş evleri yazısını onayla')
+        self.assertNotEqual(a.oku('SELECT state FROM hierarchy_chains'), [('awaiting_owner_approval',)])
+
+    def test_model_istemeyen_is_kotayi_beklemez(self):
+        a = self.ac()
+        a.gemini.status = lambda p: 429
+        self.assertNotIn('kota', a.soyle('Merhaba için bir kapak tasarla')['reply'])
+        self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM personal_runs WHERE error LIKE 'Ekran açılınca%'"), 30))
+        self.assertIn('kota', a.soyle('Merhaba için kısa bir tanıtım yazısı yaz')['reply'])
+
+    def test_oda_kapaliyken_kayittaki_sonucu_gosterir(self):
+        a = self.ac()
+        eser = a.eser('Deniz')
+        a.gemini.anlar = True
+        a.odaya(eser, 'Redaktör', 'Şair', 'Kuş evleri üzerine kısa bir yazı yaz')
+        self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM hierarchy_chains WHERE state LIKE 'awaiting%'"), 60))
+        a.gemini.status = lambda p: 429
+        a.odaya(eser, 'Redaktör', 'Şair', 'göster')
+        self.assertIn('son hâli', json.loads(a.oku('SELECT replies FROM conversation ORDER BY created DESC,rowid DESC LIMIT 1')[0][0])[0]['text'])
+
+    def test_model_gostermek_isterse_metin_kayittan_gelir(self):
+        a = self.ac()
+        a.gemini.anlar = True
+        a.ver('Kuş evleri üzerine kısa bir yazı yaz')
+        a.gemini.anlar, a.gemini.sohbet = False, lambda p: 'İşte.\n⟦yap|göster|1|⟧'
+        self.assertRegex(a.soyle('hani nerede o')['reply'], r'^İşte\.\n\n“Kuş evleri”, son hâli')
+
     def test_istem_kaliba_degil_konusmaya_baktirir(self):
         a = self.ac(VER)
         a.soyle('ver')

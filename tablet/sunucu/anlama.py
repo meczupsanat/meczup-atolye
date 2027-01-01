@@ -1039,14 +1039,15 @@ def niyet_kurali(db, message, conversation='meczup'):
 
 _YAP = re.compile(r'⟦{1,2}\s*yap\s*\|([^⟧]*)(⟧{1,2}|\Z)|\[{1,2}\s*yap\s*\|([^\]\n]*)\]{1,2}', re.I)  # tarif birkaç satır olabilir, cevap yarıda kesilebilir
 _YAP_ADI = {'iş': 'launch', 'is': 'launch', 'düzelt': 'revise', 'duzelt': 'revise', 'paylaş': 'share', 'paylas': 'share', 'sil': 'delete',
-            'bitti': 'approve'}
+            'bitti': 'approve', 'göster': 'show', 'goster': 'show'}
 ELLER = ('ELLERİN (gizli satır): Sahip senden bir iş istiyorsa ya da teklif ettiğin işe evet diyorsa işi SEN başlatırsın. Bunu sözün kalıbından değil, '
          'konuşmanın bütününden anla: kısa, dolaylı, sinirli, yarım söylenmiş olabilir; söylediğini daha önce yapmadığın için kızıyorsa o işi '
          'şimdi yap. Yanıtın en sonuna tek satır ekle:\n'
          '⟦yap|iş|eser adı|ne yapılacak⟧ yeni iş başlatır. Ne yapılacağını odaların konuşmayı bilmeden anlayacağı açıklıkta yaz: konu, biçim, yer, '
          'konuşmada kararlaştırılan her ayrıntı. Eser eserlerin_adları’ndan biriyse adını aynen yaz, yeni bir işse boş bırak; '
          'hangisi olduğu belli değilse sor.\n'
-         '⟦yap|düzelt|no|ne değişecek⟧ elimdeki_işler’den birini düzelttirir. ⟦yap|bitti|no|⟧ sahip onu beğenip kapattıysa.\n'
+         '⟦yap|düzelt|no|ne değişecek⟧ elimdeki_işler’den birini düzelttirir. ⟦yap|bitti|no|⟧ sahip onu beğenip kapattıysa. '
+         '⟦yap|göster|no|⟧ metnini görmek istiyorsa; metni Atölye ekler, sen yazma.\n'
          '⟦yap|paylaş|no|nerede, ne zaman⟧ ve ⟦yap|sil|no|⟧ ancak istenince; bunların onayını Atölye sorar, sen ayrıca sorma.\n'
          'Satırı eklediğinde sahibe kendi cümlenle ne yaptığını söyle. Satırı eklemediysen hiçbir şey başlamaz; o zaman başlattığını, verdiğini, '
          'hazırlandığını söyleme. Ne istediği gerçekten belli değilse kendi cümlenle tek soru sor; belliyse “başlatayım mı” diye sorma. '
@@ -1297,6 +1298,18 @@ def goster_mi(kalan, adli):
     if chain_keeper._UNDO.search(text) or not _GOSTER.search(text):
         return False
     return adli or bool(_gosterilecek(text))
+
+
+_KISA_GOSTER = re.compile(r'(?:(?:hadi|tamam|bana|sana|bunu|onu|şunu|sonucu|bir|de) )*(?:göster|goster|getir|oku)(?:sene|ir misin|er misin)?(?: (?:bakalım|bakalim|bana|hadi|artık|artik|şunu|onu|bunu))*[\s.!?]*')
+
+
+def kisa_goster(db, message, conversation='meczup'):
+    """Model kapalıyken yalnız "göster" / "getir": gösterilecek metin kayıtta duruyor → son gelen sonuç."""
+    if not _KISA_GOSTER.fullmatch(' '.join(kucuk(message).split())) or conversation == 'meczup' and _alinti_gosterildi(db, conversation):
+        return None
+    items = [i for i in isler(db, conversation) if i['round'] and i['hazir']]
+    item = next((i for i in items if i['bekliyor']), items[0] if items else None)
+    return _eylem(db, 'show', message, item, conversation, extra='') if item else None
 
 
 def _iste(db, message, found, kesin, pending):

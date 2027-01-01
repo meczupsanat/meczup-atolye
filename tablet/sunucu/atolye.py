@@ -3236,8 +3236,9 @@ class Handler(BaseHTTPRequestHandler):
             status = episode_status.local_reply(db, asset_root(), message)
             donebilir = bool(autonomy_policy.get_policy(db).get('layer1_auto', True)) and (
                 neden == 'yok' or data.get('k4_direct') is True)  # her gönderimi önizleyen sahibin sorusu kendiliğinden gitmez
-        if status:
-            return status, intent, False
+            goster = None if status or pasted else anlama.kisa_goster(db, message)
+        if status or goster:
+            return status or self.apply_result_reply(goster), intent, False
         if data.get('auto_intent') is True and not pasted and intent and (  # "yazar mısın": Meczup önce sorar (3 Aralık kararı)
                 intent['kind'] == 'ask' or intent.get('belirsiz') and not modelsiz.soru_mu(message) and modelsiz.is_gibi(message)):
             if intent['kind'] == 'chat':  # A13: kural emin değil, soracak model de yok
@@ -3256,7 +3257,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, OSError, RuntimeError) as exc:
             return 'İşi başlatamadım: ' + str(exc)[:300], None
         return meczup_intent.launched_reply(launched['work_title'], launched['summary'], launched.get('work_why', ''), waiting=bool(launched.get('waiting')),
-                                            deferred=bool(launched.get('deferred')), kitap=bool(launched.get('kitap'))), launched
+                                            deferred=bool(launched.get('deferred')), kitap=bool(launched.get('kitap')), kendi=bool(launched.get('kendi'))), launched
 
     def elinden_geleni_yap(self, message, answer, runs, *, model='', acts=(), oda=None, gorsel=None):
         """ADR-075: modelin gizli satırındaki kararı uygular → (cevap, başlayan iş, işin tarifi). Cevap Meczup'un kendi cümlesidir; bir şey
@@ -3290,6 +3291,10 @@ class Handler(BaseHTTPRequestHandler):
             item = rows.get(runs[int(number.group()) - 1]) if number and 0 < int(number.group()) <= len(runs) else None
             if not item:
                 notes.append('Hangi işten söz ettiğini çıkaramadım; adını söyler misin?')
+            elif kind == 'show':  # metin modelden değil kayıttan gelir
+                with database() as db:
+                    act = anlama._eylem(db, 'show', message, item, place, extra='')
+                notes.append(self.apply_result_reply(act))
             elif kind in ('share', 'delete'):
                 soz = f'{content} paylaş' if kind == 'share' and content and chain_keeper.read(message) is None else message
                 asks.append({'kind': 'sor', 'istek': kind, 'message': soz, 'conversation': place, 'soz': '', 'adaylar': [item], 'belirsiz': True})
@@ -4045,6 +4050,7 @@ class Handler(BaseHTTPRequestHandler):
                 payload['work'] = work
                 wait_id = meczup_planner.defer(db, payload, work=work)
                 kitap = kitap_metni.kanal_yok(db, work)
+                kendi = bool(oda_verisi.kendi_plani(db, goal) or cizim.plan(db, goal, work))  # model istemez: kota doluyken de hemen başlar
                 row = db.execute('SELECT title FROM works WHERE id=?', (work,)).fetchone() if work else None
             WAKE.set()
             self.repeat_note(goal, work, conversation, meczup_intent.WAIT_PREFIX + wait_id)
@@ -4052,7 +4058,7 @@ class Handler(BaseHTTPRequestHandler):
                 why = meczup_routing.NAMED_WHY
             return {'run': meczup_intent.WAIT_PREFIX + wait_id, 'waiting': True, 'deferred': True, 'work': work,
                     'work_title': row[0] if row else meczup_routing.new_work_title(goal),
-                    'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar', 'kitap': kitap}
+                    'work_why': why, 'summary': 'Meczup işi planlıyor · birazdan başlar', 'kitap': kitap and not kendi, 'kendi': kendi}
         try:
             result = atelier_hierarchy.launch_chain(
                 database, asset_root(), payload, api_key=API_KEY, default_gemini_model=pro_model,
@@ -4477,7 +4483,7 @@ class Handler(BaseHTTPRequestHandler):
                 with gemini_sohbet():
                     answers = oda_cevabi(ask_gemini(model, context[-1], context[0], purpose='Sohbet', sohbet=True), context[4], acts)
             except (RuntimeError, OSError):  # model kapalı: açık emir yine işi başlatır
-                launched, launch_goal, cmd_reply = self.room_chat_launch(data, context) if eller else (None, '', None)
+                launched, launch_goal, cmd_reply = self.odada_modelsiz(data, context, result_key) if eller else (None, '', None)
                 if not cmd_reply:
                     raise
                 answers = [{'agent': speaker, 'text': cmd_reply}]
@@ -4491,14 +4497,14 @@ class Handler(BaseHTTPRequestHandler):
                     with gemini_sohbet(), gemini_output_limit(MECZUP_CHAT_OUTPUT):  # düşünme payı cevabı yarıda kesmesin
                         answers = oda_cevabi(ask_gemini(free, context[-1], context[0], purpose='Sohbet (ücretsiz)', sohbet=True), context[4], acts)
                 except (RuntimeError, OSError, ValueError) as exc:
-                    launched, launch_goal, cmd_reply = self.room_chat_launch(data, context) if eller else (None, '', None)
+                    launched, launch_goal, cmd_reply = self.odada_modelsiz(data, context, result_key) if eller else (None, '', None)
                     answers = [{'agent': speaker, 'text': cmd_reply}] if cmd_reply else studio.local_replies(context[4], context[5])
                     if not cmd_reply:
                         answers[0] = {**answers[0], 'text': 'Ücretsiz modele ulaşılamadı (' + str(exc)[:120].rstrip('.') +
                                   '); kayıtlı bağlam:\n\n' + answers[0]['text']}
             if answers is None:
                 if eller:  # bu eserde ücretsiz model konuşamaz: kelime kuralları yedektir
-                    launched, launch_goal, cmd_reply = self.room_chat_launch(data, context)
+                    launched, launch_goal, cmd_reply = self.odada_modelsiz(data, context, result_key)
                 answers = [{'agent': speaker, 'text': cmd_reply}] if cmd_reply else studio.local_replies(context[4], context[5])
         else:
             raise ValueError('Sohbet çalışma biçimini seç.')
@@ -4541,6 +4547,12 @@ class Handler(BaseHTTPRequestHandler):
                                        context[0] or '', context[1] or '', context[2] or ''))
         return {'id': turn}
 
+    def odada_modelsiz(self, data, context, key):
+        """Model kapalıyken oda sohbeti: kayıttaki sonuç gösterilir, açık emir iş olur → (iş, hedef, cevap)."""
+        with database() as db:
+            act = anlama.kisa_goster(db, data.get('message', ''), key)
+        return (None, '', self.apply_result_reply(act)) if act else self.room_chat_launch(data, context)
+
     def room_chat_launch(self, data, context, yalniz_eski=False):
         """M17: (iş, hedef, cevap) — mesaj iş değilse (None, '', None). ``yalniz_eski``: model bağlı; yalnız "görev olarak al" ve daha önce
         yapılmış aynı iş buradan cevaplanır, gerisine model karar verir (ADR-075)."""
@@ -4581,7 +4593,7 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, RuntimeError) as exc:
             return None, '', 'İşi başlatamadım: ' + str(exc)[:300]
         reply = meczup_intent.launched_reply(launched['work_title'], launched['summary'], launched.get('work_why', ''),
-                                             waiting=bool(launched.get('waiting')), kitap=bool(launched.get('kitap')))
+                                             waiting=bool(launched.get('waiting')), kitap=bool(launched.get('kitap')), kendi=bool(launched.get('kendi')))
         return launched, goal, reply
 
     def post_workspace(self, path, data):
@@ -4726,7 +4738,7 @@ class Handler(BaseHTTPRequestHandler):
                             'message':meczup_intent.launched_reply(launched['work_title'],launched['summary'],
                                                                    launched.get('work_why',''),
                                                                    waiting=bool(launched.get('waiting')),
-                                                                   kitap=bool(launched.get('kitap')))}
+                                                                   kitap=bool(launched.get('kitap')), kendi=bool(launched.get('kendi')))}
             if action=='chat_context':
                 # "Kaldığımız yer" çipi: son/başka eser, yeni eser / araştırma, serbest sohbet, Meczup seçsin.
                 with database() as db:
@@ -5922,7 +5934,7 @@ class Handler(BaseHTTPRequestHandler):
                                                               launched.get('work_why', ''),
                                                               waiting=bool(launched.get('waiting')),
                                                               deferred=bool(launched.get('deferred')),
-                                                              kitap=bool(launched.get('kitap')))
+                                                              kitap=bool(launched.get('kitap')), kendi=bool(launched.get('kendi')))
                     except ValueError as exc:
                         answer = (meczup_intent.which_work_reply()
                                   if isinstance(exc, meczup_routing.WorkChoiceNeeded) or 'esere' in str(exc)
@@ -5943,7 +5955,7 @@ class Handler(BaseHTTPRequestHandler):
                                                               intent.get('work_why', '') or launched.get('work_why', ''),
                                                               waiting=bool(launched.get('waiting')),
                                                               deferred=bool(launched.get('deferred')),
-                                                              kitap=bool(launched.get('kitap')))
+                                                              kitap=bool(launched.get('kitap')), kendi=bool(launched.get('kendi')))
                     except (ValueError, OSError, RuntimeError) as exc:
                         answer = 'İşi başlatamadım: ' + str(exc)[:300]
                         intent = {**intent, 'kind': 'ask', 'reason': 'Başlatma hatası.'}

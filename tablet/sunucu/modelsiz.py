@@ -988,6 +988,9 @@ def ogren(database, message, answer):
 
 # ------------------------------------------------------------------ cevap
 
+_NE_BEKLIYOR = re.compile(r'(?:(?:peki|ee|simdi|su an|hala|bende|benden) )*(?:ne|neler|kim|hangisi|hangi isler)(?: var)? (?:bekliyor|bekleyen|duruyor|kaldi)(?: var)?|bekleyen(?: bir sey)? var mi|ne durumda(?:yiz)?')
+
+
 def _bul(database, message, onceki, dosyalar, arama=None):
     """(metin, tam mı). Sıra: kayıt → gündem → rakam → kasa → açık kaynak → Meczup'un eski cevabı → kendi yazımız → akademik yayınlar.
     ``arama`` (``cevap_sirasi.Arama``): model açık. Sıra aynıdır; anlatılacak ya da tam uymayan "tam" sayılmaz, dış aramalar onun
@@ -1007,7 +1010,7 @@ def _bul(database, message, onceki, dosyalar, arama=None):
         if text:
             return text, True
         text = eserler(db, message) or biten_isler(db, message) or tekrar.durum(
-            db, 'süren işler neler?' if re.fullmatch(r'(?:sen )?(?:su an(?:da)? |simdi )?ne(?:ler)? yapiyorsun', _kat(message)) else message) or is_durumu(db, message)
+            db, 'bekleyen işler neler?' if not arama and _NE_BEKLIYOR.fullmatch(_kat(message).strip(' ?!.')) else 'süren işler neler?' if re.fullmatch(r'(?:sen )?(?:su an(?:da)? |simdi )?ne(?:ler)? yapiyorsun', _kat(message)) else message) or is_durumu(db, message)
         if text:
             return text, True
         text = karar(db, message)

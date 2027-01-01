@@ -983,6 +983,24 @@ Risk ve bedeli: açık emir de artık bir model cevabını bekler (eskiden kural
 Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar`, `test_a1_ne_isteniyor`, `test_a13_emir`. Yedekteki kelime kurallarını sınayan eski denemeler `Atolye(kural=True)` ile koşar.
 İlgili sonraki iş: sahibin onayıyla `main`.
 
+## ADR-076 — 2027-01-01 — Kayıtta duran cevap modeli beklemez
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027: "model yoksa atölye hiçbir işe yaramayacak mı?"; "bu hataları düzelt").
+
+Bağlam / sorun: Model kapatılıp denendi. Yalnız "göster" ve "ne bekliyor?" cevabı kayıtta olduğu hâlde modeli bekliyordu; "… yazısını onayla" hiç tanınmıyordu; model istemeyen kapak çizimine de "kota açılınca başlarım" deniyordu (iş aslında başlamıştı).
+
+Karar:
+
+1. Model kapalıyken yalnız "göster / getir / oku" son gelen sonucu kayıttan gösterir; "ne bekliyor?" bekleyenleri sayar. Oda sohbetinde de aynıdır (`anlama.kisa_goster`).
+2. "onayla" bekleyen sonucun onayıdır; "onaylama" değildir.
+3. Model istemeyen iş (Ressam'ın çizimi, odanın kendi kaydı) kota doluyken "başlıyorum" der.
+4. Model bağlıyken Meczup metni `⟦yap|göster|no|⟧` ile kayıttan getirtir; kendisi yazmaz.
+
+Doğrulanan: "Eşik"e verilen yazı işi ücretsiz modelle yalnız planlanır, yazımı durur; eserdeki dizeler denemede ücretsiz modele gitmedi. Eserde hiç dize yokken de durur (Ses ve Yankı serisinden sayıldığı için); koruma gevşetilmedi.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar`.
+İlgili sonraki iş: sahibin onayıyla `main`.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

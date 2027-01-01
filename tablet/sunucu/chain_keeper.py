@@ -320,7 +320,7 @@ _DELETE = re.compile(r'^(bunu |onu |şunu |sunu |hepsini |bu işi |bu yazıyı |
                      r'çöpe at|cope at)(iver|in|elim|ebilirsin)?( lütfen| lutfen)?[.!]*$')
 _THANKS = re.compile(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline sağlık|eline saglik|ellerine sağlık|ellerine saglik|'
                      r'eyvallah|harika|mükemmel|mukemmel|çok güzel|cok guzel|güzel olmuş|guzel olmus|beğendim|begendim|'
-                     r'süper|super|oldu bu|tamamdır|tamamdir|onaylıyorum|onayliyorum|^onay[.!]*$|^tamam[.!]*$|^güzel[.!]*$')
+                     r'süper|super|oldu bu|tamamdır|tamamdir|onaylıyorum|onayliyorum|\bonayla(?:yalım|yalim|yabilirsin|sana)?\b|^onay[.!]*$|^tamam[.!]*$|^güzel[.!]*$')
 _UNDO = re.compile(r'geri al|geri getir|geri gelsin|silme(yi)? geri|vazgeçtim|vazgectim')
 _PLATFORMS = (('youtube', 'YouTube'), ('instagram', 'Instagram'), ('tiktok', 'TikTok'), ('threads', 'Threads'), ('facebook', 'Facebook'),
               (' x ', 'X'), ("x'", 'X'), ('twitter', 'X'))
