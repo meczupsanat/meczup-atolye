@@ -104,32 +104,23 @@ class NeIsteniyor(Taban):
                 self.assertEqual(self.isler(a), before, message)
             self.assertIn('kapattım', self.soyle(a, 'teşekkür ederim, yazı çok güzel'))
 
-    def test_model_soyler_meczup_sorar_ve_ogrenir(self):
+    def test_model_anlar_paylasma_ve_silme_sorulur(self):
         with Atolye() as a:
             self.ver(a, KEDI)
-            # Model dört eylemi de "yap" dese bile hiçbiri kendiliğinden yapılmaz: sahibe sorulur.
             before = self.isler(a)
-            for wish in ('paylaş', 'sil', 'teşekkür', 'düzelt'):
+            for wish in ('paylaş', 'sil'):  # model "yap" dese bile kendiliğinden olmaz
                 a.gemini.niyet = lambda message, wish=wish: wish
                 self.assertTrue(self.soyle(a, 'çay koyuyorum').rstrip().endswith('?'), wish)
-                self.assertEqual((self.isler(a), self.yayin(a)), (before, 0), wish)
                 a.gemini.niyet = None
                 self.soyle(a, 'kapıya bakıyorum')  # sorulan soru cevapsız kalır, bir şey olmaz
-            self.assertEqual((self.isler(a), self.yayin(a)), (before, 0))
-            # "Evet" uygular ve öğretir: aynı söz ikinci kez sorulmaz, modele de gitmez.
-            a.gemini.niyet = lambda message: 'düzelt'
-            self.assertIn('düzelteyim', self.soyle(a, 'girişi fazla uzun buldum'))
-            self.assertTrue(a.ver('evet')[2], 'düzeltme gelmedi')
-            asked = len(a.istemler('⟦istek|'))
-            self.assertIn('düzeltiyorum', self.soyle(a, 'girişi fazla uzun buldum'))
-            self.assertEqual(len(a.istemler('⟦istek|')), asked)
-            self.assertTrue(a.bekle(lambda: self.isler(a)[0][1:] == ('awaiting_owner_approval', 3)))
-            # "Hayır" da öğretir: o söz bir daha sorulmaz.
+                self.assertEqual((self.isler(a), self.yayin(a)), (before, 0), wish)
+            a.gemini.niyet = lambda message: 'düzelt'  # ADR-075: düzeltme sorulmadan yapılır
+            self.soyle(a, 'girişi fazla uzun buldum')
+            self.assertTrue(a.bekle(lambda: self.isler(a)[0][1:] == ('awaiting_owner_approval', 2)))
             a.gemini.niyet = lambda message: 'teşekkür'
-            self.assertIn('kapatayım', self.soyle(a, 'bugün içim rahat'))
-            self.assertIn('dokunmadım', self.soyle(a, 'hayır'))
-            self.assertNotIn('kapatayım', self.soyle(a, 'bugün içim rahat'))
-            self.assertEqual(self.isler(a)[0][1], 'awaiting_owner_approval')
+            self.soyle(a, 'bugün içim rahat')
+            self.assertNotEqual(self.isler(a)[0][1], 'awaiting_owner_approval')
+            self.assertEqual(self.yayin(a), 0)
 
     def test_gunluk_soz_bekleyen_ise_dokunmaz(self):
         with Atolye() as a:

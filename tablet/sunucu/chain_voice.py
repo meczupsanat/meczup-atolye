@@ -153,7 +153,7 @@ def _goal_text(db, goal_id):
     raw = str(row[0] if row else goal_id or '')
     if not row and re.fullmatch(r'[0-9a-f]{32}', raw):
         raw = ''  # kaydı bulunamayan kimlik ekrana çıkmaz
-    text = ' '.join(raw.split())
+    text = ' '.join((raw.split('Konuşmada kararlaştırılan iş:')[0].strip() or raw).split())  # altındaki konuşma odalar içindir, ad değildir
     return (text[:80] + ('…' if len(text) > 80 else '')) if text else 'iş'
 
 

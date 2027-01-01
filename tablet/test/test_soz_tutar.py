@@ -1,6 +1,7 @@
-"""ADR-074: Meczup "vereyim mi?" deyip "ver" cevabını alınca iş gerçekten açılır; açılmamış işe "veriyorum" demez.
+"""ADR-074, ADR-075: Meczup "vereyim mi?" deyip "ver" cevabını alınca iş gerçekten açılır; açılmamış işe "veriyorum" demez.
 
 Sahibin 1 Ocak 2027 gecesi tablette yaşadığı konuşma (yılbaşı mesajını paylaşamadı)."""
+import json
 import unittest
 
 import meczup_intent
@@ -14,6 +15,7 @@ ACIK = ('launched', 'waiting')  # waiting: iş alındı, planı arka planda kuru
 
 
 class Sohbet(unittest.TestCase):
+    """Model bağlı: kararı model verir. Taklit model burada sahibin sözüne değil, kendisine verilen karara uyar."""
     acik = None
 
     def kapat(self):
@@ -24,61 +26,84 @@ class Sohbet(unittest.TestCase):
     def tearDown(self):
         self.kapat()
 
-    def konus(self, soru, *sozler):
+    def ac(self, soru=''):
         self.kapat()
         self.acik = Atolye()
         a = self.acik.__enter__()
         a.eser('Merhaba')
         a.eser('Başka bir eser')
-        a.gemini.sohbet = lambda p: soru
-        a.soyle('Yeni yıl için bir şey yapsak mı, ne dersin?')
-        a.gemini.sohbet = lambda p: SOZ
-        for soz in sozler:
-            cevap = a.soyle(soz)
-        return a, cevap
+        if soru:
+            a.gemini.sohbet = lambda p: soru
+            a.soyle('Yeni yıl için bir şey yapsak mı, ne dersin?')
+        return a
 
-    def test_kendi_sorusuna_verilen_cevap_isi_acar(self):
-        for soru, soz in ((AC, 'başlat hadi hızlı'), (AC, 'Aç lan artık'), (VER, 'ver'), (VER, 'evet'), (VER, 'tamam hadi ver artık')):
+    def test_model_anlarsa_isi_kendisi_acar(self):
+        for soz in ('e hadi be adam, sabah oldu', 'Aç lan artık', 'ver', 'o dediğini işte', '3 mesaj önce kararlaştırdık ya'):
             with self.subTest(soz=soz):
-                a, cevap = self.konus(soru, soz)
+                a = self.ac(VER)
+                a.gemini.sohbet = lambda p: 'Hemen, odalarda.\n⟦yap|iş|Merhaba|Yeni yıl ve ilk merhaba için iki kısa paylaşım metni yaz⟧'
+                cevap = a.soyle(soz)
+                self.assertEqual(cevap['reply'], 'Hemen, odalarda.')
                 self.assertIn((cevap.get('launch') or {}).get('state'), ACIK, cevap)
                 isler = a.bekle(lambda: a.oku(ISLER), 30)
                 self.assertEqual([t for _, t in isler], ['Merhaba'])
-                self.assertIn('eni yıl ve ilk merhaba', isler[0][0].splitlines()[0])
-                self.assertNotIn('lan', isler[0][0].splitlines()[0])  # sinirle söylenen söz işin adı olmaz
+                self.assertEqual(isler[0][0].splitlines()[0], 'Yeni yıl ve ilk merhaba için iki kısa paylaşım metni yaz')
 
-    def test_tam_cumle_de_isi_dogru_eserde_acar(self):
-        a, cevap = self.konus('Buradayım.', 'Merhaba eseri için yeni yıl ve ilk merhaba taslaklarını Yazı Atölyesi ve Sosyal Medya odalarına ver')
+    def test_model_sohbet_derse_kalip_is_acmaz(self):
+        a = self.ac(VER)
+        a.gemini.sohbet = lambda p: 'Anladım, sonra bakarız.'
+        for soz in ('ver bakalım şimdi bir mola', 'tamam', 'Yarın bir yazı yazar mısın diye düşünüyordum'):
+            cevap = a.soyle(soz)
+            self.assertEqual(cevap['reply'], 'Anladım, sonra bakarız.')
+            self.assertIsNone(cevap.get('launch'), soz)
+        self.assertEqual(a.oku(ISLER), [])
+
+    def test_satiri_unutup_veriyorum_derse_sozunu_tutar(self):
+        a = self.ac(VER)
+        a.gemini.sohbet = lambda p: SOZ
+        cevap = a.soyle('aynen öyle')
         self.assertIn((cevap.get('launch') or {}).get('state'), ACIK, cevap)
         self.assertEqual([t for _, t in a.bekle(lambda: a.oku(ISLER), 30)], ['Merhaba'])
 
-    def test_neden_baslatmadin_da_basla_demektir(self):
-        a, cevap = self.konus(AC, '3 mesaj önce kararlaştırdık ya, neden başlatmadın işi ?')
+    def test_getirdigi_isi_duzelttirir_silmeyi_sorar(self):
+        a = self.ac()
+        a.gemini.sohbet = None
+        a.ver('Kuş evleri üzerine kısa bir yazı yaz')
+        a.gemini.sohbet = lambda p: 'Girişi değiştirtiyorum.\n⟦yap|düzelt|1|Giriş bir soruyla başlasın⟧'
+        self.assertEqual(a.soyle('giriş beni içine çekmedi ya')['reply'], 'Girişi değiştirtiyorum.')
+        self.assertTrue(a.bekle(lambda: a.oku('SELECT 1 FROM hierarchy_chains WHERE revision_round>1'), 60))
+        a.bekle(lambda: a.oku("SELECT 1 FROM hierarchy_chains WHERE revision_round>1 AND state LIKE 'awaiting%'"), 60)
+        a.gemini.sohbet = lambda p: 'Olur.\n⟦yap|sil|1|⟧'
+        cevap = a.soyle('bunu görmek istemiyorum ben')
+        self.assertIn('işini mi sileyim', cevap['reply'])
+        self.assertEqual(a.oku("SELECT COUNT(*) FROM hierarchy_chains WHERE state='removed'"), [(0,)])
+
+    def test_model_kapaliyken_kelime_kurali_yedektir(self):
+        a = self.ac(VER)
+        a.gemini.status = lambda p: 429
+        cevap = a.soyle('ver')
         self.assertIn((cevap.get('launch') or {}).get('state'), ACIK, cevap)
 
-    def test_acilmamis_ise_actim_demez(self):
-        a, cevap = self.konus('Yılbaşı güzel bir başlangıç olur.', 'Yılbaşı için aklımda bir şeyler var, bakalım')
-        self.assertNotIn('devreye alıyorum', cevap['reply'])
-        self.assertIn('Daha başlatmadım', cevap['reply'])
-        self.assertEqual((cevap.get('launch') or {}).get('state'), 'offered')
-        cevap = a.soyle('başlat hadi')
-        self.assertIn((cevap.get('launch') or {}).get('state'), ACIK, cevap)
-        self.assertIn('yeni yıl ve ilk merhaba', a.bekle(lambda: a.oku(ISLER), 30)[0][0])
+    def test_oda_sohbetinde_de_ayni(self):
+        a = self.ac()
+        eser = a.eser('Deniz')
+        a.gemini.metin = lambda p: '[{"agent":"Şair","text":"Kısaltıyorum.\\n⟦yap|iş|Deniz|Son kıtayı iki dizeye indir⟧"}]' if '"yeni_mesaj": "biraz uzamış' in p else ''
+        a.odaya(eser, 'Redaktör', 'Şair', 'biraz uzamış sanki sonu')
+        cevap = json.loads(a.oku('SELECT replies FROM conversation ORDER BY created DESC LIMIT 1')[0][0])
+        self.assertEqual([r['text'] for r in cevap], ['Kısaltıyorum.'])
+        isler = a.bekle(lambda: a.oku(ISLER), 30)
+        self.assertEqual([(g.splitlines()[0], t) for g, t in isler], [('Son kıtayı iki dizeye indir', 'Deniz')])
+        a.gemini.metin = lambda p: '[{"agent":"Şair","text":"Bence de güzel."}]' if '"yeni_mesaj": "bir şiir yazar' in p else ''
+        a.odaya(eser, 'Redaktör', 'Şair', 'bir şiir yazar mıydın benim yerimde olsan')
+        self.assertEqual(len(a.oku(ISLER)), 1)
 
-    def test_araya_soz_girdiyse_tamam_eski_soruyu_baslatmaz(self):
-        a, _ = self.konus('Yılbaşı güzel bir başlangıç olur.', 'Yılbaşı için aklımda bir şeyler var, bakalım')
-        a.gemini.sohbet = lambda p: 'Evet, hava yarın soğuyor.'
-        a.soyle('Hava soğudu mu orada?')
-        cevap = a.soyle('tamam')
-        self.assertNotIn((cevap.get('launch') or {}).get('state'), ACIK)
-        self.assertEqual(a.oku(ISLER), [])
-
-    def test_hayir_ve_baska_soz_isi_acmaz(self):
-        for soz in ('hayır', 'Bugün hava çok güzel', 'ver ama önce bir şey soracağım'):
-            with self.subTest(soz=soz):
-                a, cevap = self.konus('Buradayım.' if soz.startswith('Bugün') else VER, soz)
-                self.assertNotIn((cevap.get('launch') or {}).get('state'), ACIK)
-                self.assertEqual(a.oku(ISLER), [])
+    def test_istem_kaliba_degil_konusmaya_baktirir(self):
+        a = self.ac(VER)
+        a.soyle('ver')
+        istem = a.istemler('ELLERİN')[-1]
+        self.assertIn('kalıbından değil', istem)
+        self.assertNotIn('⟦istek|', istem)
+        self.assertNotIn('vereyim mi?")', istem)
 
 
 class Soru(unittest.TestCase):

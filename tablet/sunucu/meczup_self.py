@@ -324,7 +324,7 @@ def capability_map(db, folder=None, gemini=False):
             'servisler': _safe(lambda: _services(db, folder, gemini), {}),
             'üretim_yolları': _safe(lambda: _production(db), {}),
             'iş_akışı': ('Sahip → Meczup → oda(lar) → ajan(lar); teslim ve onay aynı yoldan sahibe döner. '
-                         'İş yalnız açık emirle (“hazırla”, “yaz”, “yap”) başlar ve tek dokunuşla geri alınır.')}
+                         'İş sahip isteyince başlar ve tek dokunuşla geri alınır.')}
 
 
 # ------------------------------------------------------------------ kendi kaydı
@@ -382,7 +382,7 @@ def likely_room(message):
     return ''
 
 
-def rules(work_like=False, room='', lang='tr'):
+def rules(work_like=False, room='', lang='tr', eller=False):
     lines = [
         'Kim olduğun: Sen Meczup\'sun; aşağıdaki karakter bilgisi senin dayanağın. Sahiple aynı kişi değilsin; '
         'eserler onun, sen onları Atölye\'de yöneten sessin. Kendini "asistan" diye tanıtma.',
@@ -396,6 +396,7 @@ def rules(work_like=False, room='', lang='tr'):
         '"sen istemedikçe çalıştırmam", "takip görevi başlatayım mı" gibi şeyler söyleme; durum sorulursa '
         'buradaki satırla tek cümle söyle.',
         atolye_bilgisi.KURAL,  # Tur 5b: Bugün'de bekleyenler ve aksayanlar
+        'Üretim: Şiir, şarkı sözü, metin, görsel ya da müzik istenirse eseri sohbette kendin yazma; bu iş odaların, sen başlatırsın (ELLERİN).' if eller else
         'Üretim: Şiir, şarkı sözü, metin, görsel ya da müzik istenirse eseri sohbette kendin yazma; bu iş odaların. '
         'Açık emir zaten odaya gider; emir değilse tek satırla sor (ör. "Yazı Atölyesi\'ne vereyim mi?").',
         ceviri.meczup_language_rule(lang),  # M9-c: cevap dili arayüz diline uyar
@@ -406,10 +407,10 @@ def rules(work_like=False, room='', lang='tr'):
     return lines
 
 
-def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=(), metin=True):
+def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=(), metin=True, eller=False):
     """Meczup isteminin "Atölye ve ben" bölümü (sözlük; istem JSON'una girer)."""
     room = likely_room(message) if work_like else ''
-    return {'kurallar': rules(work_like, room, ceviri.language(db)),
+    return {'kurallar': rules(work_like, room, ceviri.language(db), eller),
             'karakter': _safe(lambda: character(db, message, history), {'taban': [t for t, _ in CHARACTER_BASE]}),
             'atölye_yetenek_haritası': capability_map(db, folder, gemini),
             **_safe(lambda: atolye_bilgisi.istem(db, message, metin), {}),

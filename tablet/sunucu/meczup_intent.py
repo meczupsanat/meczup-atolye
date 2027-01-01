@@ -544,16 +544,29 @@ def teklifim(db, message):
     return {'goal': tarif(db, order), 'work': work}
 
 
-def tarif(db, order):
+def oda_turlari(db, work, room, agent, limit):
+    turns = []
+    for row in db.execute('SELECT message,replies FROM conversation WHERE work=? AND room=? AND agent=? ORDER BY created DESC,rowid DESC LIMIT ?',
+                          (work, room, agent, limit)).fetchall()[::-1]:
+        try:
+            replies = json.loads(row['replies'] or '[]')
+        except ValueError:
+            replies = []
+        turns.append({'message': row['message'], 'answer': '\n'.join(str(r.get('agent') or '') + ': ' + str(r.get('text') or '') for r in replies)})
+    return turns
+
+
+def tarif(db, order, son='', turlar=None):
     """İşin tarifi: ilk satır işin kendisi, altında konuşma (sahibin asıl ne istediği orada)."""
-    rows = [dict(r) for r in db.execute("SELECT message,answer FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC,rowid DESC LIMIT 4")][::-1]
-    talk = conversation_goal([{**r, 'speaker': 'Meczup'} for r in rows if not onay(r['message'])])
+    if son and work_context.folded(son).strip(' .!') == work_context.folded(order).strip(' .!'):
+        return order.strip()[:4000]  # söz zaten tam: önceki sohbet işe karışmaz
+    rows = turlar if turlar is not None else [dict(r) for r in db.execute("SELECT message,answer FROM meczup_conversation WHERE mode!='bildirim' ORDER BY created DESC,rowid DESC LIMIT 4")][::-1]
+    talk = conversation_goal([{**r, 'speaker': 'Meczup'} for r in rows if not onay(r['message'])] + ([{'message': son}] if son and not onay(son) else []))
     return (order.strip() + ('\n\n' + talk if talk else ''))[:4000]
 
 
 # Açılmamış işe verilen söz: "… devreye alıyorum", "odalarına veriyorum", "işi başlattım", "taslaklar çıkmak üzere".
-_BOS_VAAT = re.compile(r'\b(?:devreye (?:aliyorum|aldim)|(?:oda\w*|atolye\w*|medya\w*|ekib\w*|is\w*|calisma\w*)\W+(?:\w+\W+){0,2}(?:veriyorum|verdim|aciyorum|actim|baslatiyorum|baslattim|iletiyorum|ilettim|aktariyorum|aktardim)|'
-                       r'\w+ (?:cikmak|gelmek|bitmek) uzere)\b')
+_BOS_VAAT = re.compile(r'\b(?:devreye aliyorum|(?:oda\w*|atolye\w*|medya\w*|ekib\w*|is\w*|calisma\w*)\W+(?:\w+\W+){0,2}(?:veriyorum|aciyorum|baslatiyorum|iletiyorum|aktariyorum))\b')
 _INKAR = re.compile(r'\b(?:baslatma\w*|acma\w*|verme\w*|yok|degil|demis\w*|deyip|dedi\w*)\b')
 
 

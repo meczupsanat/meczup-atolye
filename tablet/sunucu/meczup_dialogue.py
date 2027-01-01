@@ -279,17 +279,20 @@ def context(db, data, root=None, env=None, kural=''):
         work_like=meczup_intent.classify(message,meczup_intent.works_for(db),defter=anlama.defter(db,message))['kind']!='chat'
     except Exception:
         work_like=False
-    niyet='' if work_like else anlama.niyet_kurali(db,message)  # A1–A3, A13: kural emin değilse model söyler
+    eller=ellerde(db,data)  # ADR-075
+    work_like=work_like and not eller
+    eldeki=anlama.elimdekiler(db) if eller else []
+    niyet=anlama.eller_kurali(db,rows=eldeki) if eller else '' if work_like else anlama.niyet_kurali(db,message)  # A1–A3, A13: kural emin değilse model söyler
     import meczup_self  # madde 1: Meczup Atölye'yi, kendini ve kendi kaydını tanır (0 token)
     self_block=meczup_self.prompt_block(db,folder=env.get('folder'),
                                         gemini=bool(env.get('gemini')) or data.get('mode')=='gemini',
-                                        model=env.get('model',''),message=message,work_like=work_like,history=history,metin=shared)
+                                        model=env.get('model',''),message=message,work_like=work_like,history=history,metin=shared,eller=eller)
     import karakter  # C9: konunun adı geçmeyen sözde konuyu model gizli satırla söyler (ek çağrı yok)
     konu='' if work_like else karakter.kural(message,karakter.konusulan(db))
     prompt=(
       "Sen Meczup'sun: Meczup Atölye'nin koordinatörü ve kanalın karakteri. Sahiple Türkçe, "
       "doğal, açık, sürekliliği olan bir SOHBET yürüt. Selamı talimat, proje veya "
-      "görev sanma. Kullanıcı açıkça görev istemedikçe hiçbir işi açtığını, "
+      "görev sanma. Başlatmadığın hiçbir işi açtığını, "
       "herhangi bir oda/ajanı çalıştırdığını iddia etme. Gereksiz uzun form "
       "ve tanışma/oda kurulum soruları sorma: bu kişisel Atölye zaten kuruludur. "
       "Meczup ortak bağlamı, odalar ilgili eser/oda bağlamını, ajanlar kendi "
@@ -328,7 +331,7 @@ def context(db, data, root=None, env=None, kural=''):
                    'yeni_mesaj':message},ensure_ascii=False,separators=(',',':'))
     )
     return {'message':message,'shared':shared,'with_plan':with_plan,
-            'history':history,'prompt':prompt,'niyet':bool(niyet),
+            'history':history,'prompt':prompt,'niyet':bool(niyet),'eller':eller,'eldeki':[i['run'] for i in eldeki],
             'digest':hashlib.sha256(prompt.encode()).hexdigest(),
             'plan_summary':({'eser':plan_data['eser'],
                              'plan':plan_data['plan'],'aşama':plan_data['doğrulanan_aşama'],
@@ -337,6 +340,12 @@ def context(db, data, root=None, env=None, kural=''):
                  'hafıza':len(shared_data['güncel_kararlar']),
                  'uzman_işi':len(shared_data['uzman_işleri']),
                  'görev':len(shared_data['meczup_görevleri'])} if shared_data else None)}
+
+
+def ellerde(db,data):
+    """Model bağlı ve sahip "önce sor" dememişse ne istendiğine model karar verir; model yokken kelime kuralları yedektir."""
+    import meczup_intent
+    return data.get('auto_intent') is True and data.get('mode') in ('gemini','gateway') and not meczup_intent.settings(db)['ask_first']
 
 
 def signature(secret,ctx,model,request):

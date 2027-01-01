@@ -260,11 +260,20 @@ class FakeGemini:
                 own = outer.metin(prompt) if outer.metin and _text(prompt) in text else ''
                 if own:
                     text = text.replace(_text(prompt), own)
-                heard = outer.sohbet and "Sen Meczup'sun" in prompt and re.search(r'"yeni_mesaj":(".*?(?<!\\\\)")', prompt)
+                heard = outer.sohbet and "Sen Meczup'sun" in prompt and re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt)
                 text = (outer.sohbet(json.loads(heard.group(1))) if heard else '') or text
-                said = outer.niyet and '⟦istek|' in prompt and re.search(r'"yeni_mesaj":(".*?(?<!\\\\)")', prompt)
+                said = outer.niyet and ('⟦istek|' in prompt or 'ELLERİN (gizli satır)' in prompt) and re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt)
                 wish = outer.niyet(json.loads(said.group(1))) if said else ''
-                if wish:
+                yeni = re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt) if 'ELLERİN (gizli satır)' in prompt and not outer.sohbet and not wish else None
+                if yeni:  # anlayan model: açık iş emrini satıra döker
+                    import meczup_intent
+                    soz = json.loads(yeni.group(1))
+                    if meczup_intent.classify(soz)['kind'] == 'instruction':
+                        text = f'⟦yap|iş||{soz}⟧'
+                if wish and 'ELLERİN (gizli satır)' in prompt:  # ADR-075: kararı işe çeviren satır
+                    soz = json.loads(said.group(1))
+                    text += f'\n⟦yap|iş||{soz}⟧' if wish == 'iş' else '\n⟦yap|' + {'teşekkür': 'bitti'}.get(wish, wish) + f'|1|{soz if wish == "düzelt" else ""}⟧'
+                elif wish:
                     text += f'\n⟦istek|{wish}⟧'
                 finish = 'STOP'
                 dusunce = outer.dusunce(prompt) if callable(outer.dusunce) else outer.dusunce

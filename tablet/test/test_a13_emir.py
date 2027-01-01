@@ -83,18 +83,10 @@ class Emir(unittest.TestCase):
                     self.assertIsNone(self.son(a), message)
             self.assertEqual(a.oku('SELECT COUNT(*) FROM works')[0][0], 0)
 
-    def test_sorar_ve_ogrenir(self):
+    def test_model_anlar_baslar_geri_alinir(self):
         with Atolye() as a:
             a.gemini.niyet = lambda message: 'iş' if message.endswith('bul') else ''
-            reply = a.soyle('lokum için slogan bul')['reply']
-            self.assertTrue(reply.rstrip().endswith('?'), reply)
-            self.assertEqual(self.son(a), ('ask', 'offered'))
-            self.assertTrue(a.ver('evet')[2], 'iş başlamadı')
-            asked = len(a.istemler('⟦istek|'))
-            reply, _, done = a.ver('çay için isim bul')  # aynı fiil: artık sormaz, modele de danışmaz
-            print('> çay için isim bul\n  <', reply['reply'][:160])
-            self.assertTrue(done, reply)
-            self.assertEqual(len(a.istemler('⟦istek|')), asked)
+            self.assertTrue(a.ver('lokum için slogan bul')[2], 'iş başlamadı')  # ADR-075: model anladıysa sormadan başlar
             # "Onu demedim": başlattığı işi geri alır, aynı sözü bir daha iş saymaz.
             a.soyle('kahve için isim bul')
             reply = a.soyle('onu demedim')['reply']
