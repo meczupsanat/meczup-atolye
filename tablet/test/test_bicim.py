@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import bicim
-from deneme_duzeni import Atolye, Ekran
+from deneme_duzeni import FREE_KEY, Atolye, Ekran
 
 ANKET = 'Gece mi yazılır, sabah mı?\n\n- Gece\n- Sabah'
 KART = 'SELECT platform,format,body,state FROM character_posts ORDER BY rowid'
@@ -45,10 +45,12 @@ class Kart(unittest.TestCase):
         a.yaz("UPDATE publication SET due=strftime('%Y-%m-%dT%H:%M:%S.000000+00:00','now') WHERE status='Planlandı'")
 
     def test_meczup_anketi_secer_gercek_anket_cikar(self):
-        with Atolye(sosyal=True) as a:
+        with Atolye(sosyal=True, key=False) as a:  # model en son bağlanır: kart, iki hesap bağlanırken araya girip yalnız X için açılmasın
             a.gemini.platform = lambda p, istem: {'soz': f'{p} için merak ettim', 'metin': 'Gece mi yazılır, sabah mı?' if p == 'X' else 'Hangi saatte yazıyorsunuz?',
                                                         'bicim': 'anket', 'secenekler': ['Gece', 'Sabah']}
             a.hesap('x', 'threads')
+            a.api('/api/gemini-oturum', {'key': FREE_KEY})
+            a.yaz('DELETE FROM character_post_waits')  # modelsizken denendiyse on dakika beklemesin
             rows, kart = self.kart(a)
             self.assertEqual([(r[0], r[1], r[3]) for r in rows], [('X', 'anket', 'pending_approval'), ('Threads', 'anket', 'pending_approval')])
             self.assertIn('Anket', kart['posts'][0]['bicim_etiketi'])

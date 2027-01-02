@@ -69,7 +69,9 @@ class SohbetTakilmasin(unittest.TestCase):
             self.assertEqual(a.cubuk()['level'], 'ok')  # bir model cevap veriyor
 
     def test_yedek_denenirken_cubuk_cevap_vermiyor_demez(self):
-        with Duzen() as a:
+        duzen = Duzen()
+        duzen.extra = ['atolye.ILK_SOZ = (2, 12, 12)']  # yedek 3 saniyede cevap verir; 2 saniye tanınınca yavaş sunucuda o da geç sayılıyordu
+        with duzen as a:
             a.gemini.tepki = lambda model: (8, 200) if model == HELIUM else (3, 200)
             is_ = threading.Thread(target=a.sohbet)
             is_.start()
