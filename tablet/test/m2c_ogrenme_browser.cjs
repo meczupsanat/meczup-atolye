@@ -36,7 +36,7 @@ finally:fx.doCleanups()
   const brief=page.locator('#today-grid .today-brief');
   await brief.waitFor();
   const text=await brief.textContent();
-  assert.match(text,/Bu hafta model çağrısı 5 \(geçen hafta 0\)\./);
+  assert.doesNotMatch(text,/model çağrısı/);  // ADR-066: sayaç yalnız Gelişim'de
   assert.match(text,/Öğrendim: Görsel ve Kurgu denetimi son 5 işte hep "geçti" dedi, sen de onayladın; artık modelsiz, kural denetimiyle \(0 token\) yapılıyor\./);
   assert.match(text,/Karakterime ekleyeyim mi: “Meczup acıyı süslemez, olduğu gibi söyler\.” \(sohbet, 5 Ara 14:10\)/);
   assert.doesNotMatch(text,/gemini-|denetim:|baslik|learning/);

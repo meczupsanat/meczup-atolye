@@ -426,7 +426,7 @@ def weekly_line(db, now=None):
 
 
 def overview(db):
-    """Yönetim/karne için: anahtar başına basamak, adım sayısı, onay oranı (iç anahtar yok)."""
+    """Gelişim/karne için: anahtar başına basamak, adım sayısı, onay oranı (iç anahtar yok)."""
     if not _has(db, 'learning_calls'):
         return []
     rows = []

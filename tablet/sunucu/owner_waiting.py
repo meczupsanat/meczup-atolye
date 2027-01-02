@@ -57,6 +57,19 @@ def initialize(db):
 
 # ---- Sohbetteki sorular --------------------------------------------------------------------------
 
+def _gecildi(db, row, scope):
+    """ADR-070: sahip sorudan sonra aynı sohbette başka söz söylediyse soru geçilmiştir; sohbette durur, onayda birikmez.
+    Arkadan gelen söz de iş sorusu açtıysa geçilmiş sayılmaz: art arda istenen iki işin ikisi de bekler."""
+    yeni_is = ' AND id NOT IN (SELECT turn FROM meczup_chat_launches WHERE reason!=?)'
+    import tekrar
+    if scope['kind'] == 'meczup':
+        return bool(_has(db, 'meczup_conversation') and db.execute(
+            "SELECT 1 FROM meczup_conversation WHERE mode!='bildirim' AND id!=? AND created>(SELECT created FROM meczup_conversation WHERE id=?)" + yeni_is, (row['turn'], row['turn'], tekrar.NEDEN)).fetchone())
+    return bool(_has(db, 'conversation') and db.execute(
+        "SELECT 1 FROM conversation WHERE work=? AND room=? AND agent=? AND message!='' AND id!=? AND created>(SELECT created FROM conversation WHERE id=?)" + yeni_is,
+        (scope['work'], scope['room'], scope['agent'], row['turn'], row['turn'], tekrar.NEDEN)).fetchone())
+
+
 def chat_questions(db, work='', now=None):
     """Cevap bekleyen sohbet soruları ("İş olarak başlatayım mı?", eser belirsizse "Hangi eser için?")."""
     if not _has(db, 'meczup_chat_launches'):
@@ -77,6 +90,8 @@ def chat_questions(db, work='', now=None):
         try:
             scope = meczup_intent.parse_conversation(row['conversation'])
         except ValueError:
+            continue
+        if _gecildi(db, row, scope):
             continue
         source = ('Meczup sohbeti' if scope['kind'] == 'meczup'
                   else ROOM_LABELS.get(scope['room'], scope['room']) + ' sohbeti')

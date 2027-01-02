@@ -109,6 +109,14 @@ class StoppedWorkIsVisible(unittest.TestCase):
         told = [n for n in self.chat() if GOAL in n]
         self.assertEqual(len(told), 1)
         self.assertIn(meczup_intent.QUOTA_LINE, told[0])
+        ikinci = self.launch()  # ADR-077: aynı iş ikinci kez verildi; aynı haber yeniden gelmez
+        for _ in range(6):
+            personal_runtime.cycle(atolye.database, atolye.asset_root(), worker='w', model_call=self.model)
+        self.sweep(later)
+        with atolye.database() as db:
+            db.execute('UPDATE stopped_runs SET tries=2 WHERE run=?', (ikinci,))
+            self.assertEqual(db.execute('SELECT state FROM stopped_runs WHERE run=?', (ikinci,)).fetchone()[0], 'waiting')
+        self.assertEqual(oda_verisi.ara_haber(atolye.database, atolye.asset_root()), 0)
 
     def test_timeout_with_paid_key_is_not_retried_by_itself_owner_retries(self):
         # Ücretli anahtar varken zaman aşımında istek işlenmiş olabilir (çift ücret): karar sahibin.

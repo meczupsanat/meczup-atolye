@@ -7,7 +7,7 @@
 * Geri al eski basamağa döner, aynı iniş hemen tekrar önerilmez; inilen basamakta düzeltme artarsa
   kendiliğinden bir basamak geri.
 * Mekanik ve inecek yerel basamağı olmayan işte kod aracı önerisi Sonraki tur kutusuna.
-* Bugün: "Bu hafta model çağrısı N (geçen hafta M)".
+* Gelişim: "Bu hafta model çağrısı N (geçen hafta M)".
 * Meczup'un planları: aynı türden 3 iş aynı planla düzeltmesiz onaylanınca benzer işte modele sorulmaz;
   geri alınan ya da düzeltilen iş seriyi bozar, plan yine modelle kurulur; elle seçilen model öğrenilmiş
   planı devre dışı bırakır.
@@ -129,7 +129,9 @@ class LearningDescends(unittest.TestCase):
         brief = self.brief()
         lines = [n for n in brief['model_notices'] if n.get('kind') == 'learning']
         self.assertTrue(lines and all(n['undo'] for n in lines))
-        self.assertTrue(any(l.startswith('Bu hafta model çağrısı ') and 'modelsiz' in l for l in brief['lines']))
+        with atolye.database() as db:  # ADR-066: sayaç yalnız Gelişim'de
+            self.assertIn('modelsiz', model_learning.weekly_line(db))
+        self.assertFalse([l for l in brief['lines'] if 'model çağrısı' in l])
 
         # Geri al: denetim yine modelle; aynı iniş hemen tekrar önerilmez.
         out = self.fx.api('/api/model-bildirim', {'id': review['id'], 'action': 'undo'})

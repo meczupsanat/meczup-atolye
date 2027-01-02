@@ -56,14 +56,14 @@ function meczupInline(text) {
   const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
   let at = 0, m;
   while ((m = re.exec(text))) {
-    if (m.index > at) out.append(document.createTextNode(text.slice(at, m.index)));
+    if (m.index > at) adresliYaz(out, text.slice(at, m.index));
     if (m[1]) out.append(element('code', m[1].slice(1, -1)));
     else if (m[2]) { const b = document.createElement('strong'); b.append(meczupInline(m[2].slice(2, -2))); out.append(b); }
     else if (m[3]) { const i = document.createElement('em'); i.append(meczupInline(m[3].slice(1, -1))); out.append(i); }
     else { const a = element('a', m[4]); a.href = m[5]; a.target = '_blank'; a.rel = 'noopener noreferrer'; out.append(a); }
     at = re.lastIndex;
   }
-  if (at < text.length) out.append(document.createTextNode(text.slice(at)));
+  if (at < text.length) adresliYaz(out, text.slice(at));
   return out;
 }
 function meczupMarkdown(text) {
@@ -84,13 +84,13 @@ function meczupMarkdown(text) {
     }
     const head = line.match(/^\s{0,3}#{1,4}\s+(.*)$/);
     const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
-    const number = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    const number = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
     if (head) { flush(); list = null; const h = element('p', '', 'meczup-md-head'); const b = document.createElement('strong'); b.append(meczupInline(head[1])); h.append(b); box.append(h); }
     else if (bullet || number) {
       flush();
       const tag = bullet ? 'UL' : 'OL';
       if (!list || list.tagName !== tag) { list = document.createElement(tag.toLowerCase()); box.append(list); }
-      const li = document.createElement('li'); li.append(meczupInline((bullet || number)[1])); list.append(li);
+      const li = document.createElement('li'); li.append(meczupInline(bullet ? bullet[1] : number[2])); if (number) li.value = Number(number[1]); list.append(li);  // aralarında boş satır olsa da sıra sürer
     } else if (!line.trim()) { flush(); list = null; }
     else { list = null; para.push(line); }
   }
@@ -142,7 +142,7 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
   } else if (launch.state === 'waiting') {
     // M2b: modele ulaşılamadı; iş tahminle başlatılmadı, modele ulaşınca kendisi başlar. Geri al iptal eder.
     box.classList.add('is-waiting');
-    box.append(element('span', 'Plan bekliyor · ' + (launch.summary || 'modele ulaşınca başlar'), 'chat-launch-text'),
+    box.append(element('span', launch.label || 'Plan bekliyor · modele ulaşınca başlar', 'chat-launch-text'),
       act('Geri al', 'chat_undo'));
   } else if (launch.state === 'undone' || launch.state === 'dismissed') {
     box.append(element('span', launch.state === 'undone' ? 'Geri alındı' : 'Sohbet olarak kaldı', 'chat-launch-text'),
@@ -157,17 +157,6 @@ function meczupLaunchCard(turn, launch, works = [], refreshChat = () => showMecz
     if (!launch.work && launch.choice) {
       box.append(workChoiceLine(launch.choice, start, 'chat-select-ask work-choice'));
     }
-  }
-  if (launch.auto_named && launch.work && launch.state !== 'undone') {
-    // Yol haritası 8: işe adını Atölye verdi; ad satırda görünür ve tek dokunuşla değişir.
-    const name = element('div', '', 'chat-launch-name');
-    const field = element('input');
-    field.value = launch.work_title || '';
-    field.maxLength = 110;
-    field.setAttribute('aria-label', 'Eserin adı');
-    name.append(element('span', 'Eser adını Atölye verdi:', 'sub'), field,
-      act('Adını değiştir', 'chat_rename', {get title() { return field.value; }}));
-    box.append(name);
   }
   return box;
 }
@@ -506,7 +495,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
     // Silsileyle haber: oda → Meczup → sen. Sahip mesajı yok; yalnız Meczup konuşur.
     // L8 (Ö12): işin sonucu bildirimden ayrı: "Meczup · sonuç" (sunucu `model` sütununa 'sonuc' yazar).
     if (turn.mode === 'bildirim' && turn.model === 'sonuc') {
-      const result = renderTurn('Meczup · sonuç', turn.answer, turn.id, 'answer');
+      const result = renderTurn('Meczup · sonuç' + (state.isler?.[turn.request_id] ? ' · ' + state.isler[turn.request_id] : ''), turn.answer, turn.id, 'answer');
       result.classList.add('is-result');
       const film = state.videos?.[turn.request_id];  // L17: kurgulanan klip burada izlenir
       if (film && !isPhone) result.append(resultVideo(film));
@@ -789,7 +778,7 @@ async function showMeczupChat(seed = '', forceRefresh = false, autoFocus = true)
   }
   if (!isPhone) {
     const last = state.turns.at(-1);
-    const said = String(last?.answer || last?.message || '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+    const said = kisaAdres(String(last?.answer || last?.message || '')).replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
     chatWorkspace.meczupPeek(last?.id || '', state.unresolved_requests?.length ? 'Yarım kalan' : last?.model === 'sonuc' ? 'Meczup · sonuç' : 'Meczup',
       said.slice(0, 160) || 'Sohbeti aç');
   }

@@ -684,6 +684,21 @@ def selamsiz(text):
     return text
 
 
+_ADLI_ESER = re.compile(r'["“‘\']?([^\W\d_][^"“”,.;:!?\n]{1,38}?)["”’\']?\s+(?:adlı |isimli )?eseri(?:nin|ne|nde)?\b(?=\s)')
+_AD_DEGIL = re.compile(r'(?:bir|bu|şu|o|her|yeni|son|sanat|edebi\w*|edebiyat|müzik|bilim|tiyatro|halk|türk|dünya|el|mimar\w*)\b|.*[ıiuü]n$', re.I)
+
+
+def soylenen_ad(goal):
+    """"Merhaba eseri için iki taslak yaz" → "Merhaba": sahip eserin adını kendisi söyledi. "Sanat eseri için" ad değildir."""
+    line = (str(goal or '').strip().splitlines() or [''])[0].strip()
+    found = _ADLI_ESER.match(line)
+    return found.group(1).strip() if found and found.group(1)[0].isupper() and not _AD_DEGIL.match(found.group(1)) else ''
+
+
+def yeni_eser_adi(goal):
+    return soylenen_ad(goal) or new_work_title(goal)
+
+
 def new_work_title(goal):
     """Yeni eserin adı talimatın kendisi olmasın: "antropoloji üzerine kısa bir yazı yaz" → "Antropoloji üzerine
     kısa bir yazı" (sondaki emir fiili ve nezaket sözcükleri atılır, baş harf büyür; 0 token)."""
@@ -701,7 +716,7 @@ def new_work_title(goal):
         return 'Yeni Çalışma'
     first = 'İ' if title[0] == 'i' else 'I' if title[0] == 'ı' else title[0].upper()
     title = first + title[1:]
-    return title[:70].rstrip()
+    return title if len(title) <= 70 else title[:71].rsplit(' ', 1)[0].rstrip(' ,;:')
 
 
 def new_work_kind(goal, choice=''):

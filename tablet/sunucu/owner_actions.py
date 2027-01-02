@@ -105,6 +105,10 @@ REMEDIES = {
         'title': 'Bu ayın Atölye önerileri hazır: {label}',
         'done': 'Bu ayın öneri paketi açıldı; seçtiklerini GitHub’a iş olarak gönderebilirsin.',
         'undone': ''},
+    'hesap_ayari': {  # ADR-083: hesabın profil ayarı; platforma hesap_ayari.karar yazar (ağ kilit dışında), burada karar kaydedilir
+        'kind': 'hesap', 'apply': 'Uygula', 'title': '', 'done': '', 'undone': 'Geri alındı: hesabın eski ayarları geri yazıldı.'},
+    'hesap_metni': {  # platform yazmaya izin vermiyor: metin hazır, sahip yapıştırır
+        'kind': 'hesap', 'apply': 'Metni kopyala', 'title': '', 'done': '', 'undo': False, 'undone': ''},
     'bos_eser': {
         'kind': 'temizlik', 'apply': 'Sil',
         'title': 'Boş duran eser silinsin mi?',

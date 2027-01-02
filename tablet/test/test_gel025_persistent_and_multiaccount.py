@@ -209,7 +209,7 @@ class Gel025PersistentAndMultiAccountTests(unittest.TestCase):
             'output_rate': 0,
             'max_tokens': 512,
             'price_source': 'https://ollama.com',
-            'checked': '2026-12-01T12:00:00+00:00',
+            'checked': datetime.now(timezone.utc).isoformat(timespec='seconds'),  # 30 günden eskisi bayat sayılır
             'confirmed': True,
         })
         with atolye.database() as db:

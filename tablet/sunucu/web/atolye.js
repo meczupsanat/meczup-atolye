@@ -107,7 +107,7 @@ if (isPhone) {
 } else {
   byId('desk-dock').hidden = false;
   byId('desk-bottom').hidden = false;
-  for (const panel of document.querySelectorAll('#room-resource, #queue')) {
+  for (const panel of document.querySelectorAll('#queue')) {
     panel.hidden = true;
     byId('desk-content').append(panel);
   }
@@ -372,9 +372,52 @@ function degisinceCalistir(yenile, {yedek = 30000, enAz = 1500, canli = null, du
   return {durdur, simdi: calistir};
 }
 
+// ADR-070: metnin içindeki uzun adres yer kaplamaz; sitenin adı yazar, dokununca kaynak açılır. Kısa adresler (kurulum, yerel) olduğu gibi kalır.
+const UZUN_ADRES = /https?:\/\/[^\s<>"“”]+/g;
+function kaynakAdi(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^(www|m|amp)\./, '');
+    return host === 'news.google.com' ? 'Google Haberler' : host;
+  } catch { return 'kaynak'; }
+}
+function adresParcalari(text) {
+  const out = [];
+  let at = 0;
+  for (const found of text.matchAll(UZUN_ADRES)) {
+    const url = found[0].replace(/[.,;:!?)\]]+$/, '');
+    if (url.length <= 48) continue;
+    if (found.index > at) out.push(text.slice(at, found.index));
+    out.push({url});
+    at = found.index + url.length;
+  }
+  if (out.length && at < text.length) out.push(text.slice(at));
+  return out;
+}
+const kisaAdres = text => adresParcalari(text).map(part => part.url ? kaynakAdi(part.url) : part).join('') || text;
+function adresliYaz(node, text) {
+  const parts = adresParcalari(text);
+  if (!parts.length) { node.append(document.createTextNode(text)); return node; }
+  for (const part of parts) {
+    if (!part.url) { node.append(document.createTextNode(part)); continue; }
+    const link = document.createElement('a');
+    link.textContent = kaynakAdi(part.url);
+    link.href = link.title = part.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.dataset.ceviri = 'yok';
+    node.append(link);
+  }
+  return node;
+}
+
 function element(tag, value, className) {
   const node = document.createElement(tag);
-  if (value) node.textContent = ekranMetni(value);
+  if (value) {
+    const text = ekranMetni(value);
+    if (typeof text !== 'string' || !text.includes('://')) node.textContent = text;
+    else if (/^(p|li|div|blockquote|dd|td)$/.test(tag)) adresliYaz(node, text);
+    else node.textContent = /^(a|strong|span|small|summary|button|h[1-6])$/.test(tag) ? kisaAdres(text) : text;
+  }
   if (className) node.className = className;
   return node;
 }
@@ -1270,7 +1313,7 @@ function selectAgent(name, selected) {
   }).catch(() => {});
 }
 
-// L20 (Ö25): oda ekranı odanın işini, elindeki işi ve Araştırmacı'nın odaya verdiği son bulguları söyler.
+// L20 (Ö25): oda ekranı odanın işini ve elindeki işi söyler.
 async function renderRoomAbout(key) {
   const box = byId('room-about');
   // Açıklamanın yeri sabittir: cevap beklenirken kalkıp geri gelirse harita her oda değişiminde zıplar.
@@ -1282,86 +1325,12 @@ async function renderRoomAbout(key) {
   if (selectedRoom !== key) return;
   const lines = [element('p', card.work + (card.record ? ' ' + card.record : ''), 'room-does')];
   if (card.active.length) lines.push(element('p', 'Sürüyor: ' + card.active.map(job => job.title + ' (' + job.agent + ' · ' + job.state + ')').join(' · ')));
-  if (card.findings.length) {
-    const found = element('p', 'Son bulgular: ');
-    card.findings.forEach((item, index) => {
-      if (index) found.append(' · ');
-      const text = item.title + (item.publisher ? ' (' + item.publisher + ')' : '');
-      const link = element(item.url.startsWith('https://') ? 'a' : 'span', text);
-      if (link.tagName === 'A') { link.href = item.url; link.target = '_blank'; link.rel = 'noopener'; }
-      if (item.note) link.title = item.note;
-      found.append(link);
-    });
-    lines.push(found);
-  }
   box.replaceChildren(...lines);
   box.hidden = false;
 }
 window.addEventListener('resize', positionAgentBubble);
 
 // M17 (GEL-026-A2): ajana iş ajan sohbetinde verilir ("Sohbet et"); ayrı görev formu ve hedef seçimi yok.
-
-// L12 (K10): koddaki örnek haftalık plan ve 11 Kasım tarihli gündem arşivi kalktı; iki pencere de canlı veriden.
-// Haftalık plan: Bugün'deki tarihli işlerin önümüzdeki 7 günü. Gündem: açık fırsatlar ve Meczup'un işine yarar dediği kaynaklar.
-const RESOURCE_LIMIT = 8;
-const dayName = value => new Intl.DateTimeFormat(ekranYereli(), {weekday:'long', day:'numeric', month:'long'}).format(new Date(value));
-
-async function weeklyEntries() {
-  const {items} = await api('/api/bugun');
-  const now = Date.now(), end = now + 7 * 86400000;
-  return items
-    .filter(item => item.due && !Number.isNaN(Date.parse(item.due)) && Date.parse(item.due) >= now - 86400000 && Date.parse(item.due) <= end)
-    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
-    .slice(0, RESOURCE_LIMIT * 2)
-    .map(item => ({title:dayName(item.due) + (item.work_title ? ' · ' + item.work_title : ''), note:[item.title, item.status].filter(Boolean).join(' · ')}));
-}
-
-async function agendaEntries() {
-  const [{items}, sources] = await Promise.all([api('/api/firsatlar'), api('/api/rutinler')]);
-  const today = new Date().toISOString().slice(0, 10);
-  const open = items.filter(o => !o.archived && (!o.due || o.due >= today)).slice(0, RESOURCE_LIMIT)
-    .map(o => ({title:o.title, note:o.due ? 'Son gün: ' + dayName(o.due + 'T12:00:00Z') : 'Son günü belirtilmemiş',
-                first:o.reason || o.note || '', source:'Kaynağı aç', url:o.url}));
-  const useful = (sources.events || []).filter(e => e.useful && !e.opportunity).slice(0, RESOURCE_LIMIT)
-    .map(e => ({title:e.title, note:[e.publisher, e.published_label].filter(Boolean).join(' · '),
-                first:e.meczup_note || '', source:'Kaynağı aç', url:e.url}));
-  return [...open, ...useful];
-}
-
-async function showRoomResource(key) {
-  if (key !== 'Tasarı' && key !== 'analysis') return;
-  const list = byId('resource-items');
-  const status = byId('resource-status');
-  const weekly = key === 'Tasarı';
-  byId('resource-title').textContent = weekly ? 'Haftalık iş planı' : 'Gündem ve Fırsatlar';
-  status.textContent = 'Yükleniyor…';
-  list.replaceChildren();
-  let entries = [];
-  try {
-    entries = weekly ? await weeklyEntries() : await agendaEntries();
-  } catch (error) {
-    status.textContent = error.message;
-    return;
-  }
-  status.textContent = entries.length
-    ? (weekly ? 'Önümüzdeki 7 günün tarihli işleri' : 'Açık fırsatlar ve Meczup’un işine yarar dediği kaynaklar')
-    : (weekly ? 'Önümüzdeki 7 gün için tarihli iş yok.' : 'Şu an açık fırsat ya da Meczup’un işine yarar dediği kaynak yok.');
-  list.replaceChildren(...entries.map(entry => {
-    const card = element('article', '', 'resource-entry');
-    card.append(element('h3', entry.title));
-    if (entry.note) card.append(element('p', entry.note));
-    if (entry.first) card.append(element('p', entry.first));
-    if (entry.url?.startsWith('https://')) {
-      const source = element('a', entry.source || 'Kaynak');
-      source.href = entry.url;
-      card.append(source);
-    }
-    return card;
-  }));
-  if (!weekly) {
-    list.prepend(studioButton('Fırsat takibini aç', showOpportunities));
-  }
-}
 
 byId('graph-hub').addEventListener('click', () => {
   // L20: haritanın ortasındaki Meczup'a dokununca sohbeti açılır; oda açıkken önce bütün odalara dönülür.
@@ -1474,12 +1443,7 @@ if (!isPhone) {
       render();
     }
   }).observe(byId('room-graph'));
-  for (const [id, key] of [['open-weekly','Tasarı'], ['open-bulletin','analysis']]) {
-    byId(id).addEventListener('click', () => {
-      showRoomResource(key);
-      openDesk(byId('room-resource'), byId('resource-title').textContent);
-    });
-  }
+  byId('open-opportunities').addEventListener('click', () => studioAction(byId('open-opportunities'), showOpportunities));
   byId('open-tasks').addEventListener('click', showTasks);
   byId('agent-history').addEventListener('toggle', positionAgentBubble);
   document.addEventListener('click', event => {

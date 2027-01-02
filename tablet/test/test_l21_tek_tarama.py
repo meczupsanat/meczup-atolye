@@ -36,7 +36,7 @@ EK = """<rss><channel><item><guid>e1</guid><title>Uzmanlar şifreleme göçünü
   <link>https://example.org/ek-kaynak</link><description>Geçiş 2030'a kadar sürecek.</description></item></channel></rss>""".encode()
 
 
-def filter_model(calls, notes=None):
+def filter_model(calls, notes=None, oneri='Şiir seslendirme tablette denensin.'):
     """Meczup'un tek kararı: kuantum → paylaşım (Redaktör), ses modeli → gelişim (Tasarı), faiz → iş (finans),
     magazin elenir. Oda derinleştirmesinde kısa bir bakış (finans öngörü satırıyla)."""
     def model(prompt):
@@ -51,7 +51,7 @@ def filter_model(calls, notes=None):
                                   'note': 'Meczup bu tartışmada söz alabilir.'})
                 elif 'ses modeli' in title:
                     items.append({'no': int(n), 'alaka': 7, 'keep': True, 'rooms': ['Tasarı'], 'hedef': ['gelisim'],
-                                  'note': 'Atölye seslendirmede kullanabilir.'})
+                                  'note': 'Atölye seslendirmede kullanabilir.', 'oneri': oneri})
                 else:
                     items.append({'no': int(n), 'alaka': 7, 'keep': True, 'rooms': ['finance'], 'hedef': ['is'],
                                   'note': 'Finans masasını ilgilendirir.'})
@@ -123,8 +123,9 @@ class OneScan(L21Base):
             self.assertEqual(trace[0]['room'], 'Tasarı Odası')  # model Redaktör'ü seçti; şifreleme haberi şairin işi değildir (Tur 2, 10. madde)
             self.assertIn('Geçiş yıllar sürecek', trace[0]['note'])
             self.assertEqual(trace[1]['note'], 'Meczup bu tartışmada söz alabilir.')
-            # Gelişim: Atölye'de ne değişeceği söylenmeyen haber Sonraki tur kutusuna girmez (Tur 5b, ADR-057), Esin Atlası'nda kalır.
-            self.assertIsNone(db.execute("SELECT * FROM next_round_ideas WHERE source='Araştırmacı'").fetchone())
+            # Gelişim: kutuya haber değil, Atölye'de ne değişeceği girer (tek toplu okumada söylenir).
+            self.assertEqual([r['text'] for r in db.execute("SELECT text FROM next_round_ideas WHERE source='Araştırmacı'")],
+                             ['Şiir seslendirme tablette denensin.'])
             self.assertTrue(routes['["gelisim"]']['deep'])
             # İş (eser yok): bağımsız çalışma önerisi, odanın bakışıyla.
             pitch = db.execute('SELECT * FROM trend_project_pitches').fetchone()
@@ -150,16 +151,16 @@ class OneScan(L21Base):
     def test_beyond_the_turn_slots_findings_wait_and_deepen_next_turn(self):
         calls = []
         res = self.radar(calls, max_signals=1)
-        self.assertEqual(res['routed'], 1)
+        self.assertEqual(res['routed'], 2)  # derinleşen bir bulgu + toplu okumada biten gelişim bulgusu (yer tutmaz)
         with atolye.database() as db:
             waiting = db.execute("SELECT COUNT(*) FROM research_routes WHERE state='bekliyor'").fetchone()[0]
-        self.assertEqual(waiting, 2)
+        self.assertEqual(waiting, 1)
         self.now += timedelta(minutes=20)
         res = self.radar(calls, max_signals=1)
         self.assertEqual((res['signals'], res['routed']), (0, 1))
         with atolye.database() as db:
             waiting = db.execute("SELECT COUNT(*) FROM research_routes WHERE state='bekliyor'").fetchone()[0]
-        self.assertEqual(waiting, 1)
+        self.assertEqual(waiting, 0)
 
     def test_quota_window_deepens_more(self):
         import kota_saati
@@ -206,6 +207,7 @@ class OneScan(L21Base):
 
     def test_open_work_is_one_of_the_sources_and_rotates(self):
         fetched = []
+        self.fx.api('/api/eser', {'title': 'Taş köprüler', 'kind': 'Diğer', 'rooms': ['Redaktör']})  # "Eşik" kitap metni taşır, dışarıda aranmaz
         self.radar([], fetched)
         with atolye.database() as db:
             topics = character_engine.open_topics(db)

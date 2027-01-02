@@ -58,9 +58,9 @@ window.addEventListener('unhandledrejection', event => {
 
 // ------------------------------------------------------------------ S21
 
-// Yol haritası 28: Bugün'deki "Paketi aç" Yönetim'i açar ve Sonraki tur kutusuna götürür.
+// Yol haritası 28: Bugün'deki "Paketi aç" Gelişim'i açar ve Sonraki tur kutusuna götürür.
 async function openNextRound() {
-  if (typeof showManagement === 'function') await showManagement();
+  if (typeof showDevelopmentAudit === 'function') await showDevelopmentAudit();
   const box = [...document.querySelectorAll('details')]
     .find(node => node.querySelector('summary')?.textContent.startsWith('Sonraki tur'));
   if (!box) return null;
@@ -81,9 +81,12 @@ function renderNextRoundSection() {
     wrap.querySelector('summary').textContent = 'Sonraki tur · özellik önerileri' + (fresh ? ' · ' + fresh + ' yeni' : '');
     host.replaceChildren(element('p', data.note, 'sub'));
     const list = element('ul', '', 'next-round-list');
-    for (const item of data.items.filter(i => i.state !== 'dismissed')) {
+    // Eski biçimli kayıtlar (haber ve yorumu) kapalı bir bölümde durur; her biri "Geri al" ile döner.
+    const closed = element('ul', '', 'next-round-list');
+    for (const item of data.items.filter(i => i.state !== 'dismissed' || i.eski)) {
       const row = element('li', '', 'studio-record');
-      const origin = [item.source, item.room, item.agent, item.work_title].filter(Boolean).join(' · ');
+      const room = roomNames[item.room] || item.room;
+      const origin = [...new Set([item.source, room, item.agent, item.work_title].filter(Boolean))].join(' · ');
       // Yol haritası 28: ayın paketindeki öneri ve GitHub'a giden iş satırında görünür.
       const packaged = data.package && item.package === data.package ? 'Bu ayın paketinde · ' : '';
       const issue = item.issue_url ? ' · GitHub’da iş: ' + item.issue_url.replace('https://github.com/', '') : '';
@@ -94,13 +97,15 @@ function renderNextRoundSection() {
         await api('/api/sonraki-tur', {action, id: item.id});
         await load();
       });
-      if (github.connected && !item.issue_url) actions.append(decide('github', 'GitHub’a iş olarak gönder'));
-      if (item.state === 'new') actions.append(decide('keep', 'Sonraki tura sakla'));
-      if (item.state !== 'promoted') actions.append(decide('promote', 'Son hal için öner'));
-      actions.append(decide('dismiss', 'Kapat'));
+      if (!item.eski) {
+        if (github.connected && !item.issue_url) actions.append(decide('github', 'GitHub’a iş olarak gönder'));
+        if (item.state === 'new') actions.append(decide('keep', 'Sonraki tura sakla'));
+        if (item.state !== 'promoted') actions.append(decide('promote', 'Son hal için öner'));
+        actions.append(decide('dismiss', 'Kapat'));
+      }
       if (item.state !== 'new') actions.append(decide('undo', 'Geri al'));
       row.append(actions);
-      list.append(row);
+      (item.eski ? closed : list).append(row);
     }
     if (!list.children.length) list.append(element('li', 'Kutuda öneri yok.', 'sub'));
     const own = studioControl('input', {maxLength: 400, placeholder: 'Kendi fikrin (sonraki tur)'});
@@ -119,6 +124,11 @@ function renderNextRoundSection() {
       catch { host.append(element('pre', text)); }
     });
     host.append(list, elle, copy);
+    if (closed.children.length) {
+      const old = companyDetails('Kapatılan eski kayıtlar · ' + closed.children.length);
+      old.append(element('p', 'Bunlar öneri değil, haber ve yorumuydu.', 'sub'), closed);
+      host.append(old);
+    }
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});
@@ -174,7 +184,7 @@ function renderErrorLogSection() {
     }
     if (ignored) host.append(ignored);
     // L19 (Ö42): GitHub bağlantısı Bağlantılar'da.
-    if (!github.connected) host.append(element('p', 'GitHub bağlanırsa taslak tek dokunuşla iş olarak gider (Ayarlar → Bağlantılar).', 'sub'));
+    if (!github.connected) host.append(element('p', 'GitHub bağlanırsa sohbette bildirdiğin hata kendiliğinden, ötekiler tek dokunuşla gider (Ayarlar → Bağlantılar).', 'sub'));
   };
   wrap.addEventListener('toggle', () => { if (wrap.open) load().catch(err => host.replaceChildren(element('p', err.message, 'studio-error'))); });
   load().catch(() => {});

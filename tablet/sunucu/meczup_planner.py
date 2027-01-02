@@ -568,7 +568,7 @@ class PlanWaiting(RuntimeError):
         self.wait_id, self.note, self.work = wait_id, note, work
 
 
-RETRY_MINUTES = 10
+RETRY_MINUTES = (1, 3, 10)  # ADR-069: dakikalık kota bir dakikada açılır
 
 
 def initialize(db):
@@ -579,7 +579,7 @@ def initialize(db):
         created TEXT NOT NULL, updated TEXT NOT NULL)''')
 
 
-def _later(minutes=RETRY_MINUTES):
+def _later(minutes=RETRY_MINUTES[0]):
     from datetime import datetime, timedelta, timezone
     return (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
 
@@ -589,8 +589,9 @@ def hold(db, payload, note, *, work='', wait_id=''):
     initialize(db)
     now = studio.stamp()
     if wait_id and db.execute("SELECT 1 FROM meczup_plan_waits WHERE id=? AND state='waiting'", (wait_id,)).fetchone():
+        tries = db.execute('SELECT tries FROM meczup_plan_waits WHERE id=?', (wait_id,)).fetchone()[0]
         db.execute('UPDATE meczup_plan_waits SET note=?,tries=tries+1,next_try=?,updated=? WHERE id=?',
-                   (note[:300], _later(), now, wait_id))
+                   (note[:300], _later(RETRY_MINUTES[min(tries, len(RETRY_MINUTES) - 1)]), now, wait_id))
         return wait_id
     identity = studio.identifier()
     clean = {k: v for k, v in payload.items() if isinstance(v, (str, int, float, bool, list))}
@@ -629,6 +630,28 @@ def due(db, now=None, limit=3):
                                         "ORDER BY created LIMIT ?", (now, limit))]
 
 
+def _kirada(row):
+    """Satır şu an planlanıyor mu (kira süresi kadar ertelenmiş)?"""
+    from datetime import datetime, timedelta
+    held = datetime.fromisoformat(row['next_try']) - datetime.fromisoformat(row['updated'])
+    return abs(held - timedelta(minutes=LEASE_MINUTES)) < timedelta(seconds=5)
+
+
+def uyandir(db):
+    """ADR-069: model cevap verdiyse onu bekleyen planlar saatini beklemez. Şu an planlanan satıra dokunulmaz."""
+    import model_hali
+    from datetime import datetime, timedelta
+    answered = model_hali.cevap_ani()
+    if not answered:
+        return 0
+    initialize(db)
+    now, woken = studio.stamp(), 0
+    for row in db.execute("SELECT id,next_try,updated FROM meczup_plan_waits WHERE state='waiting' AND tries>0 AND next_try>?", (now,)).fetchall():
+        if answered > datetime.fromisoformat(row['updated']) + timedelta(seconds=1) and not _kirada(row):
+            woken += db.execute('UPDATE meczup_plan_waits SET next_try=? WHERE id=?', (now, row['id'])).rowcount
+    return woken
+
+
 LEASE_MINUTES = 15  # planlama süren satır bu süre başka yürütücüye görünmez; süreç düşerse süre dolunca yeniden denenir
 
 
@@ -650,12 +673,10 @@ def claim_due(db, now=None, limit=3):
 
 def yeniden_acildi(db):
     """C16: planlanırken uygulama kapandıysa satır kira süresini beklemez. Modele ulaşamadığı için bekleyen (``hold``) kendi saatini bekler."""
-    from datetime import datetime, timedelta
     initialize(db)
     now = studio.stamp()
     for row in db.execute("SELECT id,next_try,updated FROM meczup_plan_waits WHERE state='waiting' AND next_try>?", (now,)).fetchall():
-        held = datetime.fromisoformat(row['next_try']) - datetime.fromisoformat(row['updated'])
-        if abs(held - timedelta(minutes=LEASE_MINUTES)) < timedelta(seconds=5):
+        if _kirada(row):
             db.execute('UPDATE meczup_plan_waits SET next_try=? WHERE id=?', (now, row['id']))
 
 
@@ -706,9 +727,6 @@ def line(stages, model_plan, names=None):
     tail = meczup_routing.wait_line(stages, names)
     if tail:
         parts.append(tail)
-    if model_plan.get('skipped'):
-        parts.append('Açılmayan: ' + ', '.join(
-            names.get(k, k) + (f' ({why})' if why else '') for k, why in model_plan['skipped']))
     if model_plan.get('suggestion'):
         parts.append(model_plan['suggestion'])
     if model_plan.get('note'):

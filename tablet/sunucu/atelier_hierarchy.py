@@ -677,10 +677,6 @@ def plan_rooms(db, work_row, goal_text, route='meczup', target_room='', target_a
             plan['owner_path'] = True
             if path['rooms'] and plan['mode'] == 'selected':
                 plan['line'] = plan['line'].replace('Seçilen odalar:', 'Senin yolun:', 1)
-            if path['excluded']:
-                import owner_path
-                plan['line'] += ' · Açılmayan: ' + ', '.join(
-                    f"{room_files.ROOM_NAMES.get(r, r)} ({owner_path.EXCLUDED_WHY})" for r in path['excluded'])
     return plan
 
 
@@ -785,18 +781,20 @@ def extract_inspiration_and_trends(db, work):
     aykiri = aykiri_basari.recent(db, work)
     if aykiri:
         signals['aykiri_basarilar'] = aykiri
+    import bilgi_kasasi
+    eski = (work, bilgi_kasasi.eski_sinir(db))  # eski sürümün zorlama yorumu ve getirdiği haber kaynak diye gitmez
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inspiration_sources'").fetchone():
         signals['esin_kaynaklari'] = [
             dict(r) for r in db.execute(
-                'SELECT title,kind,url,evidence FROM inspiration_sources WHERE work=? ORDER BY created DESC LIMIT 6',
-                (work,)
+                'SELECT title,kind,url,evidence FROM inspiration_sources WHERE work=? AND id NOT IN '
+                f'(SELECT a.source FROM inspiration_atoms a WHERE {bilgi_kasasi.ESKI_ESIN}) ORDER BY created DESC LIMIT 6', eski
             ).fetchall()
         ]
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inspiration_atoms'").fetchone():
         signals['esin_atomlari'] = [
             dict(r) for r in db.execute(
-                'SELECT observation,idea,related_area,state FROM inspiration_atoms WHERE work=? ORDER BY created DESC LIMIT 6',
-                (work,)
+                f'SELECT observation,idea,related_area,state FROM inspiration_atoms a WHERE work=? AND NOT ({bilgi_kasasi.ESKI_ESIN}) '
+                'ORDER BY created DESC LIMIT 6', eski
             ).fetchall()
         ]
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='opportunities'").fetchone():
@@ -817,11 +815,17 @@ def extract_inspiration_and_trends(db, work):
 
 
 def _gemini_ok_for(db, work, api_key):
-    """Kitap metni taşıyan eserde Gemini yalnız ücretli anahtar varken seçilir."""
+    """Kitap metni taşıyan eser ücretsiz modelde kısaltılmış metinle yürür (ADR-080); kitaptan mı bilinmeyen metin cevabı bekler."""
     import autonomy_policy
+    import kitap_metni
     if not api_key:
         return False
-    return not autonomy_policy.text_protected(db, work) or autonomy_policy.paid_gemini_ready()
+    return autonomy_policy.paid_gemini_ready() or kitap_metni.ucretsiz_olur(db, work)
+
+
+def _sade_neden(note):
+    """İş satırına model adı ve anahtar ayrıntısı değil, neden yazılır."""
+    return 'Ücretsiz kota doluydu' if 'kota' in str(note) else 'Modele ulaşamadım'
 
 
 def _no_model_reason(db, work, api_key):
@@ -903,8 +907,14 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
             skills_txt.append({'ajan': ag, 'beceri': sk['name'], 'adimlar': sk['instructions'][
                 :1600 if learning_loop.ORNEK in sk['instructions'] else 900]})  # B13: örneğin "sonra"sı kesilmesin
     assets = [dict(r) for r in db.execute(
-        'SELECT name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC', (work,)
+        'SELECT id,name,size,created FROM assets WHERE work=? AND url IS NULL ORDER BY created DESC', (work,)
     ) if not bilgi_kasasi._INTERNAL.match(r['name'] or '')][:20]
+    import sohbet_gorseli
+    seen = sohbet_gorseli.tarifler(db, [r['id'] for r in assets])  # K8: sahibin iş için verdiği görselde ne olduğu
+    for r in assets:
+        told = seen.get(r.pop('id'))
+        if told:
+            r['gorselde_ne_var'] = told
     import autonomy_policy
     work_perm = autonomy_policy.work_permission(db, work)
     full_text_allowed = bool(work_perm.get('allow_full_text_ai', True))
@@ -913,7 +923,7 @@ def _specialist_prompt(db, work, stage, goal_text, stage_index, total_stages, re
     defter = defterler.okut(db, work, room, agent, skip=revision_note)  # C12: kendi defteri, odasınınki, Meczup'un verdiği
     written = [d.split(' (')[0] for k, v in defter.items() if k != 'kural' for d in v]
     lessons = [r for r in learning_loop.list_room_lessons(db, work, room, limit=8)
-               if not any(defterler.ayni(d, w) or defterler.ters(d, w) for d in defterler.dersler(r['note'].split(': ', 1)[-1]) for w in written)]
+               if not defterler.soru_mu(r['note'].split(': ', 1)[-1]) and not any(defterler.ayni(d, w) or defterler.ters(d, w) for d in defterler.dersler(r['note'].split(': ', 1)[-1]) for w in written)]
     # GEL-026-B5: eserin ve odanın ≤40 satırlık DURUM kartı (burada ne var, son karar, duran/sıradaki iş).
     durum = {k: v for k, v in room_files.refresh_status(db, root, work, room).items()} if root is not None else {
         'eser': room_files.status_text(db, work=work), 'oda': room_files.status_text(db, room=room)}
@@ -1486,6 +1496,13 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
         if 'orchestra' not in st:
             st['orchestra'] = orchestra_lifecycle.stage_plan(db, work=work_id, stage=st, goal_text=goal_text, index=idx, total=total)
         return [{'tool': 'oda_kaydi', 'args': {'_creative_preferences': ctx.get('pref'), '_stage_meta': st, 'goal_text': goal_text}}]
+    import hazir_video
+    if total == 1 and st['room'] == 'Kurgu' and hazir_video.benim(db, goal_text, work_id):  # ADR-082: hazır videoya altyazı, dikey kesit
+        st.update(agent='Video Kurgucusu', agents=['Video Kurgucusu'], intra_agents=('Video Kurgucusu',), model='', model_provider='', model_tier='local',
+                  model_reason='Atölye’nin kendi kurgusu', routing_tokens=0, agent_mode='local', review_mode='local')
+        if 'orchestra' not in st:
+            st['orchestra'] = orchestra_lifecycle.stage_plan(db, work=work_id, stage=st, goal_text=goal_text, index=idx, total=total)
+        return [{'tool': 'hazir_video', 'args': {'_creative_preferences': ctx.get('pref'), '_stage_meta': st, 'goal_text': goal_text, 'note': revision_note}}]
     import cizim
     if total == 1 and st['room'] == 'Kurgu' and cizim.benim(db, goal_text, work_id):  # C8: Ressam kendi eliyle çizer; düzeltme de buradan
         st.update(agent='Ressam', agents=['Ressam'], intra_agents=('Ressam',), model='', model_provider='', model_tier='local',
@@ -1630,7 +1647,8 @@ def stage_operations(db, root, work_id, st, goal_text, idx, total, ctx, *, revis
 
 def _stage_ctx(db, work_id, *, api_key, default_gemini_model, model_resolver, explicit_model, route, goal_text):
     gateway_cfgs = [c for c in model_gateway.listing(db) if c['connected'] and c['enabled']]
-    if autonomy_policy.text_protected(db, work_id):
+    import kitap_metni
+    if not kitap_metni.ucretsiz_olur(db, work_id):
         gateway_cfgs = [c for c in gateway_cfgs if autonomy_policy.gateway_allows_book_text(c)]
     return {
         'api_key': api_key, 'default_gemini_model': default_gemini_model, 'model_resolver': model_resolver,
@@ -1732,12 +1750,12 @@ def _meczup_model_plan(database, planner, data, goal_text, *, work_id, work_choi
     own = owner_path.from_path(path)
     if own:
         # Sahip odaları adıyla verdi: plan sahibin kararıdır, tahmin değil → beklemeden başlar (0 token).
-        own['note'] = note + ' · senin yolunla başlattım'
+        own['note'] = _sade_neden(note) + ' · senin yolunla başlattım'
         return own, picked
     with database() as db:
         reused = _owner_fit(meczup_planner.similar_approved(db, work_row, goal_text), path)
     if reused:
-        reused['note'] = note + ' · bu işin onaylı planını kullandım'
+        reused['note'] = _sade_neden(note) + ' · bu işin onaylı planını kullandım'
         return reused, picked
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -1781,9 +1799,10 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
     # Gemini hiç bağlı değilse (yerel kip, sahibin seçimi) kural planı; bağlı ama ulaşılamıyorsa iş bekler.
     if route == 'meczup' and not explicit_rooms and not template:
         import cizim
+        import hazir_video
         import oda_verisi
         with database() as db:
-            model_plan = oda_verisi.kendi_plani(db, goal_text) or cizim.plan(db, goal_text, work_id)  # B8: önce odanın kendi aracı, yetmezse model
+            model_plan = oda_verisi.kendi_plani(db, goal_text) or hazir_video.plan(db, goal_text, work_id) or cizim.plan(db, goal_text, work_id)  # B8: önce odanın kendi aracı, yetmezse model
     if (not model_plan and planner and planner.get('models') and route == 'meczup'
             and TEMPLATE_ALIASES.get(template, template) not in PIPELINE_TEMPLATES and not explicit_rooms):
         model_plan, pre_picked = _meczup_model_plan(database, planner, data, goal_text, work_id=work_id,
@@ -1809,15 +1828,17 @@ def launch_chain(database, root, data, *, api_key='', default_gemini_model='', m
                 work_id, work_source = picked['work'], picked
                 create = not work_id
             if create and not work_id:
-                w_title = (studio.field(data, 'create_work_title', 110, False)
-                           or meczup_routing.new_work_title(goal_text))
+                import eser_adi
+                given_title = eser_adi.bekleyen_ad(db, wait_id) or studio.field(data, 'create_work_title', 110, False)  # ADR-067
+                w_title = (given_title
+                           or meczup_routing.yeni_eser_adi(goal_text))
                 w_kind = (studio.field(data, 'create_work_kind', 40, False)
                           or meczup_routing.new_work_kind(goal_text, work_choice))
                 work_id = studio.identifier()
                 # L6 (K9): yeni esere yalnız işin odaları bağlanır (aşağıda ``needed_rooms``); 10 odanın hepsi değil.
                 db.execute('INSERT INTO works VALUES(?,?,?,?,?)',
                            (work_id, w_title, w_kind, '[]', studio.stamp()))
-                if studio.field(data, 'create_work_title', 110, False):
+                if given_title:
                     work_source = {'source': 'new', 'why': 'yeni ' + ('araştırma' if w_kind == 'Araştırma' else 'eser')}
                 else:
                     # Yol haritası 8: adı talimattan Atölye verdi; sahibe söylenir, tek dokunuşla değişir.
@@ -2124,6 +2145,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
             since = suno_music._ago_from(chain['created'], 15 * 60) if chain else ''
             opened = suno_music.from_stage(db, root, work_id, job_row['id'], stage_text,
                                            goal=contract.get('goal', ''), since=since)
+            import mp4_station
             import music_room
             mix_ops, mix_suno = music_room.from_stage(db, root, work_id, job_row['id'], stage_text)
             opened = list(opened) + list(mix_suno)
@@ -2134,7 +2156,7 @@ def auto_supervise_stage(db, root, run_row, position, job_row, delivery_version,
                                          + (f'; {asks} iş için tek satırlık sorum Bugün’de.' if asks else '; Atölye kendisi üretiyor.'))
             if mix_ops:
                 tool_bridge_notes.append(f"Müzik odası: {len(mix_ops)} miksaj işi ({mix_ops[0]['label'][:80]}) "
-                                         + ('Atölye’de işlenecek.' if music_room.ffmpeg_here() else 'bilgisayar istasyonunda işlenecek.'))
+                                         + ('Atölye’de işlenecek.' if music_room.ffmpeg_here() else mp4_station.nerede(db) + ' işlenecek.'))
         except (ValueError, sqlite3.Error) as exc:
             tool_bridge_notes.append(f'Suno işi açılamadı: {exc}')
     if room == 'Kurgu':
@@ -2657,6 +2679,10 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                     leak = autonomy_policy.check_sealed_book_leak(db, work_id, pub_body, kaynak=share['metin'] + '\n' + share.get('altyazi', ''))
                     if leak['blocked']:
                         raise ValueError(leak['reason'])
+                    if entry.get('ciz') and root:
+                        import character_engine
+                        asset = (character_engine.render_meczup_vertical_card(
+                            db, root, w_row['title'], pub_body, platform=p, work=work_id, bicim_adi='alinti_karti') or {}).get('asset_id')
                     is_video = bool(asset) and yayin_plani._media_kind(
                         (db.execute('SELECT name FROM assets WHERE id=?', (asset,)).fetchone() or [''])[0]) == 'video'
                     prov = social_accounts.PROVIDER_BY_PLATFORM.get(p, '')
@@ -2668,6 +2694,9 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                         mode = 'live'
                     elif p in ('YouTube', 'Instagram', 'TikTok') and prov and acc and is_video:
                         mode = social_accounts.OAUTH_PROVIDERS[prov]['mode']
+                    elif p == 'Instagram' and acc and asset:
+                        import bicim  # ADR-078: görsel kendiliğinden çıkar
+                        mode = bicim.kip(db, root, asset, 'alinti_karti' if entry.get('ciz') else '')
                     else:
                         mode = 'manual'
                     db.execute(
@@ -2684,7 +2713,7 @@ def decide_owner_package(database, root, data, *, api_key='', default_gemini_mod
                             (pub_id,),
                         )
                     yayin_plani.record(db, pub_id, p, share['kind'], work_id)
-                    scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode})
+                    scheduled_pubs.append({'id': pub_id, 'platform': p, 'due': pub_at, 'mode': mode, 'ciz': bool(entry.get('ciz'))})
                 chain_keeper.link_publications(db, run_id, [p['id'] for p in scheduled_pubs])  # L10: "sil" geri çeker
                 import hak_kapisi  # L10 (K13): sohbetteki "paylaş" da hak kapısından geçer
                 held_pubs = hak_kapisi.hold_publications(db, [p['id'] for p in scheduled_pubs])
@@ -3004,7 +3033,9 @@ def list_chains(db, work='', root=None):
             dna_res = audit_text_against_dna(db, row['work'], row['final_summary'] or '')
             item['owner_package'] = {
                 'meczup_note': row['final_summary'] or 'Tüm oda teslimleri Meczup denetiminden geçti.',
-                'brief': (item['orchestra']['brief'] or {}).get('lines') or [],
+                # ADR-070: karar verilmiş işte "okuyup karar ver" ve seçenekler gösterilmez
+                'brief': [line for line in (item['orchestra']['brief'] or {}).get('lines') or []
+                          if item['state'] in ('awaiting_owner_approval', 'awaiting_owner') or not line.startswith(('Sıradaki adım:', 'Karar:'))],
                 'dna_audit': dna_res,
                 'deliverables': [
                     {

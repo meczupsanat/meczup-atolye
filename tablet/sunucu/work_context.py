@@ -106,6 +106,8 @@ def memories(db, query, *, work='', room='', agent='', shared=False, limit=18):
     # lesson note must not bypass that path after its evidence file changes.
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='work_lessons'").fetchone():
         metric_sources={'lesson:'+r[0] for r in db.execute("SELECT id FROM work_lessons WHERE subject LIKE 'episode-metrics:%'")}
+        import bilgi_kasasi
+        metric_sources|={'lesson:'+r[0] for r in db.execute("SELECT id FROM work_lessons WHERE kind='research_insight' AND created<?",(bilgi_kasasi.eski_sinir(db),))}
         records=[r for r in records if r['source'] not in metric_sources]
     # Preserve the existing method visibility rules, including scoped bindings.
     if not shared:

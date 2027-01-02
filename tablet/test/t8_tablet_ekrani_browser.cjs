@@ -24,13 +24,13 @@ with Atolye() as a:
    await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
    // Gerçek veri gibi: açıklama uzun ve geç gelir.
    await page.route('**/api/oda-kart*',async r=>{const res=await r.fetch(),kart=await res.json();
-    if(!r.request().url().includes('agent='))kart.findings=[1,2,3].map(i=>({title:'Uzun bir araştırma bulgusunun başlığı burada yer alıyor '+i,publisher:'Kaynak',url:'https://example.org/'+i,note:''}));
+    if(!r.request().url().includes('agent='))kart.active=[1,2,3].map(i=>({id:'i'+i,title:'Uzun başlıklı ve hâlâ süren bir oda işi burada yer alıyor '+i,agent:'Araştırmacı',state:'Çalışıyor'}));
     await new Promise(x=>setTimeout(x,300));await r.fulfill({response:res,json:kart});});
    await page.addInitScript(()=>sessionStorage.setItem('meczup-code','deneme-kodu'));
    await page.goto(info.url);await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
    await page.evaluate(()=>document.fonts.ready);
    await page.locator('button[data-graph-room="Kurgu"]').click();
-   await page.locator('#room-about').filter({hasText:'Son bulgular'}).waitFor();await page.waitForTimeout(800);
+   await page.locator('#room-about').filter({hasText:'Sürüyor'}).waitFor();await page.waitForTimeout(800);
    for(const oda of ['finance','Müzisyen','mail']){
     const olcum=await page.evaluate(async oda=>{
      const g=document.getElementById('room-graph'),hub=document.getElementById('graph-hub');
@@ -44,7 +44,7 @@ with Atolye() as a:
       boy:Math.max(...boy)-Math.min(...boy)};},oda);
     console.log(ad,oda,JSON.stringify(olcum));
     assert.ok(olcum.harita<=2&&olcum.merkez<=4&&olcum.oda<=4&&olcum.boy<=2,`${ad}/${oda}: oda değişirken harita zıplıyor ${JSON.stringify(olcum)}`);
-    await page.locator('#room-about').filter({hasText:'Son bulgular'}).waitFor();
+    await page.locator('#room-about').filter({hasText:'Sürüyor'}).waitFor();
    }
    // Uzun açıklama kesilip kaybolmaz: alanın içinde kaydırılır.
    assert.ok(await page.locator('#room-about').evaluate(b=>{b.scrollTop=1e6;const son=b.lastElementChild.getBoundingClientRect(),k=b.getBoundingClientRect();return son.bottom<=k.bottom+1;}),ad+': açıklamanın sonu okunamıyor');

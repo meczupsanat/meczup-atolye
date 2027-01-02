@@ -38,6 +38,19 @@ def initialize(db):
         UNIQUE(work,signal_key));
       CREATE INDEX IF NOT EXISTS trend_pitches_work ON trend_project_pitches(work,state,created);
     ''')
+    kopyalari_kapat(db)
+
+
+def kopyalari_kapat(db):
+    """ADR-068: eski sürümde onaylanan öneri, odanın yürüttüğü işin yanında kimsenin yürütmediği bir kopya daha açıyordu; o eserde öneriyle
+    birlikte başlamış iş varsa el değmemiş kopya kapanır. Kayıt silinmez."""
+    if not all(db.execute("SELECT 1 FROM sqlite_master WHERE name=?",(t,)).fetchone() for t in ('hierarchy_chains','autonomous_goal_steps','company_jobs','company_deliveries')):
+        return
+    db.execute("""UPDATE company_jobs SET state='Geri alındı' WHERE state='Açık' AND id IN (
+        SELECT p.job FROM trend_project_pitches p WHERE p.state='approved' AND p.job!='' AND EXISTS(
+            SELECT 1 FROM hierarchy_chains c WHERE c.work=p.work AND ABS(julianday(c.created)-julianday(p.decided))<0.004))
+        AND NOT EXISTS(SELECT 1 FROM autonomous_goal_steps s WHERE s.job=company_jobs.id)
+        AND NOT EXISTS(SELECT 1 FROM company_deliveries d WHERE d.job=company_jobs.id)""")
 
 
 class PlainText(HTMLParser):
@@ -350,7 +363,7 @@ def decide_pitch(db,data):
             # araştırma eseri açılır, iş oraya bağlanır (ilgisiz esere iş açılmaz).
             work=_new_research_work(db,row)
             db.execute('UPDATE trend_project_pitches SET work=? WHERE id=?',(work,pitch_id))
-        if not job_id:
+        if not job_id and data.get('launch_chain') is not True:  # ADR-068: işi oda yürütecekse ikinci bir kayıt açılmaz
             import company_ops
             w_row=studio.work_row(db,work)
             target_room=row['room'] if row['room'] in studio.ROOMS else 'Tasarı'

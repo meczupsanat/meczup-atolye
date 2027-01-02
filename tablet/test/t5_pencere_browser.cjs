@@ -24,7 +24,7 @@ signal.pause()
   await page.route('**/*',async r=>{const u=new URL(r.request().url());if(u.hostname!=='127.0.0.1')return r.abort();
    if(u.pathname.startsWith('/api/'))istek.push(u.pathname);
    if(u.pathname==='/api/ceviri')ceviri.push(...JSON.parse(r.request().postData()).texts);
-   if(yavas&&u.pathname==='/api/yonetim')await new Promise(x=>setTimeout(x,900));
+   if(yavas&&u.pathname==='/api/yayin')await new Promise(x=>setTimeout(x,900));
    await r.continue().catch(()=>{});});
   await page.addInitScript(token=>{sessionStorage.setItem('meczup-code',token);localStorage.setItem('meczup-dil','en');
    window.dinleyen=new Set();const ekle=window.addEventListener.bind(window),cikar=window.removeEventListener.bind(window);
@@ -55,7 +55,7 @@ signal.pause()
   const pencere={
    'oda sohbeti':async()=>{await page.evaluate(()=>showConversation('Redaktör','Yazar'));await page.waitForTimeout(500);
     await page.evaluate(()=>document.querySelector('.chat-frame:not(.is-docked) .chat-window-controls button:last-child').click());},
-   'Yönetim':async()=>{await page.evaluate(()=>showManagement());await kapat();},
+   'Gelişim':async()=>{await page.evaluate(()=>showDevelopmentAudit());await kapat();},
    'eser sayfası':async()=>{await page.evaluate(async()=>showProjectCenter((await api('/api/eserler')).works[0].id));await page.waitForTimeout(300);await kapat();},
    'yayın takvimi':async()=>{await page.evaluate(()=>showPublication());await kapat();}};
   for(const [ad,ac] of Object.entries(pencere)){
@@ -65,7 +65,7 @@ signal.pause()
    bak(sonra.boyut===once.boyut&&sonra.degisim===once.degisim&&!bos.length,
     ad+' 4 kez açılıp kapandı · boyut dinleyicisi '+once.boyut+'→'+sonra.boyut+' · yenileyici '+once.degisim+'→'+sonra.degisim+' · kapalıyken istek '+bos.length+(bos.length?' ('+[...new Set(bos)].join(' ')+')':''));
   }
-  await page.evaluate(()=>showManagement());yavas=true;
+  await page.evaluate(()=>showPublication());yavas=true;
   await page.evaluate(()=>degisimDinleyicileri.forEach(d=>d()));await page.waitForTimeout(200);await kapat();await page.waitForTimeout(1600);yavas=false;
   bak(!await page.evaluate(()=>deskDialog.open),'yenilenirken kapatılan pencere geri açılmadı');
   assert.deepEqual(errors,[]);assert.deepEqual(kusur,[]);

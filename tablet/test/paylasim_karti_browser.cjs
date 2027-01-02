@@ -44,7 +44,7 @@ finally:fx.doCleanups()
   await pad.evaluate(id=>openTodayCharacterPost(id),rows.find(r=>r.title.startsWith('Kütüphaneler')).id);
   const card=pad.locator('.studio-panel:not([hidden]) [data-card="paylasim-onayi"]');await card.waitFor();
   await card.getByText('X’te soru, Threads’te anı, Instagram’da görüntü.').waitFor();
-  assert.match(await card.innerText(),/ · Hassas\n/);assert.doesNotMatch(await card.innerText(),/sensitive/);  // Tur 2, 7. madde
+  assert.match(await card.innerText(),/Hassas konu/);assert.doesNotMatch(await card.innerText(),/sensitive/);  // Tur 2, 7. madde
   assert.equal(await card.locator('textarea').count(),3);
   await card.getByRole('checkbox',{name:'Threads'}).uncheck();
   assert.equal(await card.getByLabel('Threads metni').isDisabled(),true);

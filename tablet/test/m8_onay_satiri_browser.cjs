@@ -1,5 +1,5 @@
 // M8: window.confirm yerine sayfa içi onay satırı (askInline). Android kabuğu tarayıcı onay penceresini
-// göstermiyordu; soru çıkmadan "hayır" sayılıyordu. Burada: masada not silme (Vazgeç / Esc / Sil), Yönetim →
+// göstermiyordu; soru çıkmadan "hayır" sayılıyordu. Burada: masada not silme (Vazgeç / Esc / Sil), Gelişim →
 // Kabul sihirbazı → "Baştan başla" ve onaylı kararla çelişen işte "Bilerek devam et" (bağlamsız, ekranın altında).
 // Hiçbir tarayıcı penceresi (confirm/alert/prompt) açılmaz.
 const assert=require('node:assert/strict'),path=require('node:path');
@@ -66,11 +66,10 @@ finally:fx.doCleanups()
   await waitForPageState(page,async()=>(await api('/api/masa-notlari')).notes.length===0);
   await note.waitFor({state:'detached'});
 
-  // 2) Kabul sihirbazı: Yönetim → "Baştan başla" sayfa içinde sorar; Vazgeç oturumu korur, onay yenisini açar.
+  // 2) Kabul sihirbazı: Gelişim → "Baştan başla" sayfa içinde sorar; Vazgeç oturumu korur, onay yenisini açar.
   const before=await page.evaluate(()=>api('/api/kabul'));
   assert.ok(before.session);
-  await page.locator('#open-settings').click();
-  await page.locator('#desk-settings:not([inert]) #open-management').click();
+  await page.evaluate(()=>showDevelopmentAudit());
   const section=page.locator('details').filter({has:page.locator('summary',{hasText:/^Kabul sihirbazı/})});
   await section.locator('summary').click();
   await section.getByRole('button',{name:'Baştan başla',exact:true}).click();

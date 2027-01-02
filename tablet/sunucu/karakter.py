@@ -264,6 +264,18 @@ PAYLASIM = '''NASIL PAYLAŞIRSIN
 - Henüz yayınlanmadı: “paylaştım” demezsin.
 - Konu üzerine kendi sözün yoksa susarsın. Tarafsız özet yazmak konuşmak değildir.
 '''
+# ADR-071: sahibin 31 Aralık 2026'da tek tek düzelttiği gerçek gündemler ve beğendiği iki metin. Kural değil örnektir; yalnız gündemde gider.
+ORNEKLER = '''GÜNDEME NASIL BAKTIN (birkaç örnek; kural ve kalıp değil, içlerindeki bilgiyi ve sözü başka yazıya taşıma)
+- Bir dizinin etiketi günlerce konuşuldu: dönüp bakmadın, kanalın kendi tanıtımıydı.
+- Yılbaşında herkes burç yorumu okuyordu: hafifçe takıldın, sözü geçim derdine bağladın.
+- Yolda bir otobüs devrildi, insanlar öldü: rahmet diledin, kimseyi suçlamadın; geniş bir söz söyledin.
+- Aynı kaldırım dördüncü kez çöktü, biri öldü: “Durması için birinin ölmesi mi gerekiyordu?” diye sordun.
+- Yani hesap sorup sormayacağını, yas mı tutacağını olay belirler; önce ne olduğuna bakarsın.
+- Yapay zekânın su tüketimi: yalnız zararını söylemedin, aranan çareyi de andın. Aynı konuda iki ayrı gün iki ayrı söz:
+  «Yapay zekâ suyumuzu bitirecek diyorlar, bence tam tersi olabilir. Microsoft denizin altına veri merkezi indirmişti, denedi, sonra bıraktı. Şimdi Çin aynısını yaptı, çalışıyor. Neticede bu iş bir yerden çözülecek, ben inanıyorum.»
+  «Microsoft yıllar önce denizin altına veri merkezi koymuştu ya, çalışıyordu da, niye bıraktılar hiç anlamadım. Bak şimdi Çin yapıyor aynısını. Bizim de üç tarafımız deniz, biz hâlâ mangal yapacak yer arıyoruz :)»
+  İkisi de tek şey söylüyor; sorunu, sayıyı, çareyi, riski ve umudu bir metne doldurmuyor.
+'''
 # Haber karşısında her zaman önünde duran bakışları; konunun kendi bakışı bunlara eklenir.
 _HABERDE = ('haksızlık', 'taraf ve susmak', 'masum ve suçlu', 'ideoloji', 'hatıra ve tanıklık')
 TAVIR = ('İhmale “kader” denmesine, acının üstünü örten hazır söze itiraz edersin. Sesi duyulmayanın, emeği yenenin, tüyü bitmemiş yetimin hakkı '
@@ -291,7 +303,7 @@ def paylasim(topic, haber='', son=()):
     """Meczup'un kendi paylaşımı: aynı kişi. ``haber``: okuduğu metin; varsa bakışları ondan seçilir. Haber yoksa emin olmadıkça bakış
     eklenmez. ``son``: son paylaşımları (yeniden eskiye); aynı bitişi alışkanlığa çevirmesin, kendi sözünü tekrarlamasın."""
     if haber:
-        views = 'BAKIŞLARIN (tavrını bunlardan ve kendi düşüncenden kur; ezberden okuma, uymuyorsa anma): ' + TAVIR + ' ' + ' '.join(b.metin for b in haber_bakislari(haber)) + '\n'
+        views = 'BAKIŞLARIN (tavrını bunlardan ve kendi düşüncenden kur; ezberden okuma, uymuyorsa anma): ' + TAVIR + ' ' + ' '.join(b.metin for b in haber_bakislari(haber)) + '\n' + ORNEKLER
     else:
         found = [b for score, _, b in _puanlar(str(topic) + ' insan') if score >= ESIK][:2] if len(str(topic).split()) <= 12 else []
         views = 'Bu konuda bakışı (ezberden okuma, kendi cümlenle; uymuyorsa anma): ' + ' '.join(b.metin for b in found) + '\n' if found else ''

@@ -1,7 +1,7 @@
 """A9, A11, C6 · Kitap koruması sahibin kitabına ve metnine bakar, eserin adına değil (0 token).
 
 Tek soru üç kapıda sorulur: **bu yazıda kitabın metni var mı?**
-* modele giden istem (``atolye.ask_gemini``, ``model_gateway.call``): varsa ücretsiz modele gitmez,
+* modele giden istem (``atolye.ask_gemini``, ``model_gateway.call``): ücretsiz modele yalnız açık pay gider (``kisalt``, ADR-080),
 * kamuya çıkan yazı (``autonomy_policy.check_sealed_book_leak``): hangi eserden çıkarsa çıksın dize sınırı,
 * sohbete yapıştırılan şiir (``gelen``).
 
@@ -31,9 +31,21 @@ PARCA = 4          # karşılaştırmanın birimi: art arda dört kelime
 UZUN_SATIR = 24    # düzyazı satırı bundan uzunsa 12 kelimelik parçalara bölünür ("dize" sayılabilsin)
 TAM_KITAP = 300    # kitabın bu kadar dizesi kayıtlıysa kitap biliniyor sayılır; bulunmayan şiir sorulmaz
 GIZLI = '[kitap metni: verilmedi]'
+# ADR-080 (sahip, 1 Ocak 2027: "eserlerimin tamamı çıkmadığı sürece sorun yok, örn. %20–30'u"): art arda her beş dizeden biri ücretsiz
+# modele gidebilir. Hangisi olduğu dizelerin kendisinden belirlenir; kaç çağrı yapılırsa yapılsın aynı dizeler gider, toplamı büyümez.
+ACIK_PAY = 5
+KISA = '[…]'
+KISA_KURAL = ('\n\nEserin metni sana kısaltılarak verildi: ' + KISA + ' yazan yerlerde sahibin dizeleri var. Anlatılanı ve üslubu gördüğün kadarından anla; '
+              'eksik dizeleri tamamlama, uydurma, gördüğünü söyleme. İstenen iş metnin tamamı olmadan yapılamıyorsa (düzelti, çeviri, altyazı, '
+              'mizanpaj gibi) başka hiçbir şey yazmadan yalnız TAM METİN GEREK yaz.')
 
 YOK_KANAL = ('Kitap metni ücretsiz modele gitmez; yazamadım. Ücretli anahtar ya da yerel model bağlanınca '
              'kendim sürdürürüm.')
+YOK_TAM = ('Kitap metninin tamamı ücretsiz modele gitmez; bu iş metnin tamamını istiyor. Ücretli anahtar ya da yerel model bağlanınca '
+           'kendim sürdürürüm.')
+TAM_SOZ = ('Bunun için metnin tamamını görmem gerekiyor; kitabından ücretsiz modele yalnız kısa bir bölüm gidiyor. Ücretli anahtar ya da yerel '
+           'model bağlanınca yaparım.')
+KISMEN = '(Kitabından bir bölüm gördüm, tamamını değil; ücretsiz modele hepsini göndermiyorum.)'
 YOK_CEVAP = 'Kitap metni olabilir; ücretsiz modele göndermeden sana sordum. Cevabını bekliyorum.'
 SORU = 'Bu dizeler kitabından mı?'
 
@@ -54,9 +66,11 @@ class Dizin:
     """Bir metin kümesinin dizeleri ve dört kelimelik parçaları."""
 
     def __init__(self, texts, titles=()):
+        self.acik, acik = [], {}  # dize ücretsiz modele gidebilir mi
         self.satir, self.uzunluk, self.parca = [], [], {}  # kelimenin dizesi · dizenin boyu · parça → başladığı yerler
         for text in texts:
             akis = []
+            dizeler = []
             for line in re.split(r'[\n\r]+| / ', str(text or '')):
                 words = [w for w, _, _ in _kelimeler(line)]
                 if len(words) > 1 and ' '.join(words) in titles:
@@ -64,14 +78,23 @@ class Dizin:
                     akis = []
                     continue
                 size = 12 if len(words) > UZUN_SATIR else max(1, len(words))
-                akis += [words[at:at + size] for at in range(0, len(words), size)]
+                parts = [words[at:at + size] for at in range(0, len(words), size)]
+                akis += parts
+                dizeler += [' '.join(p) for p in parts if p]
             self._ekle(akis)
+            for at in range(0, len(dizeler), ACIK_PAY):
+                block = dizeler[at:at + ACIK_PAY]
+                pick = min(block, key=lambda d: hashlib.sha256(d.encode()).digest()) if len(set(block)) == ACIK_PAY else None
+                for d in block:  # aynı dize başka sürümde kapalıysa kapalı kalır
+                    acik[d] = acik.get(d, True) and d == pick
+        self.acik = [acik.get(d, False) for d in self.acik]
 
     def _ekle(self, lines):
         base, words = len(self.satir), []
         for line in lines:
             self.satir += [len(self.uzunluk)] * len(line)
             self.uzunluk.append(len(line))
+            self.acik.append(' '.join(line))
             words += line
         for k in range(len(words) - PARCA + 1):
             places = self.parca.setdefault(hash(tuple(words[k:k + PARCA])), [])
@@ -80,8 +103,13 @@ class Dizin:
 
     def bul(self, text):
         """Metindeki izleri: (bulunan dize sayısı, kitap metni taşıyor mu, [(başlangıç, bitiş)] geçtiği yerler)."""
+        words, yer = self._yerler(text)
+        return self._say(words, yer) if yer else (0, False, [])
+
+    def _yerler(self, text):
+        """Metnin kelimeleri ve {kelimenin sırası: kitaptaki yeri}."""
         if not self.parca:
-            return 0, False, []
+            return [], {}
         words = _kelimeler(text)
         yer, before = {}, None
         for k in range(len(words) - PARCA + 1):
@@ -92,8 +120,25 @@ class Dizin:
             before = before + 1 if before is not None and before + 1 in places else places[0]
             for i in range(PARCA):
                 yer.setdefault(k + i, before + i)
-        if not yer:
-            return 0, False, []
+        return words, yer
+
+    def kapali(self, text):
+        """Ücretsiz modele gitmeyecek dizelerin yerleri: [(başlangıç, bitiş)]."""
+        words, yer = self._yerler(text)
+        spans, last = [], None
+        for k in sorted(k for k, at in yer.items() if not self.acik[self.satir[at]]):
+            if last is not None and k - last <= 2 and not any(i in yer and self.acik[self.satir[yer[i]]] for i in range(last + 1, k)):
+                spans[-1] = (spans[-1][0], words[k][2], spans[-1][2] + 1)
+            else:
+                spans.append((words[k][1], words[k][2], 1))
+            last = k
+        return spans
+
+    @staticmethod
+    def _tasir(spans):
+        return any(n >= 6 for _, _, n in spans) or sum(n for _, _, n in spans) >= 8
+
+    def _say(self, words, yer):
         found, whole, spans, run, longest, last = 0, False, [], 0, 0, None
         line, count, at = None, 0, None
         for k in [*sorted(yer), None]:
@@ -312,6 +357,29 @@ def gizle(db, text):
     return text
 
 
+def fazla(db, text):
+    """Yazıda, kitabın ücretsiz modele gidebilecek payından fazlası var mı?"""
+    return bool(text) and _has(db, 'works') and Dizin._tasir(kitap(db).kapali(_coz(text)))
+
+
+def kisalt(db, text):
+    """Ücretsiz modele giden istem: kitabın dizelerinden yalnız açık pay kalır, kalanının yerine ``KISA`` yazılır. Döner: (istem, kısaldı mı)."""
+    if not fazla(db, text):
+        return text, False
+    index = kitap(db)
+    text = _coz(text)
+    for start, end, _ in reversed(index.kapali(text)):
+        text = text[:start] + KISA + text[end:]
+    text = re.sub(r'\[…\](?:(?:\s|\\[nrt]|[,.;:!?/’-])*\[…\])+', KISA, text)
+    if fazla(db, text):
+        raise RuntimeError(YOK_KANAL)
+    return text + KISA_KURAL, True
+
+
+def tam_istedi(answer):
+    return 'TAM METİN GEREK' in str(answer or '')[:200]
+
+
 # ------------------------------------------------------------------ eser
 
 def eser(db, work):
@@ -333,11 +401,10 @@ def eser(db, work):
     return 'none'
 
 
-def kanal_yok(db, work):
-    """Eser kitabın metnini taşıyor ve onu okuyabilecek model bağlı değil: verilen iş şimdi başlayamaz."""
+def ucretsiz_olur(db, work):
+    """ADR-080: korunan eserin işi ücretsiz modelde de yürür (metni kısaltılır). Kitaptan mı bilinmeyen metin önce sorulur."""
     import autonomy_policy
-    return bool(work) and autonomy_policy.text_protected(db, work) and not autonomy_policy.book_text_channel_ready(db) \
-        and eser(db, work) != 'name' and bekleme_nedeni(db, work) == YOK_KANAL
+    return not work or not autonomy_policy.text_protected(db, work) or eser(db, work) != 'name' and bekleme_nedeni(db, work) != YOK_CEVAP
 
 
 def _metinler(db, work, files, versions):
@@ -450,15 +517,9 @@ def _degil(db, lines):
     return any(Dizin([text]).bul('\n'.join(lines))[0] * 10 >= len(lines) * 8 for _, text in _sozler(db, 'degil'))
 
 
-def sohbet_cevabi(durum):
-    """Şiir ücretsiz modele gidemediğinde Meczup'un cevabı (0 token)."""
-    if durum == 'sorulu':
-        return ('Bunu ücretsiz modele göndermeden önce sorayım: kitabındaki şiirler oraya gitmiyor. ' + SORU)
-    import autonomy_policy
-    if autonomy_policy.paid_gemini_ready():  # odalar ücretsiz modelle konuşur
-        return 'Bu dizeler kitabından; oda sohbeti ücretsiz modelle yürüyor, oraya göndermiyorum. Meczup sohbetinde konuşabiliriz.'
-    return ('Bu dizeler kitabından; ücretsiz modele göndermiyorum, o yüzden üzerinde konuşamıyorum. Ücretli anahtar ya '
-            'da yerel model bağlanınca konuşuruz.')
+def sohbet_cevabi():
+    """Kitaptan mı bilinmeyen şiir: Meczup'un cevabı (0 token)."""
+    return 'Bunu ücretsiz modele göndermeden önce sorayım: kitabındaki şiirlerin tamamı oraya gitmiyor. ' + SORU
 
 
 def soruldu(db, conversation, turn):
@@ -535,7 +596,7 @@ def reply(database, need_id, text, *, via='sohbet', **_):
     if durum == 'degil':
         return 'Tamam, kitabından değil; sürdürüyorum.'
     return ('Tamam, kitabından; ' + ('yalnız ücretli anahtarla sürdürüyorum.' if ready else
-                                     'ücretsiz modele göndermiyorum. Ücretli anahtar ya da yerel model bağlanınca sürer.'))
+                                     'ücretsiz modele yalnız az bir bölümünü veririm. Tamamını isteyen iş, ücretli anahtar ya da yerel model bağlanınca sürer.'))
 
 
 def decline(database, need_id, *, via='sohbet'):

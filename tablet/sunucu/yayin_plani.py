@@ -33,7 +33,8 @@ LIMITS = {'X': 280, 'Threads': 500, 'Instagram': 2200, 'TikTok': 2200, 'YouTube'
 IKINCI = {'Threads': 'threads', 'Facebook': 'facebook'}
 NEEDS = {'YouTube': ('video',), 'TikTok': ('video',), 'Instagram': ('video', 'image'),
          'X': ('video', 'image', 'text'), 'Threads': ('text',), 'Facebook': ('video', 'image', 'text')}
-NEED_WORDS = {('video',): 'video gerekir', ('video', 'image'): 'görsel ya da video gerekir'}
+NEED_WORDS = {('video',): 'video gerekir', ('video', 'image'): 'görsel ya da video gerekir',
+              ('text',): 'oraya yalnız yazı gönderebiliyorum'}
 DATIVE = {'YouTube': 'YouTube’a', 'Instagram': 'Instagram’a', 'TikTok': 'TikTok’a', 'X': 'X’e',
           'Threads': 'Threads’e', 'Facebook': 'Facebook’a'}
 KIND_WORDS = {'video': 'bir video', 'image': 'bir görsel', 'audio': 'bir ses kaydı', 'text': 'bir yazı'}
@@ -80,6 +81,10 @@ def product(db, root, run_id, round_no):
         row = db.execute('SELECT text,content FROM chain_results WHERE run=? AND round=?',
                          (run_id, int(round_no or 1))).fetchone()
     text = (row['content'] or row['text']) if row else ''
+    import cizim
+    import hazir_video
+    if cizim.is_notu(text) or hazir_video.is_notu(text):  # K1: "kapağı çizdim (1280×720, JPEG)…" sahibe yazılmış nottur; çizim işinin metni yoktur
+        text = ''
     media, seen = [], set()
     import kendi_kurgu  # L17: Flow işinin çıktısı kurgulanan klip (tek tek sahne klipleri değil)
     film = kendi_kurgu.media(db, run_id)
@@ -154,6 +159,28 @@ def hepsi(db):
     return [*studio.PLATFORMS, *(p for p in IKINCI if acik(db, p))]
 
 
+def saglayici(platform):
+    import social_accounts
+    return social_accounts.PROVIDER_BY_PLATFORM.get(platform, '')
+
+
+def bagli(db):
+    """Hesabı bağlı platformlar."""
+    import social_accounts
+    if not _has(db, 'social_accounts'):
+        return []
+    return [p for p in hepsi(db) if p in IKINCI or saglayici(p) and social_accounts.resolve_account_for_room(db, saglayici(p), '')]
+
+
+def kartlik(db):
+    """K4: Meczup'un kendi paylaşım kartının adayları: Atölye'nin kendisinin yayımlayabileceği yerler. TikTok ve YouTube yalnız video alır;
+    kartın videosu FFmpeg olan cihazda yapılır. Instagram'a görsel de gider (ADR-078). Öyle bir yer yoksa bağlı olanlar, hiç hesap bağlı değilse hepsi (sahip elle paylaşır)."""
+    import bicim
+    import shutil
+    own = bagli(db)
+    return [p for p in own if 'text' in NEEDS[p] or shutil.which('ffmpeg') or p == 'Instagram' and bicim.instagram_gorsel(db)] or own or hepsi(db)
+
+
 def _engagement(metrics):
     try:
         data = json.loads(metrics) if isinstance(metrics, str) else dict(metrics or {})
@@ -212,6 +239,7 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
     found = product(db, root, run_id, round_no)
     kind = found['kind']
     names = {p.lower(): p for p in (*studio.PLATFORMS, *IKINCI)}
+    linked = bagli(db)
     asked = [names[str(p).strip().lower()] for p in requested or [] if str(p).strip().lower() in names]
     candidates = list(dict.fromkeys(asked)) or hepsi(db)
     entries, skipped = [], []
@@ -222,22 +250,26 @@ def plan(db, root, run_id, round_no, *, requested=None, title='', modelsiz=False
     have = {m['kind'] for m in found['media']} | ({'text'} if text else set())
     import platform_metni
     own = platform_metni.oku(db, run_id, round_no)
+    import bicim
     for platform in candidates:
         need = NEEDS[platform]
+        ciz = platform == 'Instagram' and bool(text) and not have & set(need) and bicim.instagram_gorsel(db)  # ADR-078: yazının görselini Atölye çizer
         if platform in IKINCI and not acik(db, platform):
             skipped.append((platform, 'hesabı bağlı değil ya da Bağlantılar’da kapalı'))
-        elif not have & set(need):
+        elif not have & set(need) and not ciz:
             skipped.append((platform, NEED_WORDS.get(need, 'uygun biçim yok')))
+        elif not asked and linked and platform not in linked:  # K4: adını söylerse elle paylaşmak üzere hazırlanır
+            skipped.append((platform, 'hesabı bağlı değil'))
         elif not asked and weak(db, platform, kind):
             skipped.append((platform, f'son {WEAK_WINDOW} {kind_word(kind)} gönderin orada tutmadı'))
         elif not asked and (own.get(platform) or {}).get('neden'):
             skipped.append((platform, own[platform]['neden']))
         else:
             entries.append({'platform': platform, 'body': (own.get(platform) or {}).get('metin') or None,
-                            'asset': _pick(found['media'], need)})
+                            'asset': _pick(found['media'], need), 'ciz': ciz})
     whole = _plain(text) or str(title or '')
-    own_words = text and _sade(text) != _sade(title)  # yalnız adı olan iş (klip) metin sayılmaz
-    fits = [e for e in entries if e['body'] is None and (own_words or modelsiz) and len(whole) <= LIMITS[e['platform']]]
+    own_words = text and _sade(text) != _sade(title)  # yalnız adı olan iş (klip) ve çizim metin sayılmaz; model yokken de adı metin diye gitmez
+    fits = [e for e in entries if e['body'] is None and own_words and len(whole) <= LIMITS[e['platform']]]
     aynen = fits[:1] if len(entries) == 1 or modelsiz and not any(e['body'] for e in entries) \
         else [e for e in fits if e['platform'] == 'X']
     for entry in aynen:

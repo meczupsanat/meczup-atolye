@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 
 import anlama
 import chain_keeper
 import platform_metni
+import takvim_sohbet
 import work_context
 import workspace_tools as studio
 import yayin_plani
@@ -45,6 +46,7 @@ _goster_sozu = _soz(r'(?:göster|getir|oku|aç)(?:s[ae]n[ae])?|ne|neler|nedir|ha
 _zayif = re.compile(r'ne|neler|nedir|hangileri|var|m[ıi]|aç|tekrar|yeniden|bekliyor|buraya')  # "açık iş var mı": paylaşım sorulmuyor
 # Yeni iş, kayıt ya da genel kural sözü karta söylenmemiştir (``platform_metni.cevap`` ile aynı ölçü).
 _BASKA = re.compile(r'\b(?:hazırla|tasarla|araştır|oluştur|üret)\w*|\bhep\b|her (?:yerde|zaman|gönderi|paylaşım)|bundan sonra|\bkarar\b|\bseri|\bdefter')
+_RET_NEDENI = re.compile(r'\bkonu|ilgi|istemiyorum|istemem|sevm|beğenm|gereksiz|bana göre değil|uygun değil|bize göre değil|sıkıcı|yanlış|eski')
 _KIBAR = re.compile(r'(\w{2,}?)(?:y?[ae]bil[ıi]r|[ıiuüae]?r) m[ıiuü]s[ıiuü]n(?:[ıi]z)?\s*[?.!]*\s*$')
 _DOLU = (anlama._DOLGU | anlama._ONAY_SOZU | platform_metni._BAG | platform_metni._OVGU
          | frozenset('bekleyen bekleyenler son şu bugünkü dünkü günün yeni gündem haberi haberinin haber ile olan için et ediver edin ediyorum '
@@ -68,7 +70,7 @@ def _emirce(message):
     """"çıkarır mısın?", "gösterebilir misin?" → "çıkar", "göster": rica da istektir. Onay vermez, yalnız kartı gösterir."""
     text = str(message or '').strip()
     low = anlama.kucuk(text)
-    ask = _KIBAR.search(low)
+    ask = None if re.search(r'[ıiuü]yor m[ıiuü]s', low) else _KIBAR.search(low)  # "görebiliyor musun?" soru, "gösterir misin?" rica
     return text[:ask.start()] + ask.group(1) if ask and len(low) == len(text) else text
 
 
@@ -97,6 +99,9 @@ def _adi(words, cards):
 def _istek(kalan, card_platforms, baglam, adli=True):
     """Adı çıkarılmış söz → (istek, platformlar). ``baglam``: kart az önce gösterildi; ``adli``: "paylaşım" sözü geçti. Belirsizse ('', [])."""
     low = anlama.kucuk(kalan).strip()
+    bas, ayrac, neden = (re.split(r'([,;:.!]|\bçünkü\b)', kalan, maxsplit=1) + ['', ''])[:3]
+    if ayrac and _RET_NEDENI.search(anlama.kucuk(neden)) and not neden.strip().endswith('?') and _istek(bas, card_platforms, baglam, adli)[0] == 'reddet':
+        return 'reddet', []  # "reddet, bu konu ilgimi çekmiyor"
     words = [w for w, _, _, _ in anlama.kelimeler(kalan)]
     named = platform_metni.platformlar(kalan)
     extra = [w for w in words if not platform_metni._ad(w) and w not in _DOLU and not _ad(w)]
@@ -148,12 +153,15 @@ def oku(db, message, conversation='meczup'):
     words = anlama.kelimeler(said)
     noun = [i for i, (w, _, _, _) in enumerate(words) if _ad(w) and not _tamlama(words, i)]
     if last:
-        act = _cevap(db, last, text, said, aynen, cards, words, noun, conversation)
+        options = json.loads(last['adaylar'])
+        act = takvim_sohbet.cevap(db, last, text, options, conversation) if options and options[0]['run'].startswith('takvim:') \
+            else _cevap(db, last, text, said, aynen, cards, words, noun, conversation)
         if act:
             return act
-    if not cards:
-        return None
     hits, spans = _adi(words, cards)
+    act = None if aynen else takvim_sohbet.oku(db, text, words, noun, conversation, bool(hits or cards and noun and all(_niteleyen(words, i) for i in noun)))  # K7
+    if act or not cards:
+        return act
     if hits and not noun and (_isin_adi(db, text, conversation) or len(spans) < 2 and not platform_metni.platformlar(said)):
         return None  # "paylaşım" denmedi: aynı adla bir iş de var ya da haberin yalnız bir kelimesi geçiyor
     if not hits and not noun:  # "Threads'i çıkar": gösterilmiş bir iş metni yoksa, o yeri taşıyan bekleyen karta
@@ -351,7 +359,7 @@ def _goster(db, act, card_id, bas='', cikan=()):
     """Kartın yayına gidecek son metinleri ve sorusu; evet yalnız bunların hemen ardından sayılır."""
     card = next(c for c in _kartlar(db) if c['id'] == card_id)
     lines = [(bas + ' ' if bas else '') + f"“{card['etiket']}” paylaşımı:"]
-    lines += [f"**{p['platform']}**\n{p['body']}" for p in card['posts']]
+    lines += [f"**{p['platform']}**" + (f" · {p['bicim_etiketi']}" if p['bicim_etiketi'] else '') + f"\n{p['body']}" for p in card['posts']]
     changed = db.execute(f"SELECT 1 FROM character_posts WHERE {yer_secimi.ANAHTAR}=? AND state='rejected'", (card_id,)).fetchone()
     notes = [card['why']] if card['why'] and not bas and not changed else []  # yer çıkınca seçimin nedeni eskir
     if card['gone']:
@@ -380,6 +388,8 @@ def uygula(database, act, *, decide_post, model_call=None, root=None):
 
 def _uygula(db, act, arac):
     op = act['op']
+    if op.startswith('takvim:'):
+        return takvim_sohbet.uygula(db, act, arac)
     if op in ('hangisi', 'yok'):
         names = [f"“{c['etiket']}” ({', '.join(c['platforms'])})" for c in act['kartlar'][:anlama.COK]]
         if op == 'hangisi':
@@ -387,7 +397,7 @@ def _uygula(db, act, arac):
         _yaz(db, act, 'hangisi', [_secenek(c) for c in act['kartlar'][:anlama.COK]]) if op == 'hangisi' else None
         if op == 'yok':
             return f"“{act['ad']}” diye bekleyen bir paylaşım bulamadım, bir şeye dokunmadım. Bekleyenler: {'; '.join(names)}."
-        head = f"{len(act['kartlar'])} paylaşım onay bekliyor: " if act['istek'] == 'göster' else 'Hangi paylaşım: '
+        head = f"{len(act['kartlar'])} paylaşım takvimde: " if act['istek'].startswith('takvim:') else f"{len(act['kartlar'])} paylaşım onay bekliyor: " if act['istek'] == 'göster' else 'Hangi paylaşım: '
         return head + ', '.join(names[:-1]) + (' ve ' if act['istek'] == 'göster' else ' mı, yoksa ') + names[-1] + (
             '. Hangisini göstereyim?' if act['istek'] == 'göster' else ' mı?')
     if op == 'bırak':
@@ -414,7 +424,9 @@ def _uygula(db, act, arac):
         op = 'göster'
     if op == 'reddet' or op == 'çıkar' and set(posts) <= set(act['yerler']):
         ids = [p['id'] for p in card['posts']]
-        yer_secimi.karar(db, {'id': ids[0], 'decision': 'reject', 'note': act['note'][:1000], 'komut': True}, **arac)
+        neden = re.split(r'[,;:.!]|\bçünkü\b', act['note'], maxsplit=1)  # nedeni söylendiyse ondan öğrenir
+        neden = neden[1].strip() if len(neden) > 1 and _RET_NEDENI.search(anlama.kucuk(neden[1])) else ''
+        yer_secimi.karar(db, {'id': ids[0], 'decision': 'reject', 'note': (neden or act['note'])[:1000], 'komut': not neden}, **arac)
         _yaz(db, act, 'geri', [_secenek(card, cikan=ids)])
         return f"“{card['etiket']}” paylaşımını reddettim; hiçbir yere gitmeyecek. İstersen “geri al” de."
     if op == 'çıkar' or op == 'yalnız':
@@ -437,7 +449,13 @@ def _uygula(db, act, arac):
             return _goster(db, act, card['id'], 'Gösterdiğimden beri değişti, son hâline bir daha bak.')
         return _onayla(db, act, arac)
     if op == 'zaman':
-        return _goster(db, act, card['id'], 'Yayın saatini sohbetten değiştiremiyorum; onu Bugün’deki karttan seçebilirsin.')
+        import yayin_vakti  # K2
+        when, ask, _ = yayin_vakti.oku(act['message'], card['title'])
+        if not when:
+            return _goster(db, act, card['id'], ask or 'Yayın saatini anlamadım; “yarın akşam 8’de” gibi söyle.')
+        db.executemany('UPDATE character_posts SET scheduled_for=? WHERE id=?', [
+            (when.astimezone(timezone.utc).isoformat(timespec='microseconds'), p['id']) for p in card['posts']])
+        return _goster(db, act, card['id'], 'Saatini not ettim.')
     return _goster(db, act, card['id'])  # 'göster' ve henüz gösterilmemiş karta "paylaş"
 
 

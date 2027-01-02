@@ -73,7 +73,7 @@ class PlatformAgenda(unittest.TestCase):
         platform_gundem.cycle(atolye.database, self.data, http_call=http([]), now=NOW)
         with atolye.database() as db:
             self.assertEqual(platform_gundem.basliklar(db, 'X', NOW), ['#Futbol', 'Deprem'])
-            self.assertEqual(platform_gundem.choose(db), (['YouTube', 'Instagram', 'TikTok', 'X'], []))
+            self.assertEqual(platform_gundem.choose(db), (['YouTube', 'Instagram', 'X'], []))  # TikTok bağlı değil (K4)
             self.assertEqual(platform_gundem.choose(db, 'X')[0][0], 'X')  # geldiği yer başta
 
     def test_platform_agenda_reaches_the_one_scan_once(self):
@@ -107,6 +107,7 @@ class PlatformAgenda(unittest.TestCase):
             db.execute("INSERT INTO research_routes(event,rooms,targets,work,platform,score,note,deep,state,tried,"
                        "created,updated) VALUES('e1','[\"Redaktör\"]','[\"paylasim\"]','','',8,'Söz alınabilir.',"
                        "'Yazı Atölyesi: Geçiş uzun sürecek.','derinlesti','',?,?)", (NOW.isoformat(), NOW.isoformat()))
+            social_accounts.save_account(db, self.data, provider='tiktok', account_id='7', label='@meczup', access_token='t', remember=True)  # K4: kart yalnız bağlı yere
             ev = {'event_key': 'ev:e1', 'title': 'Kuantum şifreleme tartışması', 'body': 'Uzmanlar tartışıyor.',
                   'url': 'https://example.org/k', 'published': ''}
             out = character_engine._deliver_route(

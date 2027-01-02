@@ -32,12 +32,10 @@ finally:fx.doCleanups()
   const first=chat.locator('.chat-launch.is-launched');await first.waitFor();
   assert.match(await first.textContent(),/Seçilen odalar: Görsel ve Kurgu \(kapak\)/);
   await chat.getByText(/Bu işe “Kapak” adını verdim; Eserler penceresinde görebilirsin\./).waitFor();
-  const nameField=first.getByRole('textbox',{name:'Eserin adı',exact:true});
-  assert.equal(await nameField.inputValue(),'Kapak');
-  const rename=first.getByRole('button',{name:'Adını değiştir',exact:true});
-  assert.ok((await rename.boundingBox()).height>=48);
-  await nameField.fill('Tecrit kapağı');await rename.click();
-  await chat.locator('.chat-launch-name').waitFor({state:'detached'});
+  // ADR-067: ad kutusu yok; ad sözle değişir, yeni iş açılmaz.
+  assert.equal(await chat.getByRole('textbox',{name:'Eserin adı',exact:true}).count(),0);
+  await input.fill('Bu eserin adını Tecrit kapağı yap');await input.press('Control+Enter');
+  await chat.getByText(/“Kapak” eserinin adı artık “Tecrit kapağı”\./).waitFor();
   assert.ok(await page.evaluate(async()=>(await api('/api/eserler')).works.some(w=>w.title==='Tecrit kapağı')));
   // Meczup yalnız gereken odaları seçer ve kim kimi bekler bilgisini yazar.
   await input.fill('Eşik Bölüm 2 için klip hazırla, açıklamasını da yaz');await input.press('Control+Enter');

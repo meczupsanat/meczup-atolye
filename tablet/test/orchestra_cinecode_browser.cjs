@@ -43,8 +43,7 @@ finally:fx.doCleanups()
   await page.getByText('Çalışma araçları',{exact:true}).click();
   assert.equal(await page.locator('#open-atlas').isVisible(),true);
   assert.equal(await page.locator('#open-routines').isVisible(),true);
-  assert.equal(await page.locator('#right-rail #open-formats').count(),0);  // Tur 6 (Ö4): dosya biçimleri Yönetim'in içinden açılır
-  assert.equal(await page.locator('.secondary-tools-menu #open-weekly').isVisible(),true);  // bakılan pencereler Ayarlar'dan buraya geldi
+  assert.equal(await page.locator('.secondary-tools-menu #open-opportunities').isVisible(),true);  // bakılan pencereler Ayarlar'dan buraya geldi
   const afterGraph=await page.locator('#room-graph').boundingBox();
   assert.ok(Math.abs(beforeGraph.y-afterGraph.y)<=1&&Math.abs(beforeGraph.height-afterGraph.height)<=1,JSON.stringify({beforeGraph,afterGraph}));
   await page.getByText('Çalışma araçları',{exact:true}).click();
@@ -135,7 +134,7 @@ finally:fx.doCleanups()
   await section.getByRole('button',{name:'Onayla ve görev aç',exact:true}).first().click();
   assert.equal((await decided).status(),200);
   const jobs=(await page.evaluate(work=>api(queryPath('/api/ekip',{work})),info.work)).jobs;
-  assert.ok(jobs.some(j=>j.title.startsWith('Trend önerisi:')));
+  assert.ok(jobs.filter(j=>j.title.includes('Trend önerisi:')).length===1);
 
   // 3. Painted-Frame + Cinecode 2.5D storyboard -> 2-frame approval -> deterministic HTML preview download
   await section.getByLabel('Bölümde düzenlenecek alan',{exact:true}).selectOption('cinecode');

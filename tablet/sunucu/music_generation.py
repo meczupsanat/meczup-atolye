@@ -11,6 +11,7 @@ import sqlite3
 import threading
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
 import company_ops
 import model_usage
@@ -91,6 +92,22 @@ def listing(db, root, work=None):
     rows = db.execute('SELECT id FROM music_requests WHERE work=? ORDER BY created DESC LIMIT 30', (work,)) if work else db.execute(
         "SELECT id FROM music_requests WHERE state!='Önizlendi' AND (state!='Tamamlandı' OR error!='') ORDER BY created DESC LIMIT 30")
     return [status(db, root, row['id']) for row in rows.fetchall()]
+
+
+def bildir(db, root):
+    """ADR-063: sonucu gelmeyen müzik isteğini Meczup sohbette söyler (istek başına bir kez, 0 token). Diske inmiş olan kendiliğinden kaydedilir."""
+    import chain_voice
+    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec='microseconds')
+    for row in db.execute("SELECT id,name,state,error,asset FROM music_requests WHERE state IN ('Belirsiz','Başlatılamadı') AND created>=?", (since,)).fetchall():
+        if (root / row['asset']).is_file():
+            continue
+        name = row['name'].removesuffix('.mp3')
+        if row['state'] == 'Belirsiz':
+            text = (f'“{name}” müziği gelmedi: {row["error"].rstrip(".")}. Kendim yeniden istemedim, ücreti yazılmış olabilir; '
+                    'yeniden istemeden önce Google hesabındaki kullanıma bak.')
+        else:
+            text = f'“{name}” müziğini başlatamadım: {row["error"].rstrip(".")}. Ücret yazılmadı.'
+        chain_voice.post(db, 'muzik:' + row['id'] + row['state'], text)
 
 
 def recover(database, root, identity):
@@ -239,6 +256,7 @@ def generate(database, root, data, key, secret):
             with database() as db:
                 db.execute('UPDATE music_requests SET state=?,error=? WHERE id=?',
                            ('Kayıt bekliyor' if target.is_file() else 'Belirsiz' if called else 'Başlatılamadı', str(exc)[:1000], identity))
+                bildir(db, root)
                 return status(db, root, identity)
         finally:
             temporary.unlink(missing_ok=True)

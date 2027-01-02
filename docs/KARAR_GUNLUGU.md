@@ -743,8 +743,395 @@ Kullanıcı dar pilotla sınırlı ilerlemek yerine ilk sürümden beri GitHub'a
 **Etkilenen GEL, PR, sürüm ve test:** 0.87-test.3; `test_t7_son_yedek.py`, `test_t1_sohbet_takilmasin.py`, `migrate_087.py`.
 **İlgili sonraki iş:** Kurulum ve cihaz kabulü.
 
+## ADR-060 — 2026-12-30 — Söylenecek somut bir şey yoksa model çağrılmaz
+Durum: kabul
+Kararı veren: sahip (“işe yaramayacak şey için kota dahi harcanmamalı”).
+Bağlam / sorun: İlgisiz haberler “Atölye’nin gelişimi” diye ayrılıyor, oda her birine uzun ve zorlama bir yorum yazıyordu.
+Karar: Gelişim hedefi, toplu okumada somut değişiklik cümlesi yoksa düşer. Yalnız gelişimle ilgili bulgu için oda çağrılmaz; o cümle kayıttır.
+Alternatifler ve nedenleri: Yalnız istemi sıkılaştırmak çağrıları ve uzun yazıları sürdürürdü.
+Risk ve bedeli: Model cümle yazmayı unutursa yararlı bir bulgu elenebilir; gelişim bulgusunda ikinci bir bakış ve ek kaynak yok.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.5; `test_t5b_gundem.py`, `test_l21_tek_tarama.py`.
+İlgili sonraki iş: Tablette elenen ve kalan bulgulara bakmak.
+
+## ADR-061 — 2026-12-30 — Dışarıdan geleni önce Python ayıklar
+Durum: kabul
+Kararı veren: sahip (30 Aralık 2026, 22:21).
+Bağlam / sorun: Seçilen her bulguya, kartta ya da öneride yeri olmasa da oda yorumu yazılıyordu. Bekletilen öneri araya 30 haber girince kayboluyor, işe yarayan haber 14 gün sonra bulunmuyor, sahibin kararlarından yalnız modelin istemi yararlanıyordu.
+Karar:
+1. Kartta, öneride ya da bir işte yeri olmayan bulguya model çağrılmaz. Öneri sırasını korur; gündem haberi sonradan paylaşılmaz. Finans aynen sürer.
+2. Seçilen bulgu ve Esin Atlası kasada kalıcıdır; eskiyen "yeniden doğrulanmalı" diye gelir.
+3. Kesin olanı (aynı olay, bayat haber, ara sürüm notu, ne olduğu bulunamayan etiket) Python eler; emin olmadığını elemez.
+4. Python sahibin kararlarını yerelde sayar ve örneğe benzerliğe bakar. Emin olduğuna model sorulmaz, kalanı toplu sorulur. Elenenlerin beşte biri yine modele gider: hiçbir alan toptan kapanmaz.
+5. İş dışarıda adıyla değil konusuyla aranır, açık arşivler de sıradadır. Metni korunan eserden dışarı söz çıkmaz.
+Alternatifler ve nedenleri: Konu listesiyle elemek Meczup'u bir alana kapatırdı. Hazır bir sınıflandırıcı modeli tablette ağırdır ve sahibin kararını bilmez.
+Risk ve bedeli: Gündem haberi en çok bir saat geç sorulur. Benzerlik kelimeye bakar: aynı konuyu bambaşka sözlerle anlatan haber yine modele gider. Sahip karar verdikçe çağrının ne kadar azalacağı ancak tablette görülür.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_ayiklama_*.py`, `bir_gun.py`. L20'nin sürüm izlemesi daraldı: yalnız büyük sürümler modele gider.
+İlgili sonraki iş: Tablette bir günlük çağrıya ve elenenlere bakmak.
+
+## ADR-062 — 2026-12-31 — Onaylanan paylaşım geri alınır; kart yalnız yayımlanabilecek yere hazırlanır
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 02:29; dokuz kritiğin listesi önünde).
+Bağlam / sorun: Sahip onayladığı paylaşımı takvimde ne düzeltebildi ne geri alabildi, tek yol iptaldi. Tek kart, bağlı olmayan üç platform için üç elle yayın kaydı açıyordu.
+Karar:
+1. Takvimdeki "İptal et" onaylanmış paylaşımda "Onayı geri al"dır: gönderi takvimden düşer, metniyle onaya döner. Sohbetteki "geri al / iptal et" aynı kapıdan geçer (`takvim_sohbet.geri_cek`). Metni değişen paylaşım yeniden onay ister; yalnız saati değişen istemez.
+2. Meczup'un kartı, Atölye'nin kendisinin yayımlayabileceği yerlere hazırlanır; öyle bir yer yoksa bağlı olanlara, hiç hesap yoksa hepsine. "Paylaş" denen işte bağlı olmayan yer nedeniyle atlanır; sahip adını söylerse elle paylaşmak üzere hazırlanır. ADR-041'in aday listesini daraltır.
+3. Modelin göremediği hiçbir şey görülmüş gibi yapılmaz: eklenen görsel modele gider, metni korunan eserinki gitmez.
+Risk ve bedeli: Tablette kartın videosu yapılamadığından Instagram'a kart çıkmaz; sahip isterse adıyla söyler. Görselli söz Gemini'nin ücretsiz katmanında bir çağrıdır; o katmanın içeriği eğitimde kullanılabilir.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_takvim_sohbet`, `test_kart_yeri`, `test_paylasim_sozu`, `test_sohbet_gorseli`, `test_yayin_haberi`.
+İlgili sonraki iş: Tablette gerçek hesapla bir paylaşımı geri almak ve yayımlamak.
+
+## ADR-063 — 2026-12-31 — Yönetim ekranı kalktı
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 14:26: "Kaldır"). Kaldırılması önerilen ekranlar tek tek sorulur; bu birincisi.
+Bağlam / sorun: Yönetim, Eserler'in, Yayın takvimi'nin, Bugün'ün ve Gelişim'in tekrarıydı.
+Karar: Ekran ve düğmesi kalktı. Yalnız orada duranlar taşındı: kanalın son 28 günü ve Kabul sihirbazı bölümü (rapor, hata taslakları, baştan başla) Gelişim'e; sonucu gelmeyen müzik isteğinin uyarısı Meczup'un sohbetine (`music_generation.bildir`). Dosya biçimleri sayfası ve içindeki isteğe bağlı kullanım ölçümü tamamen kalktı. Kayıt silinmedi. `/api/yonetim` ve `/api/yetenekler` uçları kalktı; model bütçesi `/api/model-kullanimi`nden okunur.
+Risk ve bedeli: Eser başına gider toplamı tek listede görünmez, eserin Muhasebe bölümünde durur.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `t6_ayarlar_browser.cjs`, `test_generation_safety`.
+İlgili sonraki iş: ADR-064.
+
+## ADR-064 — 2026-12-31 — Haftalık plan ekranı kalktı
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 15:19: "Kaldır").
+Bağlam / sorun: Pencere, Bugün'deki tarihli işlerin adını ve gününü yeniden diziyordu; saat, platform ve metin yoktu, satırına dokunulamıyordu.
+Karar: Pencere ve düğmesi kalktı, bir şey taşınmadı. Paylaşımlar Yayın takvimi'nin haftalık tablosunda, tarihli öteki işler Bugün'dedir. Rutinler'deki "Haftalık iş yükü" ayrı bir rutindir, ona dokunulmadı.
+Risk ve bedeli: Yok; bilgi iki yerde de duruyor.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `t6_ayarlar_browser.cjs`, `test_l12_sabit_metin`.
+İlgili sonraki iş: ADR-065.
+
+## ADR-065 — 2026-12-31 — Gündem ve Fırsatlar penceresi kalktı, son günü Meczup söylüyor
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026: "YAP").
+Bağlam / sorun: Pencere yalnız Fırsat takibi'ne götüren bir ara duraktı. Son gün hatırlatması Rutinler'e bağlıydı; Rutinler kapalıyken hiç çalışmıyordu. Haberden yakalanan fırsat tarihsiz kaydediliyordu, yani Rutinler açıkken de hatırlatılamazdı.
+Karar:
+1. Pencere kalktı. Düğmenin adı "Fırsatlar"; doğrudan Fırsat takibi'ni açar. Fırsat kayıtlarına dokunulmadı.
+2. `opportunities.hatirlat` 7, 3, 1 gün kala ve son gün, 08–22 arasında, Meczup sohbetinde tek bildirim yazar. Her eşik bir kez söylenir (`firsat_haberi`). Rutinler'e bağlı değildir. `studio_automation` içindeki eski hatırlatma kalktı.
+3. Haberde son başvuru günü açıkça yazıyorsa `opportunities.son_gun` onu kaydeder; tarih yoksa, geçmişse ya da iki ayrı tarih varsa boş bırakır. Haberden okunan tarihte Meczup "Başvurmadan önce tarihi kaynağından doğrula." der.
+4. Süresi geçen kayıt silinmez; listenin altına iner ve "Süresi geçti" yazar.
+Risk ve bedeli: Tarihi haberde yazmayan fırsat hatırlatılamaz.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_firsat_hatirlatma`, `test_anti_hallucination_and_handoff`, `test_l12_sabit_metin`, `t6_ayarlar_browser.cjs`. Yerelde bütün Python ve 78 ekran denemesi koştu. `test_gel025` sabit tarihi bugün 30 günü doldurduğu için düştü (bu işle ilgisiz), tarih bugüne bağlandı. Gerçek haber, tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: ADR-066.
+
+## ADR-066 — 2026-12-31 — Bugün'ün özeti sayaç göstermez
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 16:10: "yap").
+Bağlam / sorun: Özet en çok altı satırdır. Dokunuş, teslim, harcama ve model çağrısı sayaçları iş çıkarmadan yer kaplıyordu; denemede "ücretsiz anahtarın projesinde faturalama açık" uyarısını ekrandan dışarı ittiler.
+Karar:
+1. Dokunuş, teslim ve model çağrısı satırları kalktı. Dokunuş kaydı haftalık otomasyon önerileri için sürer; model çağrısı sayısı Gelişim'dedir.
+2. Harcama satırı yalnız aylık bütçenin %80'i geçilince yazar. Tutar her zaman Ayarlar → Kurallar ve kurulum'dadır.
+3. "Bugün sakin" cümlesini `desk_overview.sakin` belirler: bekleyen, yürüyen iş ya da oda kartı varken yazılmaz (masa ve telefon). Eskiden sayaçlar gizliyordu; kaldırınca onay beklerken "sakin" diyecekti.
+4. Özetin söyleyeceği yoksa kutusu çizilmez; Onay bekliyor bölümü üste çıkar.
+Risk ve bedeli: Günlük dokunuş sayısı artık hiçbir ekranda yok.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bugun_ozeti` (yeni), `test_m4_dokunus_dongusu`, `test_m2c_ogrenme_inisi`, `m4`, `m2c`, `haber_listesi` ve `yazi_ve_takvim` ekran denemeleri. Yerelde ilgili 42 Python dosyası ve 78 ekran denemesi geçti; bütün Python takımı ve GitHub takımı bu uçta koşturulmadı.
+İlgili sonraki iş: ADR-067.
+
+## ADR-067 — 2026-12-31 — Eser adı kutusu kalktı, ad sözle değişir
+Durum: kabul (yol haritası 8'in "ad satırdan tek dokunuşla değişir" bölümünün yerine geçer)
+Kararı veren: sahip (31 Aralık 2026, 17:03: "yap").
+Bağlam / sorun: Atölye'nin ad verdiği her işin altında yazı kutusu ve "Adını değiştir" düğmesi duruyordu. "Bu eserin adını … yap" sözü ise adı değiştirmiyor, yeni iş açıyor ya da yazıyı düzeltmeye kalkıyordu.
+Karar:
+1. Kutu, düğme ve `chat_rename` ucu kalktı. Eserler'deki düzenleme duruyor.
+2. `eser_adi` sözü modelsiz okur: adıyla anılan ya da konuşulan eserin adı değişir; hangisi belli değilse Meczup sorar. Kalıba uymayan sözü model anlayabilsin diye gizli kayıt satırına "eser adı" türü eklendi.
+3. "geri al" eski ada döner. Ad sonradan bir daha değiştiyse dokunmaz, söyler.
+4. Metnin içindeki ad ("kahramanın adı Ali olsun", "şarkının adını … yap") ve tarif ("daha kısa yap") eserin adı sayılmaz.
+5. Eser planla birlikte açıldığı için, plan sürerken söylenen ad saklanır ve eser o adla açılır.
+Risk ve bedeli: "şarkının adını … yap" modele kalır; gerçek Gemini'yle denenmedi.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_eser_adi` (yeni), `test_s12_tasarim`, `test_l6_eser_yapismasi`, `s25a_oda_secimi` ve `duran_is` ekran denemeleri. Yerelde bütün Python ve 78 ekran denemesi geçti; tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: ADR-068.
+
+## ADR-068 — 2026-12-31 — Takılan iş kendisi sürer; ücretli model yokken beklenmez
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 18:04 ve 18:06: "Ücretli model bağlı değilse orayı zorlamasın, beklemesin. Ücretsiz ile çalışsın"; "düzeni bozmayalım").
+Bağlam / sorun: Tablette araştırma işi durdu, sahibe elle teslim formu ve "Engeli giderdim" düğmesi kaldı.
+Karar:
+1. Onaylanan öneri tek iş açar (`oneri_baslat`); masa, telefon ve bölüm panelinde aynı. İş başlayamazsa öneri yeniden karar bekler. Eskiden kalan el değmemiş kopyalar açılışta "Geri alındı" olur, silinmez (`source_research.kopyalari_kapat`).
+2. Çıktı sınırına takılan iş cevabı 32.768 token sınırıyla bir kez kendiliğinden yeniden istenir; ücretsiz modelde 0 $, ücretlide bütçe içinde. Bütçe yetmezse ilk neden söylenir. Sohbet ve plan kendi sınırlarını korur.
+3. "Yeniden dene" ve kendiliğinden deneme, "pending" kalmış adımın belirsiz istek kaydını da temizler; ilk deneme boşa gitmez.
+4. Ücretli anahtar yokken Pro ve Danışman hiçbir yoldan istenmez, ücretsiz karşılığı kullanılır (`ucretsiz_karsilik`). Ücretli düzen duruyor; anahtar bağlanınca kendiliğinden geri gelir. Kitap metni kuralı değişmedi: ücretsiz modele gitmez, o iş bekler.
+5. Oda ekranında haber başlıkları ("Son bulgular") yok; duran iş oda ve ajan kartında "Durdu" yazar.
+6. "Çalışmanın durumu": iş, durduğu yer, biten adım sayısı, neden, "Yeniden dene", "İptal et". Bilgisayar istasyonu, onay ve düzeltme yolları duruyor; "Duraklat" kalktı.
+7. Alttaki Meczup kutusu taşan yazıyı kendisi keser. Tabletteki taşma burada üretilemedi; tablette görülecek.
+Risk ve bedeli: Kesilen her cevap bir ek ücretsiz istek harcar.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_oneri_tek_is` (yeni), `test_t2_yarim_metin`, `test_m1_hydrogen_hata`, `test_l20_oda`, `t8_tablet_ekrani` ekran denemesi. Yerelde bütün Python ve 78 ekran denemesi koştu; eski davranışı bekleyen iki Python, üç ekran denemesi uyarlanıp yeniden geçti. Gerçek Gemini, tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: ADR-069.
+
+## ADR-069 — 2026-12-31 — Kota beklemesi, açık oda sohbeti ve değişmeyen düzeltme
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 19:03: "Yap").
+Bağlam / sorun: İncelemenin orta bulguları 3, 4, 5.
+Karar:
+1. Kota ya da model kapalıyken verilen işte Meczup bunu söyler (`model_hali.bekleme`); iş satırı saklanan "birazdan başlar" yerine o anki durumu gösterir.
+2. Kotada bekleyen plan ve iş 1, 3, sonra 10 dakikada bir denenir; bir model cevap verince sırasını beklemeden sürer (`uyandir`, `model_geldi`). Günlük kota yenilenene kadar, 26 saat, vazgeçilmez. Öteki nedenlerde M26 aralıkları (10–160 dakika, 5 kez) değişmedi.
+3. Açık oda sohbeti değişiklikte kendisi yenilenir. Sahip yazarken, seçerken ya da önizlerken beklenir, taslağı durur.
+4. Düzeltme turunun yazısı öncekiyle aynıysa sonuç diye sunulmaz; Meczup değişmediğini söyler ve neresinin değişeceğini sorar (`chain_keeper.degismedi`). Dosyalı ya da seçimli sonuçta bu denetim yapılmaz.
+Risk ve bedeli: Kota doluyken on dakikada bir geri çevrilen istek; ücret doğurmaz.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bekletmeyen` ve `oda_sonucu` ekran denemesi (yeni). Yerelde bütün Python ve 79 ekran denemesi koştu; ekranda düşen üçü (ikisi bu işten, biri zamanlama) düzeltilip ya da yeniden koşulup geçti. Gerçek Gemini, tablet ve GitHub takımı denenmedi.
+İlgili sonraki iş: ADR-070.
+
+## ADR-070 — 2026-12-31 — Kısa kaynak adı ve kalan orta bulgular
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 20:04: "Ayrıca kaynaklarda komple url yazmasını da engelleyelim, çok fazla yer kaplıyor"; önerilen altı işle birlikte).
+Bağlam / sorun: Haber kaynağının adresi ekranda satırlarca yer kaplıyordu. İncelemenin orta bulguları 1, 7, 9, 10, 12, 13 açıktı.
+Karar:
+1. Ekrandaki metinde 48 harften uzun adres, sitenin adını taşıyan bağlantı olur (`adresliYaz`; Google Haberler adresi "Google Haberler"). Kayıtta, modele giden istemde ve düzenleme kutusunda tam adres durur. Kısa adresler olduğu gibi yazılır.
+2. Bugün'de onay bekleyenler, Meczup'un özetinden ve piyasa kartından önce gelir.
+3. Ayarlar ve Bugün açılınca açık oda sohbetinin üstüne çıkar.
+4. "Şifre" yalnız sahibin kendi şifresinden söz edilince hesap ayarı sayılır.
+5. Sonuç mesajı işin adını taşır; karar verilmiş işin raporunda "Sıradaki adım" ve "Karar" satırları gösterilmez.
+6. Meczup'un hâlini anlatan sözü (kota, bekleme, "başlıyorum") işe çevrilemez.
+7. Ne yapılacağı söylenmeyen söz ("yarın yapalım") iş sorusu açmaz. Sahip sorudan sonra başka söz söylediyse soru onaydan düşer, sohbette durur; arkadan gelen söz de bir iş istediyse ikisi de bekler.
+Açık kalan: 13. bulgunun iki küçük parçası (iş satırında açılmayan odaların sayılması, cevaptaki "Sonraki tur önerisi" satırı).
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_orta_kalanlar` ve `kaynak_adresi` ekran denemesi (yeni). Tam Python ve ekran takımı yerelde koştu; düşen dört dosya (eski beklenti, art arda iki iş isteği, zamanlama) düzeltilip ya da yeniden koşulup geçti. Son düzeltmeden sonra yalnız ilgili dosyalar koştu.
+İlgili sonraki iş: GitHub tam takımı ve kurulum kararı (sahibin).
+
 ## Yeni karar şablonu
 ```md
+
+## ADR-071 — 2026-12-31 — Etiketi doğru anlamak ve neden konuşulduğuna bakmak
+
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 20:08–22:08).
+
+Bağlam / sorun: "#Susuzyaz" dizinin etiketiydi, Meczup kuraklık diye içerik hazırladı. Erzurum kazası için yazılan "başımız sağ olsun" 6 Şubat'a bağlandı (kartın kaydı görülmedi). Kod etiketin dört harften kısa sözünü atıyor, haberin gününe bakmıyordu.
+
+Karar:
+
+1. Etiket bütün sözleriyle aranır, bitişik yazılmış olsa da. Yalnız son üç günün haberi sayılır. İlk aramada uyan yoksa ötekine bakılır.
+2. Haberler ayrı olaylardan söz ediyorsa Meczup hangi olay için konuştuğunu açıkça söyler; belli değilse susar.
+3. Süzerken neden konuşulduğuna bakar. Dizinin, kanalın kendi tanıtımı ilgisini çekmez; gündemi meşgul eden gündelik konu hayata bağlanabiliyorsa çeker. Konu yasağı yoktur.
+4. Bilim ve teknikte bir sorun anlatılıyorsa çaresi için yapılanlar da aranır (tek açık arama, 0 token).
+5. Sahibin düzelttiği gerçek örnekler gündem isteminde durur (`karakter.ORNEKLER`). Hesap sorup sormayacağını olay belirler; bunun için kural konmadı.
+
+Açık kalan: gerçek modelin bu örneklerle nasıl yazdığı ve bitişik, küçük harfli etiketin gerçek aramada ne bulduğu denenmedi. K12 (bildirilen hatanın GitHub'a gitmesi) sahibin kararını bekliyor.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_etiket_anlama` (yeni). Tam Python takımı yerelde geçti; ekran kodu değişmediği için ekran takımı yeniden koşturulmadı.
+İlgili sonraki iş: gerçek Gemini'yle deneme, K12.
+
+## ADR-072 — 2026-12-31 — Sahibin bildirdiği hata GitHub'a kendiliğinden gider
+
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 22:37: "gitsin").
+
+Bağlam / sorun: Sohbette bildirilen hata yalnız Atölye'nin kaydında kalıyordu; GitHub'a ancak kayıttaki düğmeyle gidiyordu ve Meczup bunu söylemiyordu (K12).
+
+Karar:
+
+1. Sahibin sohbette bildirdiği hata bir dakika bekler ("geri al" payı), sonra GitHub Issues'a gider. Kendi işçisi vardır (`bildirim_worker`).
+2. Meczup gittiğini iş numarası ve adresiyle, gitmediyse nedenini bir kez söyler. Gidemeyen on dakikada bir yeniden denenir. Cevabı okunamayan gönderim yinelenmez.
+3. Bildirimde sahibin tırnak içindeki sözü kalır (hatayı o anlatır); anahtar, e-posta ve uzun sayı ayıklanır.
+4. Atölye'nin kendi yakaladığı hatalar ve sonraki tur fikirleri eskisi gibi sahibin dokunuşuyla gider.
+
+Not: Sahip depoyu gizli yapacak. Gizli depoda sürüm denetimi için belirtece Actions ve Contents okuma izni de gerekir.
+
+Açık kalan: gerçek GitHub'a gönderim denenmedi.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_hata_bildirimi` (yeni). Tam Python ve 80 ekran denemesi yerelde geçti.
+İlgili sonraki iş: gerçek Gemini'yle deneme.
+
+## ADR-073 — 2026-12-31 — İş satırı ve cevap sadeleşir
+
+Durum: kabul
+Kararı veren: sahip (31 Aralık 2026, 23:17: "yap").
+
+Bağlam / sorun: 13. bulgudan kalan iki parça. İş satırı açılmayan odaları nedenleriyle sayıyordu; modelin "Sonraki tur önerisi:" satırı sahibe giden cevabın içinde duruyordu.
+
+Karar:
+
+1. İş satırı yalnız açılan odaları ve bekleme sırasını yazar. Açılmayanlar ve nedenleri planın kaydında durur.
+2. İşaretli öneri kutuya düşer, cevaptan çıkar. Cevabın kendisi öneriyse (sahip bunu sormuştur) öneri kalır, yalnız işareti düşer.
+
+Açık kalan: cevap akarken satır bir an görünebilir, cevap bitince kalkar.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_s20_s21_scope_and_errors`, `test_m2b_meczup_sureci`, `test_m3_sahibin_yolu`.
+İlgili sonraki iş: GitHub tam takımı, sahibin onayıyla `main`.
+
+## ADR-074 — 2027-01-01 — Meczup verdiği sözü tutar
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027, 00:32: "Bir yıl başı mesajı paylaşamadım"; "yap" onayının süren işi).
+
+Bağlam / sorun: Meczup "odalara vereyim mi?" diye soruyor, "ver" cevabına "veriyorum" diyor ama iş açılmıyordu. Soruyu model kendi cümlesiyle sorunca Atölye onu bir teklif olarak görmüyordu; onay sözü de yalnız "evet, olur, başlat" idi. "… odalarına ver" emir sayılmıyordu. Sinirle söylenen "Aç lan artık" kendisi iş oldu. Güncel dalda denenen bütün sözlerde aynen üretildi.
+
+Karar:
+
+1. Meczup'un son cevabı iş teklifiyle bitiyorsa ("vereyim mi", "açmamı ister misin") sahibin onay sözü işi doğrudan açar (`meczup_intent.teklifim`, 0 token). İşin adı teklifin kendisidir, sahibin onay sözü değil; konuşma tarife eklenir.
+2. Onay, bütün sözleri onaydan ibaret kısa sözdür; "neden hâlâ başlatmadın" da başla demektir. Koşullu söz ("ver ama…") onay değildir. Paylaşma ve silme teklifleri bu yola girmez.
+3. "… odalarına ver" emirdir. Adı söylenen eser serbest sohbette de bulunur.
+4. Model, açılmamış işi açılmış gibi söylerse söz sahibe gitmez: "Daha başlatmadım. Bunu iş olarak başlatayım mı?" (`bos_vaat`).
+
+Açık kalan: gerçek Gemini'nin başka biçimde kurduğu vaat cümlesi kaçabilir.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar` (yeni).
+İlgili sonraki iş: sahibin onayıyla `main`.
+
+## ADR-075 — 2027-01-01 — Model bağlıyken ne istendiğine Meczup karar verir, işi kendisi başlatır
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027: "bunlar kalıp değil mi, Meczup'un hele ki model bağlıyken zaten anlaması gerekmez mi"; "ver tabi … şablon yok"; "kalıp yok").
+
+Bağlam / sorun: ADR-074 sahibin onayını kelime listesiyle tanıyordu. Listede olmayan söz ("o dediğini işte") iş açmıyor, listeye benzeyen söz ("ver bakalım şimdi bir mola") gereksiz eser açıyordu; ikincisi denemede aynen görüldü.
+
+Karar:
+
+1. Model bağlıyken Meczup konuşmanın bütününe bakar ve kararını cevabının sonundaki gizli satırla verir (`⟦yap|iş|…⟧`, `düzelt`, `bitti`, `paylaş`, `sil`; `anlama.ELLER`, `eller_oku`). Atölye satırı uygular (`elinden_geleni_yap`), ekranda yalnız Meczup'un kendi cümlesi kalır. Satır çok satırlı ya da yarıda kesilmiş olsa da ekranda görünmez; yarıda kesilmiş düzeltme uygulanmaz. Modele eserlerin adları ve eldeki işler numarasıyla verilir. Ayrı bir niyet çağrısı yoktur.
+2. Yeni iş, düzeltme ve kapatma sorulmadan yapılır; yeni iş "geri al" ile kapanır. Paylaşma ve silme satırı hiçbir zaman kendiliğinden uygulanmaz, sahibe sorulur.
+3. Emin değilse kendi cümlesiyle tek soru sorar; "İş olarak başlatayım mı?" ve "Hangisini?" kalıpları bu yolda çıkmaz.
+4. Model satırı unutup "odalara veriyorum" derse iş gerçekten açılır. ADR-074, 4. maddenin yerine geçer.
+5. Oda ve ajan sohbetinde de aynıdır.
+6. Kelime kuralları yalnız yedektir: model kapalı, kota dolu, ya da sahip "önce sor" ayarını açmışsa. Kuralda kalanlar: bekleyen sonuca açıkça söylenen "düzelt", "paylaş", "sil"; kayıt ve durum komutları; aynı işin tekrarı; "bunu görev olarak al".
+
+Risk ve bedeli: açık emir de artık bir model cevabını bekler (eskiden kuralla hemen başlıyordu). Ücretsiz modelin gizli satırı ne kadar düzenli yazdığı tablette görülecek.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar`, `test_a1_ne_isteniyor`, `test_a13_emir`. Yedekteki kelime kurallarını sınayan eski denemeler `Atolye(kural=True)` ile koşar.
+İlgili sonraki iş: sahibin onayıyla `main`.
+
+## ADR-076 — 2027-01-01 — Kayıtta duran cevap modeli beklemez
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027: "model yoksa atölye hiçbir işe yaramayacak mı?"; "bu hataları düzelt").
+
+Bağlam / sorun: Model kapatılıp denendi. Yalnız "göster" ve "ne bekliyor?" cevabı kayıtta olduğu hâlde modeli bekliyordu; "… yazısını onayla" hiç tanınmıyordu; model istemeyen kapak çizimine de "kota açılınca başlarım" deniyordu (iş aslında başlamıştı).
+
+Karar:
+
+1. Model kapalıyken yalnız "göster / getir / oku" son gelen sonucu kayıttan gösterir; "ne bekliyor?" bekleyenleri sayar. Oda sohbetinde de aynıdır (`anlama.kisa_goster`).
+2. "onayla" bekleyen sonucun onayıdır; "onaylama" değildir.
+3. Model istemeyen iş (Ressam'ın çizimi, odanın kendi kaydı) kota doluyken "başlıyorum" der.
+4. Model bağlıyken Meczup metni `⟦yap|göster|no|⟧` ile kayıttan getirtir; kendisi yazmaz.
+
+Doğrulanan: "Eşik"e verilen yazı işi ücretsiz modelle yalnız planlanır, yazımı durur; eserdeki dizeler denemede ücretsiz modele gitmedi. Eserde hiç dize yokken de durur (Ses ve Yankı serisinden sayıldığı için); koruma gevşetilmedi.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_soz_tutar`.
+İlgili sonraki iş: sahibin onayıyla `main`.
+
+## ADR-077 — 2027-01-01 — İş söylenen esere gider; kota haberi işle ilgisiz kayıt dizmez
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027, 15:16–15:18 tablet görüntüleri, 0.87-test.3; "bunlara da bak").
+
+Bağlam / sorun: "Merhaba eseri için … odalarına ver" denen iş, kayıtta "Merhaba" olmadığı için az önce konuşulan başka esere bağlandı; yazar sahipten iki konunun ilişkisini sordu. Aynı kusur ADR-075'in kodunda da üretildi. Kota haberi "Merhaba" adlı filmleri, platform gündemini ve bağlı hesapları dizdi, iki kez geldi. Sahibin "… emin misin?" sorusu ders sayılmıştı.
+
+Karar:
+
+1. Sahibin ya da modelin söylediği ad kayıtta yoksa iş o adla yeni esere açılır; konuşulan esere bağlanmaz. Model yeni iş için "yeni" yazar.
+2. Yeni eserin adı talimatın tamamı değil, söylenen addır ("Merhaba eseri için …" → Merhaba). Uzun ad kelimenin ortasından kesilmez.
+3. Eserin ve odaların adı konu sayılmaz; açık kaynakta aranmaz.
+4. Kota haberinde platform gündemi ve hesap listesi yoktur; aynı talimat için haber bir kez gelir.
+5. Soru ders değildir; daha önce deftere girmiş sorular da okunmaz. Kayıt silinmez. "Daha kısa yazar mısın?" istektir, derstir.
+6. İş satırında model adları ve anahtar ayrıntısı yerine neden yazar: "Ücretsiz kota doluydu".
+
+Önceki kararlarla bu dalda kapanmış olanlar: 429'da beş denemede vazgeçme (ADR-069), odadaki "Son bulgular", alttaki kutunun taşması, aynı onaydan kalan "Açık" kayıt (ADR-068).
+Karar bekleyen: aynı gün aynı konuda (ör. aynı gündem etiketinin iki hâli) iki ayrı paylaşım kartı açılabiliyor.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_tablet_0101`, `test_duran_is_haberi`.
+İlgili sonraki iş: sahibin onayıyla `main`.
+
+## ADR-078 — 2027-01-01 — Biçimi de Meczup seçer; anket gerçek anket, Instagram'a görsel ve hikâye
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027: "ajanlar kendi platformlarının gündemine göre içerik önerecekti ve bu bazen oylama, etkinlik vs de olabilir"; "evet tabi yapalım").
+
+Bağlam / sorun: 16 Aralık kararının yarısı yapılmıştı. Yer ve söz Meczup'undu, biçim hep listedeki ilk biçimdi: X'te düz söz. Anket hiç seçilmiyor, elle yazılsa düz yazı gidiyordu. Instagram tablette (FFmpeg yok) aday bile değildi; kart görseli yalnız indiriliyordu. Meta izinleri belirteç cevabında yazmadığı için hiç kaydedilmiyordu; Facebook Sayfası gönderisi de bu yüzden hiç açılmıyordu.
+
+Karar:
+
+1. Meczup her platform için biçimi de seçer: düz söz, anket, etkinlik; Instagram'da görselli gönderi, hikâye, soru kutusu. Sıra, oran ve şablon yoktur; seçim okunamazsa düz söz kalır (`bicim.py`).
+2. X ve Threads'te anket gerçek anket olarak gider (2–4 seçenek, en çok 25 harf, bir gün). Metin yeniden yazılırsa seçenekler düşmez.
+3. Instagram, Sayfası ve `pages_manage_posts` izni olan bağlantıda yeniden adaydır. Görsel, yayımlanmamış geçici Sayfa fotoğrafı olarak yüklenir, Instagram onu oradan alır.
+4. Soru kutusu çıkartması dışarıdan eklenemez: görsel hazırlanır, sahip elle paylaşır. Kart bunu söyler.
+5. Etkinlik, güven açık olsa da sahibe sorulur; sahibin adına çağrıdır. Gün ve saat sözü verilmez.
+6. Instagram görselinde yalnız söz ve "Meczup" imzası vardır; "günlük not", platform adı yazmaz. Sahip onaylarken sözü düzeltirse görsel de yeniden çizilir.
+7. Görsel, Atölye ekranı açıkken çizilir. Çizilmediyse yayın iki dakika arayla, en çok altı saat bekler; sonra nedeni yazılır.
+8. Meta'nın verdiği izinler `me/permissions`'tan okunur; eski bağlantı için sahip yeniden bağlamadan tamamlanır. İzin verilmemişse Instagram aday olmaz.
+
+Risk ve bedeli: Gerçek Meta, X ve Threads ile denenmedi; gövdeler resmî belgelere göre yazıldı ve taklitle doğrulandı. Gerçek modelin ne sıklıkta anket ya da etkinlik seçeceği bilinmiyor.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_bicim`, `test_c8_cizim`, `test_t4_meta_bagla`.
+İlgili sonraki iş: "yapıldı" denen eski kararların çalıştırılarak denetlenmesi.
+
+## ADR-079 — 2027-01-01 — Meczup kendiliğinden çalışan işlerin hâlini bilir; yorum okuma sessiz kalmaz
+
+Durum: kabul (30 Aralık'taki "ondan habersiz kuş uçmamalı" kararının eksik kalan yarısı)
+Kararı veren: sahip (30 Aralık 2026); 1 Ocak'taki "yapılmış işler bile eksik çıkıyor" sözüyle yapılan [denetimde](incelemeler/2027-01-01-karar-denetimi.md) bulundu.
+
+Bağlam / sorun: Ekranlar kalktıkça (ADR-063–066) kayıt yalnız Meczup'tan sorulur oldu; ama gece yedeği, sürüm, yorumlar, platform gündemi, tarama, güven ve telefon onun isteminde yoktu. Yetenek satırı ADR-039'dan beri yanlıştı ("X → Threads aynı onayla"). Yorumlar her hesapta dakikada bir okunuyordu (Instagram'da turda altı çağrı); okunamayınca hiçbir yerde yazmıyordu. "Instagram'da paylaş" denen yazı, görseli Atölye çizebildiği hâlde geri çevriliyordu.
+
+Karar:
+
+1. Meczup'un isteminde `atölyenin_hâli` durur: yedi konu, her biri tek satır (`atolye_bilgisi.atolyenin_hali`). Model yokken aynı satır doğrudan cevaptır.
+2. Paylaşım yeteneği bağlantının o anki hâlinden yazılır; elle yazılmış eski cümle kalktı.
+3. Yorumlar 15 dakikada bir, X'te saatte bir okunur (X okumayı ücretlendirir). Onaylanmış yanıt beklemez.
+4. Üst üste üç kez izin, plan ya da sınır yüzünden okunamazsa Meczup nedenini bir kez söyler. Ağ yokluğu sayılmaz.
+5. Sahibin "Instagram'da paylaş" dediği yazının görselini Atölye çizer: üstüne ilk cümleler, açıklamaya metnin tamamı gider.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_ne_olup_bittigi`, `test_bicim`.
+İlgili sonraki iş: sahibin onayıyla `main`.
+
+## ADR-080 — 2027-01-01 — Ücretsiz modele kitabın az bir payı gider; aynı konu tek karttır
+
+Durum: kabul (ADR-030 ve SON_HAL 6e'deki "kitap metni ücretsiz modele gitmez" kuralını değiştirir)
+Kararı veren: sahip (1 Ocak 2027, 21.54: "eserlerimin tamamı çıkmadığı sürece sorun yok, örn. %20–30'u çıkarabilir ya da ihtiyaca yönelik bir özeti, anlattığı şey, üslubu"; aynı konu için "önerine katılıyorum").
+
+Bağlam / sorun: Eşik ve serinin bütün yazı işleri ücretli modeli bekliyordu; içinde dize olmayan tanıtım yazısı da. Aynı gündemin iki etiketi iki ayrı kart açıyordu.
+
+Karar:
+
+1. Art arda her beş dizeden biri açıktır. Hangisi olduğu dizelerden belirlenir: kaç çağrı yapılırsa yapılsın aynı dizeler gider, toplam büyümez. Sürümler arasında bir yerde kapalı olan dize kapalıdır.
+2. Kalan yerlere `[…]` yazılır; model eksik dizeyi tamamlamaz. Metnin tamamını isteyen iş (düzelti, çeviri, altyazı) "TAM METİN GEREK" der ve ücretli ya da yerel modeli bekler. Bölüm çevirisi ve seslendirme modele sorulmadan bekler.
+3. Ücretli anahtar varsa düzen değişmez. Kitaptan mı bilinmeyen dosya yine sorulur. Kamuya çıkan dize sınırı değişmez.
+4. Sohbete kitap şiiri yapıştırılırsa Meczup konuşur, ama tamamını görmediğini söyler.
+5. Gündem yazılırken son üç günün kartları Meczup'un önündedir. Aynı konuysa bekleyen kartı yeni bilgiyle baştan yazar; yeni sözü olmayan platformun metni kalır. Onaylanmış konuda ikinci kart açılmaz. Aynı konu olup olmadığına model karar verir. Eski kart `birlesti` olur, ret sayılmaz.
+
+Risk ve bedeli: Kitabın başka dile çevrilmiş dizesi tanınmaz. Ücretsiz Gemini'nin "TAM METİN GEREK" demeyi ve aynı konuyu ne kadar iyi tanıdığı gerçek modelle denenmedi.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_a9_kitap_korumasi`, `test_yer_secimi`, `test_m3_soru2_ucretsiz_onay`.
+İlgili sonraki iş: ADR-081.
+
+## ADR-081 — 2027-01-01 — Paylaşım kartı okunur
+
+Durum: kabul
+Kararı veren: sahip ("pencereyi açıyorum sanki kaotik ve göz yoran bir ortam"; "X için önerdiği metni okumak için yavaş yavaş aşağı inmek gerekiyor").
+
+Karar:
+
+1. Kartta önce başlık, neden ve metinler vardır. Hazırlayan, kaynak, güven ve oda adımları "Ayrıntı"dadır. Hassas konu açıkta yazar.
+2. Yazı kutusu metni kadar uzar, pencerenin enini kullanır; içinde kaydırılmaz. Aynı kural öteki pencerelerdeki yazı kutularında da geçerlidir (sohbet kutusu hariç).
+3. Düzeltme, yayın zamanı, ret ve onay altta hep görünür.
+
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `paylasim_karti_browser.cjs`, `living_automation_085_browser.cjs`. 1280×800 ve 800×1232 ekranda bakıldı; tablette denenmedi.
+İlgili sonraki iş: müzik kesme ve dikey videonun tablette yapılması; sahibin onayıyla `main`.
+
+## ADR-082 — 2027-01-02 — "Bilgisayar yapar" denen ses ve video işini açık tablet ekranı yapar
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027, 23.45: "ne eksikse ekle, zaten yaptığımız şeyler bunlar"; "eksik olanı yap, çalışanı bozma").
+
+Bağlam / sorun: Müzik kesme ve katman, ses düzeyi, kayıtlar arası boşluk ve dikey kesit FFmpeg istiyordu; eşli bilgisayar olmadığı için hiçbiri yapılmıyordu. Hazır bir videoya altyazı eklemek hiç yoktu.
+
+Karar:
+
+1. Kuyruk, teslim ve geri alma aynen kalır. İşi yapan değişir: eşli FFmpeg'li bilgisayar yoksa açık Atölye ekranı alır (`web/ekran-istasyonu.js`).
+2. Video kaydı gerçek zamanlıdır. Ekran beş saniye boştaysa başlar; dokununca ya da ekran kapanınca bırakılır, sonra baştan alınır. Bu bırakma hata sayılmaz.
+3. "Videoya altyazı ekle", "dikey yap", "0:10-0:40 arasını kes": eserdeki videoya uygulanır (`hazir_video.py`). Eserde altyazı dosyası varsa o kullanılır; yoksa ses dökülür, istenen dile çevrilir. Yanlış duyulan söz "düzelt" ile değişir, özgün video yerinde kalır.
+4. Müzik çıktısı 48 kHz WAV'dır. Suno için küçültme MP3 değil, 20 MB'ın altında tek kanal WAV olur.
+
+Bulunup düzeltilen: model yokken "Bunu iş olarak başlatayım mı?" sorusuna "evet" denince adı geçen eser yerine yeni eser açılıyordu.
+
+Risk ve bedeli: Tablet WebView'inin kayıt biçimi (MP4 ya da WebM) ve hızı gerçek cihazda görülmedi; yavaşsa küçük kareyle yeniden alır. Döküm sınırı altı dakika, video on dakikadır. ComfyUI ile yerel görsel üretimi bilgisayar ister.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_hazir_video`, `ekran_istasyonu_browser.cjs`, `test_gel026_d4_istasyon`.
+İlgili sonraki iş: ADR-083; tablette deneme.
+
+## ADR-083 — 2027-01-02 — Hesabın ajanı profil ayarını önerir, onayla kendisi değiştirir
+
+Durum: kabul
+Kararı veren: sahip (1 Ocak 2027: "her ajan kendi bağlı olduğu mecranın ayarlarını yapabiliyor mu … bana neyi neden yaptığını açıklar ve onay ister").
+
+Karar:
+
+1. Ajan hesabın şimdiki ayarını okur, model gerçekten eksik olanı nedeniyle önerir. Hesaba ayda bir bakılır; sahip sohbette isteyince hemen.
+2. Bugün'de ayar ayar "şimdi, yeni, neden" görünür. "Uygula" platformda değiştirir, "Geri al" eskisini geri yazar. Platform reddederse nedeni söylenir, öneri bekler.
+3. X: ad, tanıtım, site, yer. Facebook Sayfası: hakkında, açıklama, site. YouTube: kanal açıklaması, anahtar kelimeler, ülke. Öteki ayarlar silinmez.
+4. Instagram, Threads ve TikTok profil metnini uygulamalara açmaz; metin hazır gelir, sahip yapıştırır.
+5. Parola, güvenlik, gizlilik, kullanıcı adı ve ödeme ayarına dokunulmaz.
+
+Risk ve bedeli: Gerçek platformda denenmedi. Facebook ek izin (`pages_manage_metadata`) ister; bu izin yalnız bir ret sonrasındaki ilk yeniden bağlanmada istenir ki Meta uygulamasında tanımlı değilse bağlanma bozulmasın.
+Etkilenen GEL, PR, sürüm ve test: 0.87-test.6; `test_hesap_ayari`.
+İlgili sonraki iş: sahibin onayıyla `main`, tablette deneme.
+
 ## ADR-0XX — YYYY-AA-GG — Başlık
 Durum: öneri / kabul / geçersiz kılındı
 Kararı veren:

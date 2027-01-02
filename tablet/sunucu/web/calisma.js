@@ -4,7 +4,24 @@ const roomNames = Object.fromEntries(Object.entries(rooms).map(([key, room]) => 
 const stampLabel = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'medium', timeStyle:'short'});
 
 function studioControl(tag, properties = {}) {
-  return Object.assign(element(tag), properties);
+  const control = Object.assign(element(tag), properties);
+  return tag === 'textarea' ? buyuyenMetin(control) : control;
+}
+
+// ADR-081: yazı kutusu metni kadar uzar; içinde kaydırarak okunmaz.
+function buyuyenMetin(box) {
+  const olc = () => {
+    if (!box.isConnected || !box.clientWidth || box.closest('.chat-composer, .chat-entry, .chat-entry-row, .desk-chat')) return;
+    box.classList.add('buyuyen');
+    box.style.height = 'auto';
+    box.style.height = box.scrollHeight + box.offsetHeight - box.clientHeight + 'px';
+  };
+  box.addEventListener('input', olc);
+  if (typeof ResizeObserver === 'function') {
+    let en = 0;
+    new ResizeObserver(() => requestAnimationFrame(() => { if (box.clientWidth !== en) { en = box.clientWidth; olc(); } })).observe(box);
+  } else requestAnimationFrame(olc);
+  return box;
 }
 
 function studioField(label, control) {
@@ -767,6 +784,7 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
       const answer = element('div', '', 'chat-answer');
       if (!agent) answer.append(element('strong', reply.agent));
       const replyText = element('p', reply.text);
+      if (state.isler?.[turn.id]) answer.append(element('strong', 'Sonuç · ' + state.isler[turn.id]));
       answer.append(replyText, tools.message(replyText, {turn:turn.id, side:'answer', key:turn.id + '|a|' + index,
         text:reply.text, speaker:reply.agent || 'Ajan'}, answer));
       card.append(answer);
@@ -1054,7 +1072,20 @@ async function showConversation(room, agent = '', selectedWork = '', job = null,
   panel.append(header, agentsBar, ...(financeHost ? [financeHost] : []), transcript, tools.draft, tools.strip, send.form);
   updateMode();
   transcript.scrollTop = transcript.scrollHeight;
-
+  // ADR-069: iş bitince sonuç açık pencereye kendiliğinden düşer. Sahip yazarken, seçerken ya da önizlerken beklenir.
+  const stateOf = value => JSON.stringify([value.turns, value.launches]);
+  const shown = stateOf(state);
+  const watch = degisinceCalistir(async () => {
+    const typing = panel.contains(document.activeElement) && document.activeElement.matches('input,textarea') && document.activeElement.value.trim();
+    if (typing || message.readOnly || !preview.hidden || memory.open || settings.open || panel.querySelector('.chat-select-strip:not([hidden]), .chat-turn-menu[open]')) {
+      setTimeout(() => watch.simdi(), 3000);
+      return;
+    }
+    const next = await api(queryPath('/api/sohbet', scope));
+    if (stateOf(next) === shown || !panel.isConnected || message.readOnly) return;
+    watch.durdur();
+    await showConversation(room, agent, scope.work, job, '', true);
+  }, {enAz: 3000, dugum: panel});
 }
 
 function publicResearchTools(saveSource) {
@@ -1118,7 +1149,7 @@ const publicationStudios = {
   TikTok:'https://www.tiktok.com/tiktokstudio/', X:'https://x.com/compose/post'
 };
 const publicationModes = {test:'Deneme', manual:'Elle yayın', live:'X · Onaylı yayın',
-  youtube_private:'YouTube · Özel yükleme', instagram_reel:'Instagram · Reels yayını',
+  youtube_private:'YouTube · Özel yükleme', instagram_reel:'Instagram · Reels yayını', instagram_gorsel:'Instagram · görselli gönderi', instagram_hikaye:'Instagram · hikâye',
   tiktok_draft:'TikTok · Gelen kutusuna taslak', threads_text:'Threads · Bağlı hesap', facebook_page:'Facebook · Bağlı Sayfa'};
 let publicationRefresh;
 
@@ -1347,7 +1378,7 @@ function publicationWeek(entries, state, pick) {
   const grid = element('div', '', 'yayin-gunler');
   for (let i = 0; i < 7; i++) {
     const date = shift(state.week, i), key = date.getTime();
-    const items = entries.filter(item => day(item.due).getTime() === key);
+    const items = entries.filter(item => day(item.due).getTime() === key && !['İptal edildi','Düzenlendi'].includes(item.status));
     const cell = element('button', '', 'yayin-gun' + (key === day(Date.now()).getTime() ? ' is-today' : ''));
     cell.type = 'button';
     cell.setAttribute('aria-pressed', String(state.day === key));
@@ -1371,8 +1402,7 @@ async function showPublication(draft = {}, selectedId = '') {
   const list = element('div', '', 'studio-list');
   const calendar = element('div'), week = {};
   if (selectedId) {
-    panel.append(studioButton('Tüm yayınlara dön', () => showPublication()),
-      studioButton('Yönetime dön', () => showManagement()));
+    panel.append(studioButton('Tüm yayınlara dön', () => showPublication()));
   }
   let manualDraft = null;
   if (!isPhone && !selectedId) {
@@ -1541,7 +1571,7 @@ async function showPublication(draft = {}, selectedId = '') {
       const account = connected?.id === item.account ? (connected.label || connected.handle || connected.title) : item.account;
       card.append(element('strong', item.title),
         element('p', item.platform + ' · ' + account + ' · ' + publicationModes[item.mode]),
-        element('p', studioDate(item.due) + ' · ' + item.status));
+        element('p', studioDate(item.due) + ' · ' + (/^Onayını geri aldın/.test(item.result || '') ? 'Onayı geri alındı' : item.status)));
       if (item.body !== previousBody) card.append(element('p', item.body));
       else card.append(element('p', 'Metin üsttekiyle aynı.', 'sub'));
       previousBody = item.body;
@@ -1560,7 +1590,8 @@ async function showPublication(draft = {}, selectedId = '') {
       if (item.reconciliation_note && item.reconciliation_note !== item.result) card.append(element('p', item.reconciliation_note, 'sub'));
       const actions = element('div', '', 'studio-row');
       const act = async (action, url = '', confirmed = false) => {
-        await api('/api/yayin-karar', {id:item.id, action, url, confirmed});
+        const done = await api('/api/yayin-karar', {id:item.id, action, url, confirmed});
+        if (done.mesaj) notify(done.mesaj);
         if (isPhone) refresh();
         renderList(await api(publicationPath));
       };
@@ -1588,7 +1619,8 @@ async function showPublication(draft = {}, selectedId = '') {
         } else actions.append(element('p', 'Onaylanan hesabı ana cihazda yeniden bağla.'));
       }
       if (['Onay bekliyor','Planlandı','Elle yayın bekliyor','Bağlantı bekliyor','Yeniden sırada'].includes(item.status) ||
-          (item.mode === 'instagram_reel' && item.status === 'Platform işliyor')) actions.append(studioButton('İptal et', () => act('cancel')));
+          (item.mode === 'instagram_reel' && item.status === 'Platform işliyor')) actions.append(studioButton(
+          item.status === 'Onay bekliyor' ? 'İptal et' : 'Onayı geri al', () => act('cancel')));  // K7: metni kaybolmaz, onaya döner
       if (!isPhone && ['Teslim durumu belirsiz', 'YouTube yüklemesi doğrulanmadı'].includes(item.status)) {
         // M3b-3: dört alanlı form (sonuç seçimi, bağlantı, not, onay kutusu) yerine iki dokunuş.
         // Dokunuşun kendisi sahibin teyidi; not Atölye'nin kaydı. Bağlantı yalnız "Buldum"da (TikTok taslağında isteğe bağlı).
@@ -1709,7 +1741,7 @@ async function showOpportunities() {
       head.append(element('span', priorityLabels[entry.priority], 'priority-badge is-' + entry.priority));
     }
     card.append(head,
-      element('p', [entry.due && 'Son başvuru ' + entry.due, 'Kontrol ' + entry.checked,
+      element('p', [entry.due && (entry.due < checked.value ? 'Süresi geçti · ' : '') + 'Son başvuru ' + entry.due, 'Kontrol ' + entry.checked,
         entry.archived && 'Arşivde'].filter(Boolean).join(' · ')), element('p', entry.note),
       element('p', 'Kaynak tarihi · ' + (entry.source_date || 'Belirtilmedi')),
       element('p', 'Sorumlu oda · ' + (roomNames[entry.room] || entry.room || 'Belirtilmedi')),
@@ -1962,7 +1994,7 @@ let todayExpanded = new Set();
 const todayOpenLanes = new Set(['approval']);
 
 // S12 (e): Bugün boşken dört "0" yerine Meczup'un günlük özeti; doluyken özet üstte, yalnız dolu bölümler.
-function todayBrief(brief, quiet) {
+function todayBrief(brief) {
   const box = element('section', '', 'today-brief');
   box.setAttribute('aria-label', 'Meczup’un günlük özeti');
   box.append(element('p', (brief?.greeting || 'Merhaba.') + ' Meczup’un özeti:', 'today-brief-title'));
@@ -2002,11 +2034,8 @@ function todayBrief(brief, quiet) {
     }));
     list.append(item);
   }
-  const flowWaiting = (brief?.flow?.requests || []).length + (brief?.flow?.unmatched || []).length
-    + (brief?.flow?.sound || []).length + (brief?.flow?.offer ? 1 : 0) + (brief?.flow?.brake ? 1 : 0)
-    + (brief?.suno || []).length + (brief?.music || []).length + (brief?.finance ? 1 : 0);
-  if (quiet && !flowWaiting) list.append(element('li', 'Bekleyen onay, takılan ya da sıradaki iş yok.'));
-  box.append(list);
+  if (brief?.quiet) list.append(element('li', 'Bugün sakin: bekleyen onay, takılan ya da sıradaki iş yok.'));
+  if (list.children.length) box.append(list);
   // S26: "Flow'da üret" görev kartları (istem, biçim, süre, ses) ve sahnesi sorulan klipler.
   const flowCards = typeof flowSection === 'function' ? flowSection(brief?.flow, () => refreshToday(true), {showWork:true}) : null;
   if (flowCards) box.append(flowCards);
@@ -2017,16 +2046,15 @@ function todayBrief(brief, quiet) {
   if (brief?.finance && typeof financeCard === 'function') box.append(financeCard(brief.finance, () => refreshToday(true)));
   // S16: kabul sihirbazı (yeni sürümde Başla, yarım oturumda Sürdür).
   if (brief?.acceptance && typeof acceptanceTodayCard === 'function') box.append(acceptanceTodayCard(brief.acceptance, () => refreshToday(true)));
-  if (quiet && !flowWaiting && brief?.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
-  return box;
+  if (brief?.quiet && brief.hint) box.append(element('p', brief.hint, 'today-brief-hint'));
+  return box.children.length > 1 ? box : null;  // ADR-066: söyleyecek bir şey yoksa boş kutu durmaz
 }
 
 function renderToday(data) {
   const grid = byId('today-grid');
   const groups = new Map(todayLanes.map(([key]) => [key, []]));
   for (const item of data.items) groups.get(item.lane).push(item);
-  const quiet = data.items.length === 0;
-  const lanes = [todayBrief(data.brief, quiet)];
+  const lanes = [];
   if (releaseNotesWaiting) lanes.unshift(releaseNotesLink());
   for (const [key, label, empty] of todayLanes) {
     const items = groups.get(key);
@@ -2059,7 +2087,7 @@ function renderToday(data) {
         chat_offer:'Sohbet sorusu', plan_wait:'Meczup', owner_need:'Meczup soruyor'
       };
       // L13: sürüm güncellemesi otomasyon önerisi değil.
-      const kind = item.client_device === 'update' ? 'Yeni sürüm' : kinds[item.kind] || item.kind;
+      const kind = item.client_device === 'update' ? 'Yeni sürüm' : item.remedy?.startsWith('hesap_') ? 'Hesap ayarı' : kinds[item.kind] || item.kind;
       const detail = item.kind === 'team' ? roomNames[item.detail] || item.detail : item.detail;
       const key = todayItemKey(item);
       if (key) row.dataset.key = key;
@@ -2070,7 +2098,7 @@ function renderToday(data) {
         : studioDate(item.due));
       control.append(element('span', [item.work_title, kind].filter(Boolean).join(' · '), 'today-context'),
         element('strong', item.title),
-        element('span', [item.status, detail, due].filter(Boolean).join(' · '), 'today-meta'));
+        element('span', [item.status, item.remedy?.startsWith('hesap_') ? '' : detail, due].filter(Boolean).join(' · '), 'today-meta'));
       // Yol haritası 20: aynı olayın öteki satırları ayrı kart olmaz; bu kartın altında görünür.
       if (item.also?.length) control.append(element('span', 'Aynı olay: ' + item.also
         .map(other => [kinds[other.kind] || other.kind, other.status].filter(Boolean).join(' · ')).join('; '), 'today-also'));
@@ -2085,6 +2113,7 @@ function renderToday(data) {
       // M18: ajanın sahipten istediği malzeme/onay ya da Meczup'un oda önerisi — sohbetteki sorunun aynısı.
       if (item.kind === 'owner_need') row.append(...todayOwnerActions(item));
       // M4: kod gerektirmeyen otomasyon önerisi (güven ver, onayı kaldır, Meczup yapsın) — tek dokunuş.
+      if (item.remedy?.startsWith('hesap_')) row.append(element('p', item.detail, 'hesap-metni'));  // ADR-083: ne, neden; kısaltılmadan
       if (item.kind === 'owner_action') row.append(...todayOwnerActions(item));
       // GEL-026-B1: düzeltmelerinden çıkan kural / beceri önerisi satırda tek dokunuş (ayrıntı satıra dokununca).
       if (item.kind === 'skill_growth') row.append(...todayOwnerActions({...item, apply_label: 'Onayla'}));
@@ -2105,6 +2134,9 @@ function renderToday(data) {
     lane.dataset.todayLane = key;
     lanes.push(lane);
   }
+  // ADR-070: kararını bekleyenler önce, Meczup'un özeti ve piyasa kartı sonra.
+  const brief = todayBrief(data.brief);
+  if (brief) lanes.splice(lanes.findIndex(lane => lane.dataset.todayLane === 'approval') + 1 || (releaseNotesWaiting ? 1 : 0), 0, brief);
   grid.replaceChildren(...lanes);
   showTodayTarget();
 }
@@ -2149,6 +2181,12 @@ function atolyeUpdate(version) {
     };
     bridge.postMessage(String(version || ''));
   });
+}
+
+// ADR-083: profil metnini uygulamalara açmayan platformda (Instagram, Threads, TikTok) sahip yapıştırır.
+async function hesapMetniKopyala(detail) {
+  await navigator.clipboard.writeText(detail.split('\nYeni: ')[1].split('\nNeden: ')[0]);
+  notify('Metin kopyalandı; profilini açıp yapıştır.');
 }
 
 function todayOwnerActions(item, after = () => refreshToday(true)) {
@@ -2224,6 +2262,7 @@ function todayOwnerActions(item, after = () => refreshToday(true)) {
       if (result.message) notify(result.message);
       return after();
     }
+    if (action === 'apply' && item.remedy === 'hesap_metni') await hesapMetniKopyala(item.detail);
     if (action === 'apply' && item.client_pref) {
       try { localStorage.setItem('meczup-ayar-' + item.client_pref, item.client_value); } catch {}
     }
@@ -2326,7 +2365,8 @@ async function refreshToday(force = false) {
 }
 
 if (!isPhone) {
-  byId('today-date').textContent = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date());
+  const bugunYaz = () => { byId('today-date').textContent = new Intl.DateTimeFormat(ekranYereli(), {dateStyle:'full', timeZone:'Europe/Istanbul'}).format(new Date()); };
+  bugunYaz(); setInterval(bugunYaz, 60000);  // gece yarısı açık duran masada gün döner
   byId('today-work').addEventListener('change', () => { todayExpanded.clear(); refreshToday(true); });
   byId('today-grid').addEventListener('pointerdown', () => { todayTarget = null; });
   byId('open-today').addEventListener('click', () => { todayTarget = null; });
@@ -2334,7 +2374,6 @@ if (!isPhone) {
   degisinceCalistir(refreshToday);  // M13: 5 sn yoklama yerine olay
   byId('open-connections').addEventListener('click', () => studioAction(byId('open-connections'), () => showConnections()));
   byId('open-google-reports').addEventListener('click', () => studioAction(byId('open-google-reports'), showGoogleReports));
-  byId('open-management').addEventListener('click', () => studioAction(byId('open-management'), () => showManagement()));
   byId('open-setup')?.addEventListener('click', () => studioAction(byId('open-setup'), showSetup));
   byId('open-works').addEventListener('click', () => studioAction(byId('open-works'), showWorks));
   byId('open-publication').addEventListener('click', () => studioAction(byId('open-publication'), () => showPublication()));
@@ -2410,26 +2449,6 @@ function musicDraftControls(work) {
   else sunoConnectionLine(connection, () => sunoConnectionLine(connection));
   section.append(connection);
   return section;
-}
-
-function musicRequestCard(request, refresh) {
-  const card = element('article', '', 'studio-record');
-  card.append(element('strong', request.name + ' · ' + request.state), element('p', request.model));
-  if (request.error) card.append(element('p', request.error));
-  if (request.state === 'Belirsiz') card.append(element('p',
-    'Yeni üretimden önce sağlayıcıdaki kullanımı kontrol et. Durum sorgulama ve yerel kurtarma yeni üretim başlatmaz.'));
-  if (request.asset) card.append(studioButton('Müzik çıktısını indir', () => downloadWorkAsset(request.asset, request.name)));
-  if (!request.asset && !request.error) {
-    // M13: "Üretim durumunu kontrol et" yerine kart açıkken yarım dakikada bir kendiliğinden sorulur.
-    const watch = setInterval(async () => {
-      if (!card.isConnected) { clearInterval(watch); return; }
-      if (document.hidden) return;
-      try { await api(queryPath('/api/muzik-istek', {id:request.id})); clearInterval(watch); await refresh(); } catch {}
-    }, 30000);
-  }
-  // M17-c4: diske inmiş müzik kaydı işçi döngüsünde kendiliğinden kurtarılır (yeni çağrı yok); elle düğme yok.
-  if (request.recoverable && (request.error || !request.asset)) card.append(element('p', 'Kayıt kendiliğinden tamamlanıyor; yeni çağrı yapılmaz.', 'studio-message'));
-  return card;
 }
 
 // M17 (GEL-026-A3): sohbetle ya da kendiliğinden yapılabilen işlerin yedek formları ekran ortasında açık
@@ -3207,113 +3226,10 @@ async function showWorkLedger(id, period = {}) {
   }
 }
 
-async function showManagement(yenilenen = null) {
-  const data = await api('/api/yonetim');
-  if (yenilenen && (!pencerede(yenilenen) || yenilenen.hidden)) return;  // yenilenirken kapatıldıysa geri açılmaz (25)
-  const panel = studioSection('Yönetim');
-  for (const request of data.music_requests || []) panel.append(musicRequestCard(request, showManagement));
-  const money = new Intl.NumberFormat(ekranYereli(), {style:'currency', currency:'TRY'});
-  if (!data.works.length) panel.append(element('p', 'Henüz eser eklenmedi.'));
-  for (const work of data.works) {
-    const card = element('article', '', 'studio-record');
-    card.append(studioButton(work.title, () => showWork(work.id)),
-      element('p', work.active + ' açık görev · ' + work.reviews + ' teslim onayı · ' +
-        money.format(work.spent / 100) + ' gider' +
-        (work.budget === null ? '' : ' / ' + money.format(work.budget / 100))));
-    panel.append(card);
-  }
-  // L20 (Ö57): boş bölüm açılmaz; hafıza kendi penceresinde, kurulum Ayarlar'da.
-  if (data.interrupted_tasks.length || data.gemini_waiting) {
-    const interrupted = companyDetails('Yarıda kalan görevler');
-    interrupted.open = true;
-    for (const task of data.interrupted_tasks) {
-      const card = element('article', '', 'studio-record');
-      card.append(element('strong', task.title), element('p', task.result));
-      revision(task, 'retry', card, () => showManagement());
-      interrupted.append(card);
-    }
-    if (data.gemini_waiting) interrupted.append(element('p',
-      data.gemini_waiting + ' görev model bağlanınca kendiliğinden sürer.'));
-    panel.append(interrupted);
-  }
-  if (data.deadlines.length) {
-    const deadlines = companyDetails('Tarihi yaklaşan görevler');
-    deadlines.open = true;
-    for (const item of data.deadlines) deadlines.append(element('p',
-      item.due + ' · ' + item.work_title + ' · ' + item.title + ' · ' + item.state));
-    panel.append(deadlines);
-  }
-  const worker = data.publication_worker;
-  if (data.publications.length || data.publication_attention || worker.consecutive_errors) {
-    const publications = companyDetails('Bekleyen yayınlar');
-    publications.open = true;
-    if (worker.consecutive_errors) publications.append(element('p',
-      'Yayın denetimi son ' + worker.consecutive_errors + ' denemede hata verdi · ' + worker.last_error, 'studio-error'));
-    if (data.publication_attention) publications.append(element('p',
-      data.publication_attention + ' yayının sonucunu platformda kontrol et.'));
-    for (const item of data.publications) {
-      const nextCheck = publicationCheckLabel(item);
-      const card = element('article', '', 'studio-record');
-      card.append(studioButton(item.title, () => showPublication({}, item.id)),
-        element('p', studioDate(item.due) + ' · ' + item.platform + ' · ' + item.status +
-          (nextCheck ? ' · ' + nextCheck : '')));
-      if (item.result && !item.result.startsWith('https://')) card.append(element('p', item.result));
-      publications.append(card);
-    }
-    panel.append(publications);
-  }
-  // M13: "Yönetimi yenile" yerine olayla (sahip bir alana yazarken ya da bir bölüm açıkken beklenir).
-  const manage = degisinceCalistir(() => {
-    const active = document.activeElement;
-    if ((active && panel.contains(active) && active.matches('input, textarea, select')) || panel.querySelector('details[data-user-open]')) {
-      setTimeout(() => manage.simdi(), 5000); return;
-    }
-    manage.durdur();
-    return showManagement(panel);
-  }, {canli: () => panel.isConnected && !panel.hidden && deskDialog.open, yedek: 60000});
-  panel.addEventListener('click', event => {
-    const box = event.target.closest('summary')?.parentElement;
-    if (box) box.toggleAttribute('data-user-open', !box.open);
-  });
-  if (data.youtube) {
-    // M3b-5b: "Son 28 günü sorgula" düğmesi yok; bölüm açılınca kanal özeti kendiliğinden okunur (salt okuma, 0 token).
-    const analytics = companyDetails('YouTube performansı · son 28 gün');
-    const report = element('div');
-    let loaded = false;
-    analytics.addEventListener('toggle', () => {
-      if (!analytics.open || loaded) return;
-      loaded = true;
-      report.replaceChildren(element('p', 'YouTube okunuyor…', 'sub'));
-      api('/api/youtube-analiz', {account:data.youtube.id}).then(result => {
-        const metrics = result.metrics;
-        report.replaceChildren(element('p', result.account.title + ' · ' + result.start + ' – ' + result.end));
-        report.append(element('p', metrics ?
-          metrics.views + ' görüntülenme · ' + metrics.estimatedMinutesWatched + ' dakika izlenme · ' +
-          metrics.subscribersGained + ' kazanılan, ' + metrics.subscribersLost + ' kaybedilen abone' :
-          'YouTube bu aralık için veri döndürmedi.'));
-      }, error => { loaded = false; report.replaceChildren(element('p', error.message, 'studio-error')); });
-    });
-    analytics.append(report);
-    panel.append(analytics);
-  }
-  if (typeof renderScorecardSection === 'function') panel.append(renderScorecardSection());
-  // S21 + S20: kapsam freni kutusu ve otomatik hata kaydı
-  if (typeof renderNextRoundSection === 'function') panel.append(renderNextRoundSection());
-  if (typeof renderErrorLogSection === 'function') panel.append(renderErrorLogSection());
-  // S16: kabul sihirbazı (rapor ve GitHub hata taslakları burada da)
-  if (typeof renderAcceptanceSection === 'function') panel.append(renderAcceptanceSection());
-  // Tur 6 (Ö4): teknik bilgi sayfası; Ayarlar'da ayrı satır tutmaz.
-  if (typeof showFileFormats === 'function') {
-    const formats = studioButton('Dosya biçimleri', () => showFileFormats());
-    formats.id = 'open-formats';
-    panel.append(formats);
-  }
-}
-
 // M3b-5b (karar kuralı 7: bir kez kurulan → Ayarlar): kuralları, bütçeyi, gündem kaynaklarını ve takvimi,
-// cihaz kurulumlarını tek yerde toplar. Çalışma ekranlarında (Yönetim, Yayın takvimi, bölüm) kurulum formu kalmaz.
+// cihaz kurulumlarını tek yerde toplar. Çalışma ekranlarında (Yayın takvimi, bölüm) kurulum formu kalmaz.
 async function showSetup() {
-  const data = await api('/api/yonetim');
+  const data = await api('/api/model-kullanimi');
   const panel = studioSection('Kurallar ve kurulum');
   if (typeof renderAutonomySettingsSection === 'function') panel.append(renderAutonomySettingsSection(() => showSetup()));
   // S7: gece yedeği (kendiliğinden; burada yalnız hedef, parola, durum ve geri getirme)

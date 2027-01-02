@@ -159,13 +159,6 @@ def items_for_radar(database, now=None):
             for r in rows]
 
 
-def geri_ver(db, items):
-    """Meczup'un okuyamadığı (kota, tur payı) platform başlığı bir sonraki turda yeniden sorulur."""
-    for item in items:
-        if item.get('platform'):
-            db.execute('UPDATE platform_agenda SET given=0 WHERE platform=? AND title=?', (item['platform'], item['title']))
-
-
 def basliklar(db, platform, now=None, limit=8):
     """Platformun okunan gündemi (yoksa boş)."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='platform_agenda'").fetchone():
@@ -184,10 +177,10 @@ def status_line(db, platform):
 
 def choose(db, own=''):
     """Gündem paylaşımında Meczup'un önüne konan adaylar (seçim ``yer_secimi``'nde): bu tür orada tutmadıysa sorulmaz; konunun
-    geldiği platform (``own``) her zaman adaydır ve başta gelir. Döner: (platformlar, [(platform, neden)])."""
+    geldiği platform (``own``) oraya yayımlanabiliyorsa (K4) her zaman adaydır ve başta gelir. Döner: (platformlar, [(platform, neden)])."""
     import yayin_plani
     picked, skipped = [], []
-    for platform in yayin_plani.hepsi(db):
+    for platform in yayin_plani.kartlik(db):
         if platform == own:
             picked.insert(0, platform)
         elif yayin_plani.weak(db, platform, 'gundem'):

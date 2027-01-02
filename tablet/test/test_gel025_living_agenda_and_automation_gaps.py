@@ -157,7 +157,7 @@ class Gel025LivingAgendaAndAutomationGapsTest(unittest.TestCase):
         })
         self.assertEqual(dec['state'], 'approved')
         self.assertTrue(dec.get('launched_chain', {}).get('id'))
-        self.assertTrue(dec.get('job'))
+        self.assertFalse(dec.get('job'))  # ADR-068: işi oda yürütür; yanında sahipsiz ikinci iş açılmaz
 
     def test_2_accepted_custom_specialist_activates_and_ai_post_revision_rewrites(self):
         # 3 topics in uncovered AI/tech domain trigger proposal

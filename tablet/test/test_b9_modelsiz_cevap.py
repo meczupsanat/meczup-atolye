@@ -152,7 +152,8 @@ class KotaDoluyken(Deneme):
             self.assertEqual(a.oku('SELECT state FROM hierarchy_chains')[0][0], 'awaiting_owner_approval')
             self.assertIn('bilmiyorum', self.soyle(a, 'namaz farz mı?'))
             with a.gemini.lock:
-                self.assertFalse([c for c in a.gemini.calls if any(x in c['prompt'] for x in DIZELER.splitlines())])
+                giden = {x for c in a.gemini.calls for x in DIZELER.splitlines() if x in c['prompt']}
+            self.assertLessEqual(len(giden) * 3, len(DIZELER.splitlines()), giden)  # ADR-080: yalnız açık pay
 
     def test_bos_ver_ve_ayni_gorus(self):
         with Atolye() as a:

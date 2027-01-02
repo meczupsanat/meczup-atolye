@@ -3,11 +3,6 @@
 // Daily production uses the existing delivery, approval and local media controls.
 function projectText(value, rows=3) { return studioControl('textarea',{value:value||'',rows}); }
 function projectInput(value='',type='text') { return studioControl('input',{value,type}); }
-function projectUX(event) {
-  if(localStorage.getItem('meczup-ux-optin')!=='yes')return;
-  const events=JSON.parse(localStorage.getItem('meczup-ux-events')||'[]');events.push({event,at:new Date().toISOString()});
-  localStorage.setItem('meczup-ux-events',JSON.stringify(events.slice(-100)));
-}
 // M9 (İ2): ham JSON ekrana gelmez. Kayıt, bilinen alanlarıyla Türkçe satırlar olarak gösterilir; iç alanlar
 // (kimlik, istek anahtarı, ham yük) gösterilmez. Gösterilecek bir şey yoksa boş döner.
 const PROJECT_ALAN={title:'Başlık',name:'Ad',state:'Durum',status:'Durum',created:'Oluşturuldu',updated:'Güncellendi',
@@ -69,7 +64,6 @@ function projectForm(section,label,fields,handler) {
 function projectLabel(control,label) {control.dataset.label=label;return control;}
 
 async function showProjectCenter(id, keepOtherOpen=false) {
-  projectUX('eser-merkezi-açıldı');
   const [hub,list,team,webmArchive,episode,episodeStatus]=await Promise.all([api(queryPath('/api/proje-merkez',{work:id})),api('/api/eserler'),api(queryPath('/api/ekip',{work:id})),api(queryPath('/api/kurgu-webm-arsiv',{work:id})),api(queryPath('/api/bolum-paketi',{work:id})),api(queryPath('/api/bolum-durum',{work:id}))]);
   const work={...list.works.find(w=>w.id===id),companyRooms:list.rooms,reviewModels:team.evaluation_models};
   const panel=studioSection(work.title+' · Eser merkezi');panel.dataset.project=id;
@@ -107,6 +101,12 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   let [next,statusCard]=topCards(hub,team,episode,episodeStatus);
   panel.append(next,statusCard);
 
+  // K5: biten işin yazısı eserinde okunur; en yenisi açık durur.
+  if(hub.yazilar.length){
+    const texts=element('section','','work-texts');texts.dataset.workTexts='true';texts.append(element('h3','Yazılar'));
+    hub.yazilar.forEach((item,i)=>{const one=companyDetails(item.ad+' · '+studioDate(item.created)+' · '+item.durum);one.open=!i;one.append(meczupMarkdown(item.metin));texts.append(one);});
+    panel.append(texts);
+  }
   // 3. Dosyalar
   const files=companyDetails('Dosyalar');files.open=true;
   const search=projectInput();search.setAttribute('aria-label','Dosya ara');search.placeholder='Dosya adı ara';
@@ -114,7 +114,7 @@ async function showProjectCenter(id, keepOtherOpen=false) {
   // Atölye'nin iç dosyaları (ajan taslağı, oda denetimi, çalışma kaydı) sahibin dosyalarıyla karışmaz.
   const visible=hub.files.filter(file=>!file.internal);
   files.append(...(visible.length>4?[search]:[]),fileList);
-  if(!visible.length)fileList.append(element('p','Henüz dosya yok. Aşağıdan ekle ya da Meczup’la sohbete bırak.','sub'));
+  if(!visible.length)fileList.append(element('p',hub.yazilar.length?'Ek dosya yok. Aşağıdan ekleyebilirsin.':'Henüz dosya yok. Aşağıdan ekle ya da Meczup’la sohbete bırak.','sub'));
   for(const file of visible) {
     const card=element('article','','studio-record');card.dataset.search=file.name.toLocaleLowerCase('tr');
     const size=file.size>1048576?(file.size/1048576).toLocaleString(ekranYereli(),{maximumFractionDigits:1})+' MB':Math.ceil(file.size/1024)+' KB';
@@ -306,8 +306,6 @@ async function showStudioRoutines(work='',savedMsg='') {
   panel.append(routines);
   for(const feed of data.feeds)routines.append((()=>{const item=element('li');item.append(element('strong',feed.name),
     element('span',(!data.settings.enabled?'Rutinler kapalı: taranmıyor':!feed.enabled?'taranmıyor':'yarım saatte bir')+(feed.last_success?' · son '+studioDate(feed.last_success):'')+(feed.error?' · '+feed.error:''),'sub'));return item;})());
-  // M6: kaynak başına "Kaynak olayı" kartı (Okundu / Bir saat ertele) yerine tek satır; Meczup okur, işine yarayanı söyler.
-  if(data.sources_line)panel.append(element('p',data.sources_line,'sub'));
   const settings=companyDetails('Bildirim ve sessiz saat');
   const check=v=>{const n=projectInput('','checkbox');n.checked=Boolean(v);return n;};
   projectForm(settings,'Kaydet',{
@@ -317,9 +315,8 @@ async function showStudioRoutines(work='',savedMsg='') {
   const manual=companyDetails('Kaynak ya da etkinlik ekle');
   projectForm(manual,'Ekle',{title:projectLabel(projectInput(),'Olay başlığı'),url:projectLabel(projectInput('','url'),'Kaynak bağlantısı'),published:projectLabel(projectInput('','date'),'Tarihi'),kind:projectLabel(studioSelect(['Editör önerisi','Takvim','Resmi veri','Topluluk sinyali'].map(v=>[v,v])),'Tür'),body:projectLabel(projectText(),'Not')},v=>saveAndRefresh({action:'manual_event',...v}));
   const workPicker=()=>{const field=projectChoice(works.works.map(w=>[w.id,w.title]));field.value=work;return field;};
-  // M25: üstte Meczup'un "işine yarar" dedikleri, tek dokunuş "Fırsata bağla"; diğerleri kapalı "Diğer kaynaklar (N)" altında.
-  // L11 (Ö20): kart tek haber; başlık, yayıncı, Türkçe tarih ve bulan odalar. "Fırsata bağla" Meczup'un işine yarar
-  // dediklerinde ve sahibin kendi getirdiği kaynakta; taramanın getirdiği öteki kaynaklarda form yok.
+  // Taramanın getirdiği haber burada dizilmez: sahibe yalnız dönüştüğü şey gelir (kart, öneri, fırsat). Yalnız sahibin kendi eklediği kaynak
+  // durur, tek dokunuş "Fırsata bağla" (M25); Meczup'un işine yarar demedikleri kapalı "Diğer kaynaklar (N)" altında.
   const renderEventCard=event=>{
     const card=companyDetails(event.title);
     const meta=[event.publisher,event.published_label,(event.rooms||[]).join(', ')].filter(Boolean).join(' · ');
@@ -328,7 +325,7 @@ async function showStudioRoutines(work='',savedMsg='') {
     if(event.body)card.append(element('p',event.body));
     card.append(studioLink('Kaynağı aç',event.url));
     if(event.opportunity)card.append(element('p','Fırsata bağlandı.','sub'));
-    else if(event.useful||event.own){
+    else{
       const picker=workPicker();
       card.append(studioField('İlgili eser',picker),studioButton('Fırsata bağla',async()=>{
         if(!picker.value)throw new Error('Önce ilgili eseri seç.');
@@ -338,7 +335,7 @@ async function showStudioRoutines(work='',savedMsg='') {
     }
     return card;
   };
-  const usefulEvents=data.events.filter(e=>e.useful),otherEvents=data.events.filter(e=>!e.useful);
+  const own=data.events.filter(e=>e.own),usefulEvents=own.filter(e=>e.useful),otherEvents=own.filter(e=>!e.useful);
   for(const event of usefulEvents)panel.append(renderEventCard(event));
   if(otherEvents.length){const otherBox=companyDetails('Diğer kaynaklar ('+otherEvents.length+')');for(const event of otherEvents)otherBox.append(renderEventCard(event));panel.append(otherBox);}
   const reminder=companyDetails('Hatırlatma kur');
@@ -355,14 +352,6 @@ async function showStudioRoutines(work='',savedMsg='') {
 
 // L19 (Ö58): sağlayıcı durumları elle doldurulmaz; Atölye bağlantıların durumunu Bağlantılar'da kendisi gösterir.
 // Burada yalnız dosya biçimleri ve isteğe bağlı yerel kullanım ölçümü kaldı.
-async function showFileFormats() {
-  const data=await api('/api/yetenekler');const panel=studioSection('Dosya biçimleri');
-  for(const [kind,note] of Object.entries(data.formats))panel.append(element('p',kind+' · '+note));
-  panel.append(element('p','Android: yerel sunuculu uygulama. Windows/macOS/Linux: başlangıç betikleri. iOS ve diğer tarayıcılar: çalışan Atölye’ye eşleştirilmiş telefon ekranı.','sub'));
-  const telemetry=projectInput('','checkbox');telemetry.checked=localStorage.getItem('meczup-ux-optin')==='yes';telemetry.addEventListener('change',()=>localStorage.setItem('meczup-ux-optin',telemetry.checked?'yes':'no'));
-  panel.append(studioField('İsteğe bağlı yerel kullanım ölçümü (yalnız bu tarayıcıda, eser metni içermez)',telemetry),element('p',JSON.parse(localStorage.getItem('meczup-ux-events')||'[]').length+' yerel kullanım olayı kayıtlı.','sub'),studioButton('Yerel kullanım ölçümünü sil',()=>localStorage.removeItem('meczup-ux-events')));
-}
-
 async function showFinanceAudit(work,files) {
   const [data,routines]=await Promise.all([api(queryPath('/api/finans-denetim',{work:work.id})),api('/api/rutinler')]);const panel=studioSection('Finans ve belge denetimi · '+work.title);
   const act=(action,v,r)=>api('/api/finans-islem',{work:work.id,action,...v,request_id:r});panel.append(studioButton('Esere dön',()=>showWork(work.id)),element('p',data.live_execution));

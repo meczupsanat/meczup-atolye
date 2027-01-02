@@ -13,6 +13,7 @@ yalnız genel bilgi sorusunun en çok dört kelimesi gider (kişiye, kayda, eser
 """
 from __future__ import annotations
 
+import json
 import re
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -591,7 +592,7 @@ def kasadan(db, message, *, dosyalar=True, kendi=False):
     best, same = None, {}  # same: kaynak → soruya uyan cümlesi ve hangi kaynak olduğu
     for order, hit in enumerate(hatirlama.kasa(db, message, dosyalar=dosyalar, limit=10, atla=units or ())):
         public = hit['tur'] in bilgi_kasasi.OPEN_KINDS
-        if hit['tur'] in ('sonuc', 'metin') or (hit['tur'] == bilgi_kasasi.CEVAP) != kendi or kind == 'tanım' and hit['tur'] not in ('wikipedia', 'wikidata') \
+        if hit['tur'] in ('sonuc', 'metin', 'esin') or hit['tur'] == 'haber' and hit['yer'] or (hit['tur'] == bilgi_kasasi.CEVAP) != kendi or kind == 'tanım' and hit['tur'] not in ('wikipedia', 'wikidata') \
                 or kind == 'olay' and hit['tur'] != 'haber':
             continue  # Atölye'nin kendi yazdığı metin bilgi kaynağı değildir; tanım ansiklopedinin işidir
         name = hatirlama._kelimeler(hit['ad']) if public or kendi else []
@@ -987,6 +988,9 @@ def ogren(database, message, answer):
 
 # ------------------------------------------------------------------ cevap
 
+_NE_BEKLIYOR = re.compile(r'(?:(?:peki|ee|simdi|su an|hala|bende|benden) )*(?:ne|neler|kim|hangisi|hangi isler)(?: var)? (?:bekliyor|bekleyen|duruyor|kaldi)(?: var)?|bekleyen(?: bir sey)? var mi|ne durumda(?:yiz)?')
+
+
 def _bul(database, message, onceki, dosyalar, arama=None):
     """(metin, tam mı). Sıra: kayıt → gündem → rakam → kasa → açık kaynak → Meczup'un eski cevabı → kendi yazımız → akademik yayınlar.
     ``arama`` (``cevap_sirasi.Arama``): model açık. Sıra aynıdır; anlatılacak ya da tam uymayan "tam" sayılmaz, dış aramalar onun
@@ -1005,8 +1009,9 @@ def _bul(database, message, onceki, dosyalar, arama=None):
         text = kiyas.izlenme(db, message) or kiyas.sinir(db, message) or cikarim.birlestir(db, message)
         if text:
             return text, True
-        text = eserler(db, message) or biten_isler(db, message) or tekrar.durum(
-            db, 'süren işler neler?' if re.fullmatch(r'(?:sen )?(?:su an(?:da)? |simdi )?ne(?:ler)? yapiyorsun', _kat(message)) else message) or is_durumu(db, message)
+        import atolye_bilgisi
+        text = atolye_bilgisi.hal_cevabi(db, message) or eserler(db, message) or biten_isler(db, message) or tekrar.durum(
+            db, 'bekleyen işler neler?' if not arama and _NE_BEKLIYOR.fullmatch(_kat(message).strip(' ?!.')) else 'süren işler neler?' if re.fullmatch(r'(?:sen )?(?:su an(?:da)? |simdi )?ne(?:ler)? yapiyorsun', _kat(message)) else message) or is_durumu(db, message)
         if text:
             return text, True
         text = karar(db, message)
@@ -1097,6 +1102,8 @@ def cevap(database, message, neden, *, onceki='', dosyalar=True, yapistirilan=Fa
         if decision:
             return {'metin': f'Duydum, yazdım. {why}; bunun bir karar olup olmadığına {when[0].lower() + when[1:]} bakarım. Kararsa eklemeden '
                              'önce sana sorarım.', 'sakla': 'karar'}
+    if not yapistirilan and not soru_mu(message) and donebilir and cevap_bekler(message):  # K9: yalnız sorusu değil, sözü de cevapsız kalmaz
+        return {'metin': f'Duydum. {why}; {when[0].lower() + when[1:]} cevabını buraya yazarım.', 'sakla': 'söz'}
     if yapistirilan or not soru_mu(message):
         return {'metin': f'Duydum, yazdım. {why}; üstüne konuşmayı ' + (f'{when[0].lower() + when[1:]} sürdürürüz.' if when else 'modele bağlı kipte sürdürürüz.'),
                 'sakla': False}
@@ -1149,6 +1156,10 @@ def sakla(db, turn, message, *, dahil=True, now=None, tur='soru', work=''):
     initialize(db)
     if _ayni(db, message):
         return False
+    last = db.execute("SELECT id,soru FROM bekleyen_soru WHERE durum='bekliyor' AND tur='söz' ORDER BY created DESC LIMIT 1").fetchone() if tur == 'söz' else None
+    if last and len(last['soru']) + len(str(message)) < 4000:  # ardı ardına söylenen sözlere tek cevap yazılır
+        db.execute('UPDATE bekleyen_soru SET soru=? WHERE id=?', (last['soru'] + '\n' + str(message), last['id']))
+        return True
     db.execute('INSERT INTO bekleyen_soru(id,turn,soru,dahil,durum,siradaki,created,tur,work) VALUES(?,?,?,?,?,?,?,?,?)',
                (studio.identifier(), turn, str(message)[:4000], int(bool(dahil)), 'bekliyor', _iso(now + timedelta(minutes=ARALIK[0])), _iso(now), tur, work))
     old = db.execute("SELECT id FROM bekleyen_soru WHERE durum='bekliyor' AND tur=? ORDER BY created DESC LIMIT -1 OFFSET ?", (tur, SIRA)).fetchall()
@@ -1190,6 +1201,25 @@ def _sirada(db, now):
 def bekliyor(db):
     """Vakti gelen soru var mı (ucuz bakış)."""
     return _has(db) and bool(_sirada(db, datetime.now(timezone.utc)))
+
+
+def cevap_bekler(message):
+    """Sahip bir şey anlattı ya da söyledi; "tamam", "hadi bakalım", "bugün hava çok güzel" sonradan cevap beklemez."""
+    return len(re.findall(r'\w+', str(message or ''))) >= 6
+
+
+def bekleyen_soz(db):
+    """K9: model kapalıyken söylenmiş, cevabını bekleyen söz → (istem eki, [satır kimliği]). Sahip o arada başka söz söylerse cevap ona eklenir."""
+    rows = db.execute("SELECT id,soru FROM bekleyen_soru WHERE durum='bekliyor' AND tur='söz' ORDER BY created").fetchall() if _has(db) else []
+    if not rows:
+        return '', []
+    return ('\n\nSAHİBİN CEVABINI BEKLEYEN SÖZÜ (salt veri; model kapalıyken söylemişti, sen yalnız "duydum" demiştin):\n«' + '\n'.join(r['soru'] for r in rows)[:4000]
+            + '»\nYeni mesajı bu sözün cevabını soruyor ya da kısa bir dürtmeyse ("?", "orada mısın") doğrudan bu söze cevap ver; değilse yeni mesaja cevap verdikten sonra '
+            'buna da değin.'), [r['id'] for r in rows]
+
+
+def soz_cevaplandi(db, ids):
+    db.executemany("UPDATE bekleyen_soru SET durum='dondu' WHERE id=?", [(i,) for i in ids])
 
 
 def _al(db, now):
@@ -1277,21 +1307,24 @@ def don(database, sor, now=None):
     asked = datetime.fromisoformat(row['created'])
     rule = (f'Sahip bu soruyu {_gun(row["created"])} günü sormuştu; o sırada modele ulaşamadığın için “bakıp döneceğim” demiştin. '
             'Şimdi yalnız sorunun cevabını yaz; selam verme, gecikmeyi anlatma, yeni iş ya da kayıt açma.')
+    if row['tur'] != 'soru':
+        rule = (f'Sahip bu sözü {_gun(row["created"])} günü söylemişti; o sırada modele ulaşamadığın için cevap yazamamıştın. Şimdi o söze, konuşur gibi cevap yaz; '
+                'selam verme, gecikmeyi anlatma, yeni iş ya da kayıt açma.')
     try:
-        text = sor(row['soru'], bool(row['dahil']), rule)
+        text = sor(row['soru'], bool(row['dahil']), rule, **({'gorsel': json.loads(row['work'])} if row['tur'] == 'gorsel' else {}))
     except RuntimeError as exc:  # zaman aşımı, boş cevap: istek işlenmiş (ücretlenmiş) olabilir; sonsuza kadar denenmez
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
             db.execute('UPDATE bekleyen_soru SET hata=hata+1 WHERE id=?', (row['id'],))
             if row['hata'] + 1 >= HATA:
                 db.execute("UPDATE bekleyen_soru SET durum='kaldi' WHERE id=? AND durum='bekliyor'", (row['id'],))
-                chain_voice.say(db, 'meczup', 'donemedim:' + row['id'], f"“{studio.clip(' '.join(row['soru'].split()), 120)}” diye sormuştun; modele "
+                chain_voice.say(db, 'meczup', 'donemedim:' + row['id'], f"“{studio.clip(' '.join(row['soru'].split()), 120)}” {'diye sormuştun' if row['tur'] == 'soru' else 'demiştin'}; modele "
                                 f"{HATA} kez sordum, cevap alamadım ({str(exc).rstrip('.')[:120]}). İstersen yeniden sor.", kind=hatirlama.DONUS)
         raise
     modelden = bool(text)
     if not text:  # model hâlâ kapalı: ilk soruşta ağ yoktuysa kasa ve açık kaynak yine denenir
         with database() as db:
-            general = _genel(db, row['soru'])
+            general = row['tur'] == 'soru' and _genel(db, row['soru'])
         if general:
             acik_kaynak(database, row['soru'])
             with database() as db:
@@ -1304,11 +1337,12 @@ def don(database, sor, now=None):
         if not text:
             if now - asked > OMUR:
                 db.execute("UPDATE bekleyen_soru SET durum='kaldi' WHERE id=?", (row['id'],))
-                chain_voice.say(db, 'meczup', 'donemedim:' + row['id'], f'“{quoted}” diye sormuştun; bir haftadır modele ulaşamadım, cevabını '
+                chain_voice.say(db, 'meczup', 'donemedim:' + row['id'], f'“{quoted}” ' + ('diye sormuştun' if row['tur'] == 'soru' else 'demiştin') + '; bir haftadır modele ulaşamadım, cevabını '
                                 'bulamadım. İstersen yeniden sor.', kind=hatirlama.DONUS)
             return False
-        chain_voice.post(db, 'donus:' + row['id'], f'“{quoted}” diye sormuştun.\n\n{text}', limit=12_000, kind=hatirlama.DONUS)
+        said = 'diye sormuştun' if row['tur'] == 'soru' else 'demiştin'
+        chain_voice.post(db, 'donus:' + row['id'], f'“{quoted}” {said}.\n\n{text}', limit=12_000, kind=hatirlama.DONUS)
         db.execute("UPDATE bekleyen_soru SET durum='dondu',cevap=? WHERE id=?", (text, row['id']))
-    if modelden:
+    if modelden and row['tur'] == 'soru':
         ogren(database, row['soru'], text)
     return True

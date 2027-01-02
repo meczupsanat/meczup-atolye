@@ -41,6 +41,8 @@ class Meta:
     def get(self, url, token='', params=None, **_):
         if 'oauth/access_token' in url:
             return {'access_token': 'uzun', 'expires_in': 5000000}
+        if '/me/permissions' in url:
+            return {'data': [{'permission': p, 'status': 'declined' if p == 'pages_read_user_content' else 'granted'} for p in self.izin.split(',') if p]}
         if '/me/accounts' in url:
             return {'data': self.sayfalar if 'business_management' in self.izin else []}
         if 'graph.threads.net' in url:
@@ -94,6 +96,10 @@ class MetaBagla(unittest.TestCase):
         print('\n  dönüş:', self.meta.donus.replace(str(self.server.server_port), '<kapı>'))
         self.assertIn('Bağlantı Kalıcı Kaydedildi', page)
         self.assertEqual([(a['label'], a['page_id']) for a in self.hesaplar('instagram')], [('@meczupsanat', '222')])  # Instagram'ı olan Sayfa
+        with atolye.database() as db:  # ADR-078: Meta izinleri belirteç cevabında yazmaz
+            izinler = social_accounts.granted_scopes(db, 'instagram')
+        self.assertIn('pages_manage_posts', izinler)
+        self.assertNotIn('pages_read_user_content', izinler)  # verilmeyen izin verilmiş sayılmaz
         again = json.loads(self.ac(f'http://127.0.0.1:{self.server.server_port}/api/dis-servisler', {'action': 'extend', 'provider': 'instagram'}))
         self.assertIn('Bağlantı Kalıcı Kaydedildi', self.ac(self.meta.onayla(again['authorize_url'])))  # izin genişletme de aynı yoldan
         self.assertEqual(len(self.hesaplar('instagram')), 1)

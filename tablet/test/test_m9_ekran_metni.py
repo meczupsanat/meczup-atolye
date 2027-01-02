@@ -47,7 +47,9 @@ class ScreenTextTest(unittest.TestCase):
 class ClientFilterSourceTest(unittest.TestCase):
     def test_every_element_text_goes_through_the_filter(self):
         source = (WEB / 'atolye.js').read_text(encoding='utf-8')
-        self.assertIn('node.textContent = ekranMetni(value);', source)
+        body = source[source.index('function element('):source.index('function button(')]
+        self.assertIn('const text = ekranMetni(value);', body)  # ADR-070: süzülen metin yazılır, ham değer hiçbir dalda yazılmaz
+        self.assertEqual(body.count('value'), 3)
         for key in ('daily_summary', 'deadline', 'awaiting_owner'):
             self.assertRegex(source, r"\b%s:'[A-ZÇĞİÖŞÜ]" % key)
 

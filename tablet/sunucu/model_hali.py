@@ -92,6 +92,25 @@ def geciken():
     return {'model': rows[-1][0], 'neden': rows[-1][2], 'dakika': int((time.monotonic() - rows[-1][1]) // 60)} if rows else None
 
 
+def cevap_ani(now=None):
+    """Son olay başarılı bir cevapsa anı (UTC), değilse None: bekleyen işler model gelince sırasını beklemeden sürer (ADR-069)."""
+    from datetime import datetime, timedelta, timezone
+    with _LOCK:
+        if not _SON:
+            return None
+        when, why = next(reversed(_SON.values()))
+    return None if why else (now or datetime.now(timezone.utc)) - timedelta(seconds=time.monotonic() - when)
+
+
+def bekleme():
+    """İş verildiği anda model kapalıysa sahibe söylenecek tek cümle; açıksa ''."""
+    last = kesinti()
+    if not last:
+        return ''
+    return ('Ücretsiz kota şu an dolu; açılınca kendim başlarım.' if last['neden'] == 'kota'
+            else 'Model şu an cevap vermiyor; gelince kendim başlarım.')
+
+
 def _once(minutes):
     return 'az önce' if minutes < 1 else f'{minutes} dakika önce'
 

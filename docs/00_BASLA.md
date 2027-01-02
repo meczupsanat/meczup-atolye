@@ -1,6 +1,10 @@
 # Meczup Atölye — her araç için tek başlangıç noktası
 
-## 30 Aralık 2026 · 0.87-test.4 — güncel
+## 30 Aralık 2026 · 0.87-test.6 — güncel
+
+Güncel sürüm **0.87-test.6** (kod 96, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.6.md). Dal `fix/tablet-denemesi-20261229`. Dışarıdan geleni önce Python ayıklar, işe yarayan kasada kalır (ADR-061); 0.87-test.5 kurulmadan geçildi, içindekiler bunda. 31 Aralık: Atölye sahip gibi kullanılıp incelendi; [listedeki](incelemeler/2026-12-31-sahip-gibi-kullanim.md) dokuz kritik kapandı (ADR-062). Sıradaki: GitHub'da tam takım, kalan orta bulgular ve sahibin kaldırma kararı. `main` ve kurulum bekler.
+
+## 30 Aralık 2026 · 0.87-test.4 — `main`de
 
 Güncel sürüm **0.87-test.4** (kod 94, imzalanmadı) — [sürüm kaydı](surumler/0.87-test.4.md). Dal `fix/tablet-denemesi-20261229`. Tablette **0.87-test.3** kurulu (kod 93). Bu sürüm, kurulumdan sonraki ilk kullanımda görülenleri kapatır: oda geçişinde harita zıplaması, kart kararının iş teklifine dönmesi, yedek denenirken üst çubuk yazısı, platform gündeminde gizlenen neden, kesilen “yarım kalan istek” başlığı. Sıradaki: sahibin onayıyla `main` → tablette “Güncelle”; cihaz kabulü (S29) sürüyor.
 

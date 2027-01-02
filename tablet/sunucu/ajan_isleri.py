@@ -30,11 +30,13 @@ def listing(db, limit=200):
     except sqlite3.Error:
         return []
     import chain_keeper
+    stopped = _has(db, 'personal_runs')
     out = []
     for row in rows:
         chain_state = row['chain_state'] or ''
+        duran = chain_state == 'running' and stopped and db.execute("SELECT 1 FROM personal_runs WHERE id=? AND state='blocked'", (row['run'],)).fetchone()
         if chain_state in CHAIN_LABEL:
-            state, active = CHAIN_LABEL[chain_state], True
+            state, active = 'Durdu' if duran else CHAIN_LABEL[chain_state], True  # ADR-068: duran iş "Çalışıyor" görünmez
         elif chain_state in ('approved',):
             state, active = 'Onaylandı', False
         else:

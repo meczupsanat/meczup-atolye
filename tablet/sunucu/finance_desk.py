@@ -101,6 +101,16 @@ FINANCE_CUES = ('finans', 'piyasa', 'borsa', 'hisse', 'endeks', 'kripto', 'bitco
 GUNDEM_CUES = ('fed', 'faiz', 'enflasyon', 'tcmb', 'merkez bankasi', 'piyasa', 'borsa', 'petrol', 'dolar', 'kripto',
                'bitcoin', 'ekonomi', 'buyume', 'issizlik', 'tahvil', 'resesyon', 'opec', 'altin', 'cpi', 'fomc',
                'ecb', 'avrupa merkez', 'para politikasi', 'kur', 'ihracat', 'cari acik', 'gdp', 'inflation')
+# Ekiyle de tanınan sözler ("akaryakıta zam", "faizi"); ötekiler yalın aranır ("altında", "kriptografi" finans değildir).
+GUNDEM_KOK = ('akaryakit', 'benzin', 'motorin', 'faiz', 'enflasyon', 'borsa', 'petrol', 'dolar', 'tahvil', 'ihracat', 'issizlik', 'ekonomi', 'merkez bankas')
+_GUNDEM = re.compile(r'(?<![a-z0-9])(?:(?:' + '|'.join(map(re.escape, GUNDEM_CUES)) + r')(?![a-z0-9])|(?:' + '|'.join(GUNDEM_KOK) + '))')
+
+
+def gundem_sozu(text):
+    """Metin finansın gündeminden mi?"""
+    return bool(_GUNDEM.search(folded(text)))
+
+
 RULE = (
     "Öngörü ya da öneri verirsen her birini AYRI SATIRA şu biçimde yaz (yalnız listedeki anahtarlar):\n"
     "ÖNGÖRÜ → varlık: <anahtar> · yön: yukarı|aşağı|yatay · ufuk: 1 gün|7 gün|30 gün|90 gün · "
@@ -479,8 +489,7 @@ def agenda(db, now=None, limit=8):
     found = []
     for row in db.execute('SELECT title,url,body,published,kind FROM source_events WHERE updated>=? '
                           'ORDER BY updated DESC LIMIT 200', (since,)):
-        text = folded(f"{row['title']} {row['body'][:400]}")
-        if any(re.search(r'(?<![a-z0-9])' + re.escape(cue) + r'(?![a-z0-9])', text) for cue in GUNDEM_CUES):
+        if gundem_sozu(f"{row['title']} {row['body'][:400]}"):
             found.append({'baslik': row['title'][:200], 'ozet': ' '.join(row['body'].split())[:280],
                           'tarih': row['published'][:16], 'url': row['url'][:300]})
         if len(found) >= limit:

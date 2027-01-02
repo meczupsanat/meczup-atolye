@@ -41,6 +41,9 @@ CODE_ATTEMPTS = 5
 MAX_REQUEUES = 20      # bilgisayar iş ortasında kapanırsa iş sıraya döner (deneme sayılmaz)
 MAX_FAILURES = 2       # bilgisayarın açıkça bildirdiği hata
 STAGING = 'mp4-istasyon-gecici'
+# ADR-082: bilgisayar yokken bu araçları açık tablet ekranı yapar (``web/ekran-istasyonu.js``); aynı kuyruk, aynı teslim.
+EKRAN = {'id': 'ekran', 'name': 'tablet ekranı'}
+EKRAN_ARACLARI = ('music_process', 'dikey_kesit', 'bosluk_sikilastir', 'hazir_video', 'ses_cikar')
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 TAILSCALE_NET = ('100.64.0.0', 10)
 
@@ -359,7 +362,35 @@ def request(db, root, token, data):
     action = data.get('action')
     if action == 'pair':
         return pair(db, data)
-    station = authenticate(db, token)
+    return _istasyon(db, root, authenticate(db, token), action, data)
+
+
+def ekran(db, root, data):
+    """Açık tablet ekranı: sahibin kendi oturumu; eşleştirme ve ağ kapısı yoktur. FFmpeg'li bilgisayar eşliyse onun yapabildiği iş onundur."""
+    if not db.in_transaction:
+        db.execute('BEGIN IMMEDIATE')
+    action = data.get('action')
+    if action == 'claim':
+        db.execute("UPDATE mp4_station_jobs SET state='queued',station='',claim='',lease_until='' WHERE state='claimed' AND station='ekran' AND lease_until<=?",
+                   (studio.stamp(),))
+    elif action == 'birak':  # ekran kapandı, sahip dokundu: deneme sayılmaz
+        job = _job_for(db, EKRAN, data)
+        db.execute("UPDATE mp4_station_jobs SET state='queued',station='',claim='',lease_until='',updated=? WHERE id=?", (studio.stamp(), job['id']))
+        return {'ok': True}
+    elif action == 'hello':
+        raise ValueError('İstasyon işlemi geçersiz.')
+    return _istasyon(db, root, EKRAN, action, data)
+
+
+def nerede(db):
+    return 'bilgisayar istasyonunda' if can_do(db, ('ffmpeg',)) else 'tabletin ekranı açıkken'
+
+
+def _kim(station):
+    return 'tablette' if station['id'] == 'ekran' else f"bilgisayar istasyonu ({station['name']})"
+
+
+def _istasyon(db, root, station, action, data):
     if action == 'hello':
         caps = _capabilities(data.get('capabilities'))
         name = studio.field(data, 'name', 60, False) or station['name']
@@ -373,9 +404,12 @@ def request(db, root, token, data):
     db.execute('UPDATE mp4_stations SET last_seen=? WHERE id=?', (studio.stamp(), station['id']))
     if action == 'claim':
         sweep(db)
-        caps = _caps(station)
+        caps = {} if station is EKRAN else _caps(station)
         for job in db.execute("SELECT * FROM mp4_station_jobs WHERE state='queued' ORDER BY created").fetchall():
-            if not all(caps.get(n) for n in json.loads(job['needs'])):
+            if station is EKRAN and (job['kind'] not in ('music', 'd4') or json.loads(job['spec']).get('tool') not in EKRAN_ARACLARI
+                                     or can_do(db, json.loads(job['needs']))):
+                continue
+            if station is not EKRAN and not all(caps.get(n) for n in json.loads(job['needs'])):
                 continue
             claim = secrets.token_hex(16)
             db.execute("UPDATE mp4_station_jobs SET state='claimed',station=?,claim=?,lease_until=?,error='',updated=? WHERE id=?",
@@ -471,7 +505,7 @@ def _fail(db, job, message):
         istasyon_isleri.failed(db, job, json.loads(job['spec']), message)
     if job['kind'] == 'music':
         import music_room
-        music_room.failed(db, json.loads(job['spec'])['op'], 'Bilgisayar istasyonu: ' + message)
+        music_room.failed(db, json.loads(job['spec'])['op'], ('' if job['station'] == 'ekran' else 'Bilgisayar istasyonu: ') + message)
     if job['kind'] == 'tool':
         spec = json.loads(job['spec'])
         error = 'Bilgisayar istasyonu: ' + message
@@ -519,12 +553,16 @@ def _finish(db, root, station, job, spec, chosen):
             _check_mp4(file, bool(spec['board'].get('audio_asset')))
         outputs.append((upload, file, digest))
     adopted = []
+    if spec.get('tool') == 'ses_cikar':  # yalnız döküm için çıkarılan ses esere girmez
+        import hazir_video
+        hazir_video.ses_geldi(db, root, job, spec, outputs[0][1])
+        outputs = []
     for upload, file, digest in outputs:
         asset = _adopt(db, root, job['work'], file, upload['name'], upload['size'], spec['room'], spec['agent'])
         db.execute('UPDATE mp4_station_uploads SET asset=? WHERE id=?', (asset, upload['id']))
         adopted.append({'asset': asset, 'name': upload['name'], 'sha256': digest, 'bytes': upload['size']})
     result = {'outputs': adopted, 'execution': 'station', 'station': station['name'],
-              'quality': {'passed': False, 'findings': ['Bilgisayar istasyonundan alındı; içerik incelemesi gerekli.']},
+              'quality': {'passed': False, 'findings': [_kim(station)[0].upper() + _kim(station)[1:] + ' hazırlandı; içerik incelemesi gerekli.']},
               'artistic_acceptance': 'pending'}
     if job['kind'] == 'storyboard':
         import room_files
@@ -538,8 +576,8 @@ def _finish(db, root, station, job, spec, chosen):
         result['notice'] = istasyon_isleri.finish(db, root, job, spec, adopted, station['name'])
     elif job['kind'] == 'music':
         import music_room
-        music_room.finish(db, spec['op'], adopted, where=f"bilgisayar istasyonu ({station['name']})")
-        result['notice'] = f"Müzik odası işi bilgisayarda ({station['name']}) FFmpeg ile yapıldı."
+        music_room.finish(db, spec['op'], adopted, where=_kim(station))
+        result['notice'] = 'Müzik odası işi tablette yapıldı.' if station is EKRAN else f"Müzik odası işi bilgisayarda ({station['name']}) FFmpeg ile yapıldı."
     else:
         result['creative_preferences'] = spec['args'].get('_creative_preferences')
         db.execute("UPDATE personal_tool_operations SET state='done',result=?,error='' WHERE run=? AND position=? AND ordinal=?",
@@ -677,6 +715,9 @@ def brief_line(db):
     if not old:
         return ''
     who = stations(db)
+    if not who and not db.execute("SELECT 1 FROM mp4_station_jobs WHERE state='queued' AND created<=? AND kind NOT IN ('music','d4')",
+                                  ((_now() - timedelta(hours=24)).isoformat(),)).fetchone():
+        return f'{old} ses ya da video işi bir günden uzun süredir bekliyor: Atölye ekranı açık ve dokunulmadan kalınca yapılır.'
     tail = f"(son görülme: {_ago(who[0]['last_seen'])})" if who else '(eşli bilgisayar yok)'
     return f'MP4 istasyonu: {old} iş bir günden uzun süredir bilgisayarı bekliyor {tail}: Ayarlar → Kurallar ve kurulum → MP4 istasyonu.'
 

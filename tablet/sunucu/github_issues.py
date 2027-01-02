@@ -3,7 +3,8 @@
 Belirteç ince ayarlı (fine-grained) olmalı ve yalnız tek depoda "Issues: Read and write" izni taşımalı; depo gizliyse
 (L13) yeni sürüm denetimi için "Actions: Read" ve "Contents: Read" de eklenir (``guncelleme``, salt okuma). Atölye
 başka hiçbir GitHub işlemi yapmaz (kod, dal, PR yok). Belirteç gizli kasada (``secret_store``) durur, veritabanına
-ve yedeğe girmez. "GitHub'a gönder" dokunuşu sahibin onayıdır (S2); gönderilen her taslağın adresi geri döner.
+ve yedeğe girmez. "GitHub'a gönder" dokunuşu sahibin onayıdır (S2); sohbette bildirdiği hata ise dokunuşsuz gider
+(ADR-072). Gönderilen her taslağın adresi geri döner.
 """
 import json
 import re
@@ -17,6 +18,10 @@ API = 'https://api.github.com'
 REPO = re.compile(r'^[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}$')
 TOKEN = re.compile(r'^(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{30,255})$')
 LABEL = 'atolye-taslak'
+
+
+class Belirsiz(ValueError):
+    """GitHub'ın cevabı okunamadı: iş açılmış da olabilir; kendiliğinden yeniden gönderilmez."""
 
 
 def status(data_dir):
@@ -68,5 +73,5 @@ def send(data_dir, title, body, *, requester=None):
                  {'title': title, 'body': body, 'labels': [LABEL]}, requester)
     url = str((data or {}).get('html_url') or '')
     if not url.startswith('https://github.com/'):
-        raise ValueError('GitHub yanıtı okunamadı; taslak gönderilmemiş olabilir, depoda kontrol et.')
+        raise Belirsiz('GitHub yanıtı okunamadı; taslak gönderilmemiş olabilir, depoda kontrol et.')
     return {'url': url, 'number': data.get('number'), 'repo': saved['repo']}

@@ -53,32 +53,57 @@ class IkiTur(L21Base):
 
 
 class SonrakiTurKutusu(L21Base):
-    def tara(self, satir):
-        calls, asil = [], filter_model([])
+    """30 Aralık (sahip: "işe yaramayacak şey için kota dahi harcanmamalı"): Atölye'de ne değişeceği Meczup'un tek toplu
+    okumasında söylenir. Söylenemiyorsa bulgu ilerlemez; yalnız gelişimle ilgili bulgu için oda ayrıca çağrılmaz."""
+
+    def tara(self, oneri):
+        calls, asil = [], filter_model([], oneri=oneri)
 
         def model(prompt):
             calls.append(prompt)
-            text = asil(prompt)
-            return text + satir if 'kendi alanından bir kez derinleştir' in prompt and 'ses modeli' in prompt else text
-        character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=self.fetch([]), free_model_call=model, now=self.now,
-                                            root=atolye.asset_root(), max_signals=3)
+            return asil(prompt)
+        res = character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=self.fetch([]), free_model_call=model,
+                                                  now=self.now, root=atolye.asset_root(), max_signals=3)
         with atolye.database() as db:
             kutu = [r['text'] for r in db.execute("SELECT text FROM next_round_ideas WHERE source='Araştırmacı'")]
-            deep = db.execute("SELECT deep FROM research_routes WHERE targets LIKE '%gelisim%'").fetchone()[0]
-        return kutu, deep, calls
+            yollar = [dict(r) for r in db.execute("SELECT * FROM research_routes WHERE targets LIKE '%gelisim%'")]
+        oda = [c for c in calls if 'kendi alanından bir kez derinleştir' in c and 'ses modeli' in c]
+        return res, kutu, yollar, oda
 
-    def test_atolyede_ne_degisecegi_soylenemeyen_haber_girmez(self):
-        kutu, deep, calls = self.tara('')
-        self.assertEqual(kutu, [])
-        self.assertTrue(deep)  # bulgu kaybolmaz: Esin Atlası'nda
-        soran = [c for c in calls if 'kendi alanından bir kez derinleştir' in c and scope_brake.MARKER in c]
-        self.assertEqual(len(soran), 1)  # yalnız gelişim bulgusunda sorulur
-        self.assertIn('ses modeli', soran[0])
+    def test_degisecek_bir_sey_yoksa_bulgu_ilerlemez_ve_oda_cagrilmaz(self):
+        res, kutu, yollar, oda = self.tara('')
+        self.assertEqual((kutu, yollar, oda), ([], [], []))
+        self.assertEqual(res['filtered'], 2)  # magazin ve karşılığı olmayan gelişim haberi
 
-    def test_somut_oneri_girer_kendi_satiri_metinde_kalmaz(self):
-        kutu, deep, _ = self.tara('\nSonraki tur önerisi: Şiir seslendirme tablette internetsiz çalışsın.')
+    def test_somut_oneri_tek_okumada_gelir_oda_cagrilmaz(self):
+        _, kutu, yollar, oda = self.tara('Şiir seslendirme tablette internetsiz çalışsın.')
         self.assertEqual(kutu, ['Şiir seslendirme tablette internetsiz çalışsın.'])
-        self.assertNotIn('Sonraki tur önerisi', deep)
+        self.assertEqual(oda, [])
+        self.assertEqual([(r['deep'], r['state']) for r in yollar], [('Şiir seslendirme tablette internetsiz çalışsın.', 'teslim')])
+
+
+class EskiOneriler(L21Base):
+    """0.87-test.2 haber başlığıyla oda yorumunu öneri diye yazıyordu; o kayıtlar bir kez kapanır, geri getirilebilir."""
+
+    def test_eski_bicim_bir_kez_kapanir_digerleri_kalir(self):
+        def ekle(db, text, source='Araştırmacı'):
+            return scope_brake.capture(db, f'{scope_brake.MARKER} {text}', source=source)[0]
+        with atolye.database() as db:
+            eski = ekle(db, 'arize-phoenix: v23; 5; 0 — Tasarı Odası: sürüm notu; izlenebilir')
+            cift = ekle(db, 'Konyalı sanayiciler eğitim alıyor — Konyalı sanayiciler eğitim alıyor')
+            somut = ekle(db, 'Şiir seslendirme tablette internetsiz çalışsın')
+            saklanan = ekle(db, 'Başka bir haber — Analiz Masası: yorum')
+            scope_brake.decide(db, {'id': saklanan, 'action': 'keep'})
+            sohbet = ekle(db, 'Panel — Tasarı Odası: eklensin', source='Meczup')
+            self.assertEqual(scope_brake.eskileri_kapat(db), 2)
+            durum = {r['id']: r['state'] for r in scope_brake.listing(db)['items']}
+            self.assertEqual([durum[i] for i in (eski, cift, somut, saklanan, sohbet)], ['dismissed', 'dismissed', 'new', 'kept', 'new'])
+            self.assertEqual({r['id'] for r in scope_brake.listing(db)['items'] if r['eski']}, {eski, cift})
+            for i in (eski, cift):
+                scope_brake.decide(db, {'id': i, 'action': 'undo'})
+            self.assertEqual(scope_brake.eskileri_kapat(db), 0)  # geri getirilen yeniden kapatılmaz
+            self.assertEqual({r['state'] for r in scope_brake.listing(db)['items'] if r['id'] in (eski, cift)}, {'new'})
+            self.assertFalse(any(r['eski'] for r in scope_brake.listing(db)['items']))
 
 
 class GitHub(L21Base):

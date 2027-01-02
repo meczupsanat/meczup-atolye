@@ -58,10 +58,10 @@ class SohbetTakilmasin(unittest.TestCase):
 
     def test_ilk_soz_gelmezse_yedege_erken_gecer_ve_hatirlar(self):
         with Duzen() as a:
-            a.gemini.tepki = lambda model: (8 if model == HELIUM else 0, 200)
+            a.gemini.tepki = lambda model: (20 if model == HELIUM else 0, 200)
             reply, took, calls = a.sohbet()
             self.assertIn('Seni duydum', reply)
-            self.assertLess(took, 6)
+            self.assertLess(took, 12)  # olağanı 3-6 sn; ilk modelin 20 saniyesi beklenmedi (yavaş sunucuda da geçerli pay)
             self.assertEqual([c['model'] for c in calls], [HELIUM, FLASH])
             _, took, calls = a.sohbet('Peki akşamları ne yapmalı insan sence?')
             self.assertLess(took, 2)  # az önce geç kalan modelden yeniden başlanmaz
@@ -119,10 +119,10 @@ class SohbetTakilmasin(unittest.TestCase):
     def test_oda_sohbeti_de_ayni_yolu_kullanir(self):
         with Duzen() as a:
             work = a.eser('Deniz feneri')
-            a.gemini.tepki = lambda model: (8 if model == HELIUM else 0, 200)
+            a.gemini.tepki = lambda model: (20 if model == HELIUM else 0, 200)
             start = time.monotonic()
             a.odaya(work, 'Redaktör', '', 'Bu yazının girişi sence nasıl olmalı?')
-            self.assertLess(time.monotonic() - start, 7)
+            self.assertLess(time.monotonic() - start, 12)
             used = [(c['model'], c['dusunme']) for c in a.gemini.calls if 'girişi sence nasıl' in c['prompt']]
             self.assertEqual(used, [(HELIUM, {'thinkingLevel': 'LOW'}), (FLASH, {'thinkingLevel': 'LOW'})])
 

@@ -63,6 +63,16 @@ class ScopeBrakeTests(unittest.TestCase):
         self.assertIn('Haftalık rapor paneli eklensin.', md)
         self.assertIn('Karanlık mod', md)
 
+    def test_oneri_isareti_cevabin_icinde_gorunmez(self):
+        """ADR-073: öneri kutuya düşer; cevapta satırı kalmaz. Cevabın kendisi öneriyse yalnız işareti düşer."""
+        f = scope_brake.sohbete
+        uzun = 'Kapak hazır, renkleri senin dediğin gibi koyulttum. Beğenirsen paylaşırım.'
+        self.assertEqual(f(uzun + '\n\nSonraki tur önerisi: Panele arama eklensin.'), uzun)
+        self.assertEqual(f(uzun + ' Sonraki tur önerisi: Panele arama eklensin.'), uzun)
+        self.assertEqual(f(uzun + '\n- **Sonraki tur önerisi:** Panele arama eklensin.'), uzun)
+        self.assertEqual(f('Bence şu: Sonraki tur önerisi: Panele arama eklensin.'), 'Bence şu: Panele arama eklensin.')
+        self.assertEqual(f(uzun), uzun)
+
     def test_meczup_prompt_carries_the_scope_brake_rule(self):
         with atolye.database() as db:
             ctx = meczup_dialogue.context(db, {'message': 'Atölye nasıl gelişebilir?'})

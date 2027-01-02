@@ -150,8 +150,15 @@ finally:
     const feb6TodayItem = pad.locator('#today-grid [data-today-lane="approval"] button.today-item', {hasText: 'Instagram'}).filter({hasText: '6 Şubat Deprem Anması'}).first();
     await feb6TodayItem.waitFor();
     await feb6TodayItem.click();
-    await pad.getByRole('heading', {name: /Otomatik Paylaşım Onayı/}).waitFor();
-    await pad.getByRole('button', {name: /Reels MP4 indir|9:16 Meczup Kartını indir/}).first().waitFor();
+    await pad.locator('.paylasim-karti').waitFor();
+    // ADR-081: metin kutusu metni kadar uzar (içinde kaydırılmaz); karar düğmesi kaydırmadan görünür.
+    const uzun = pad.locator('.paylasim-karti textarea').first(), eski = await uzun.inputValue();
+    await uzun.fill(Array(14).fill('Uzun bir söz; okumak için kutunun içinde kaydırmak gerekmesin.').join('\n'));
+    assert.ok(await uzun.evaluate(t => t.scrollHeight <= t.clientHeight + 2 && t.clientWidth > 500), 'metin kutuda sığmıyor');
+    await uzun.fill(eski);
+    const karar = await pad.getByRole('button', {name: 'Onayla ve Takvime Al', exact: true}).boundingBox();
+    assert.ok(karar && karar.y + karar.height <= pad.viewportSize().height, 'karar düğmesi ekranın dışında');
+    await pad.getByRole('button', {name: /Reels MP4 indir|Meczup kartını indir/}).first().waitFor();
     await pad.getByRole('button', {name: 'Onayla ve Takvime Al', exact: true}).click();
     await pad.waitForFunction(() => !document.getElementById('desk-dialog')?.open);
 

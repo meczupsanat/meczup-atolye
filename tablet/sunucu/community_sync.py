@@ -88,6 +88,10 @@ def initialize(db):
         updated TEXT NOT NULL,
         UNIQUE(platform, account_id, remote_comment_id)
       );
+      CREATE TABLE IF NOT EXISTS yorum_okuma(
+        platform TEXT NOT NULL, account_id TEXT NOT NULL, checked TEXT NOT NULL, ok INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
+        ust_uste INTEGER NOT NULL DEFAULT 0, soylendi TEXT NOT NULL DEFAULT '', PRIMARY KEY(platform, account_id)
+      );
       CREATE INDEX IF NOT EXISTS live_comments_state ON live_comments(state, updated DESC);
     ''')
     trust_system.initialize(db)  # S1: trust_unit / owner_reason / auto_by_trust columns
@@ -518,7 +522,53 @@ def undo_comment(db, cid):
     return result
 
 
-def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live=True, now=None):
+# ADR-079: okuma her dakika değil. X okumayı gönderi başına ücretlendirir, Meta saatlik sayar.
+OKUMA_ARASI = {'x': timedelta(hours=1)}
+OKUMA_ARASI_GENEL = timedelta(minutes=15)
+SOYLE = 3  # üst üste bu kadar okunamayınca Meczup nedenini bir kez söyler
+
+
+def okuma_durumu(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='yorum_okuma'").fetchone():
+        return []
+    return [dict(r) for r in db.execute('SELECT o.* FROM yorum_okuma o JOIN social_accounts a ON a.platform=o.platform AND a.account_id=o.account_id '
+                                        'WHERE a.connected=1 ORDER BY o.platform')]
+
+
+def _okundu_mu(database, acc, now):
+    with database() as db:
+        row = db.execute('SELECT checked FROM yorum_okuma WHERE platform=? AND account_id=?', (acc['platform'], acc['account_id'])).fetchone()
+    return bool(row) and now - datetime.fromisoformat(row[0]) < OKUMA_ARASI.get(acc['provider'], OKUMA_ARASI_GENEL)
+
+
+def _okuma_yaz(database, acc, now, exc=None):
+    """Okuma sonucu; okunamıyorsa nedeni kalır ve süren nedeni Meczup sohbette bir kez söyler (ağ yoksa susar)."""
+    import chain_voice
+    import error_log
+    from oauth_refresh import ConnectionRequired
+    text, note, say = str(exc or ''), '', True
+    if exc is not None:
+        if isinstance(exc, ConnectionRequired) and not getattr(exc, 'gecici', False):
+            note = text[:160]
+        elif any(code in text for code in ('401', '402', '403')):
+            note = 'hesabın API izni ya da planı yorum okumaya yetmiyor'
+        elif '429' in text:
+            note = 'platformun okuma sınırı doldu, sonra yeniden denenir'
+        else:
+            note, say = error_log.plain(exc)[:160], False
+    with database() as db:
+        old = db.execute('SELECT * FROM yorum_okuma WHERE platform=? AND account_id=?', (acc['platform'], acc['account_id'])).fetchone()
+        ust = 0 if exc is None else (old['ust_uste'] if old else 0) + 1
+        told = old['soylendi'] if old and exc is not None else ''
+        if say and ust >= SOYLE and told != note and db.execute("SELECT 1 FROM sqlite_master WHERE name='meczup_conversation'").fetchone():
+            chain_voice.post(db, f"yorum-okuma:{acc['platform']}:{now.date()}", f"{acc['platform']} yorumlarını okuyamıyorum: {note}. Oradaki yorumlara şimdilik sen bak.")
+            told = note
+        db.execute('INSERT INTO yorum_okuma VALUES(?,?,?,?,?,?,?) ON CONFLICT(platform,account_id) DO UPDATE SET checked=excluded.checked,'
+                   'ok=excluded.ok,note=excluded.note,ust_uste=excluded.ust_uste,soylendi=excluded.soylendi',
+                   (acc['platform'], acc['account_id'], now.isoformat(timespec='seconds'), int(exc is None), note, ust, told))
+
+
+def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live=True, now=None, aralikli=False):
     """Background cycle: pulls comments across all connected YouTube/X/Instagram/Threads accounts (L21 Ö43)
     AND flushes any queued approved/meczup_approved replies that haven't been delivered yet."""
     summary = {'accounts_checked': 0, 'added': 0, 'auto_replied': 0, 'flushed_approved': 0}
@@ -559,8 +609,12 @@ def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live
                                 (str(exc)[:300], studio.stamp(), qr['id']),
                             )
             # 2. Fetch fresh remote comments
-            fetched = fetch_remote_comments(acc['provider'], acc['account_id'], token, http_call=http_call)
-            summary['accounts_checked'] += 1
+            okuma = now or datetime.now(timezone.utc)
+            fetched = []
+            if not aralikli or not _okundu_mu(database, acc, okuma):
+                fetched = fetch_remote_comments(acc['provider'], acc['account_id'], token, http_call=http_call)
+                _okuma_yaz(database, acc, okuma)
+                summary['accounts_checked'] += 1
             if fetched:
                 with database() as db:
                     res = ingest_comments(
@@ -583,7 +637,11 @@ def sync_cycle(database, data_dir, *, model_call=None, http_call=None, send_live
                     res = _answer_comments(db, data_dir, ids, model_call=model_call, send_live=send_live, token=token,
                                            http_call=http_call)
                 summary['auto_replied'] += len(res['auto_replied'])
-        except Exception:
+        except Exception as exc:
+            ag = isinstance(exc, OSError) and not isinstance(exc, HTTPError) or getattr(exc, 'gecici', False)  # ağ yok: bir sonraki turda yine denenir
+            okuma = now or datetime.now(timezone.utc)
+            if aralikli and not ag and not _okundu_mu(database, acc, okuma):
+                _okuma_yaz(database, acc, okuma, exc)
             continue
     return summary
 

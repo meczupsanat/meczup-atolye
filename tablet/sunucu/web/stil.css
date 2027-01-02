@@ -194,14 +194,10 @@ body:not(.phone) .intro { display: none; }
   grid-template-rows: auto;
   align-items: start;
 }
-.studio-sidebar { grid-area: sidebar; display: grid; gap: .9rem; min-width: 0; }
 .map { padding: .75rem; background: #171f29; }
 .map > .section-head { padding: .35rem .25rem 0; }
-.studio-sidebar .panel { background: #19232e; }
-.studio-sidebar .queue { margin: 0; }
 .compose .section-head { margin: 0; }
 .compose #task-form { margin-top: .85rem; }
-.phone .studio-sidebar { display: block; }
 .phone #toggle-composer { display: none; }
 @media (max-width: 800px) {
   .overview { grid-template-columns: minmax(0,1fr); grid-template-areas: "map" "sidebar"; }
@@ -301,12 +297,6 @@ body:not(.phone) .intro { display: none; }
 .room-graph.is-narrow { height: 690px; }
 .room-graph.is-focused.is-narrow .graph-room:not(.open-room) { width: min(92px, 18%); }
 .room-shortcuts { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
-.room-resource #resource-status { color: var(--muted); font-size: .82rem; margin: .4rem 0 .6rem; }
-#resource-items { max-height: 20rem; overflow: auto; }
-.resource-entry { padding: .65rem 0; border-top: 1px solid var(--line); }
-.resource-entry h3 { font-size: 1.25rem; }
-.resource-entry p { margin: .32rem 0; color: var(--muted); font-size: .83rem; }
-.resource-entry a { color: var(--gold); text-decoration: underline; font-size: .82rem; }
 @media (max-width: 520px) {
   .graph-signature { font-size: 2.4rem; padding: .12rem .48rem .25rem; }
   .room-graph.is-focused .graph-signature { font-size: 2rem; }
@@ -317,7 +307,6 @@ body:not(.phone) .intro { display: none; }
 
 body:not(.phone) main { max-width: none; padding-top: .85rem; padding-bottom: 1rem; }
 body:not(.phone) .overview { display: block; }
-body:not(.phone) .studio-sidebar { display: none; }
 .desk-dock {
   display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
   margin-top: .65rem; padding: .45rem;
@@ -331,7 +320,6 @@ body:not(.phone) .studio-sidebar { display: none; }
 }
 #desk-dialog::backdrop { background: #0b1119af; }
 #desk-content > .panel { box-shadow: none; background: transparent; border: 0; margin: 0; }
-#desk-content #resource-items { max-height: 52vh; }
 .agent-bubble {
   position: absolute; left: var(--agent-left); top: var(--agent-top);
   width: min(280px, calc(100% - 18px)); max-height: calc(100% - 18px);
@@ -671,6 +659,7 @@ body:not(.phone) .chat-header > div:first-child { touch-action: none; user-selec
 #today-grid li.is-target > .today-item { border-color: var(--gold); box-shadow: 0 0 0 2px #e8ba7655; }
 #today-grid li .work-choice { margin-top: 6px; }
 .today-context, .today-meta { font-size: .86rem; }
+.hesap-metni { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; font-size: .9rem; }
 .today-meta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .today-empty { margin: .55rem 0 0; }
 @media (max-width: 680px) {
@@ -1881,8 +1870,6 @@ body.phone #phone-unified-host .studio-actions-row {
   margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed rgba(237, 196, 134, .3);
 }
 .chat-launch-text { font-size: .86rem; color: #f3dcb6; margin-right: auto; }
-.chat-launch-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; }
-.chat-launch-name input { flex: 1 1 12rem; min-height: 48px; }  /* yol haritası 8: Atölye'nin verdiği ad */
 .chat-launch.is-undone .chat-launch-text, .chat-launch.is-dismissed .chat-launch-text { color: var(--muted); }
 .chat-launch button, .chat-launch select { min-height: 48px; font-size: .86rem; padding: .3rem .8rem; width: auto; }
 
@@ -2211,6 +2198,7 @@ body.acceptance-reserve.acceptance-on-right:not(.phone) #desk-stage { margin-lef
   color: var(--text); background: #19232e; border: 1px solid var(--gold); border-radius: 16px;
   box-shadow: 0 10px 34px #0009; padding: .7rem .8rem;
 }
+body:has(.secondary-tools[open]) .acceptance-dock { z-index: 1; }  /* açılan Çalışma araçları listesi panelin altında kalmasın */
 .acceptance-dock.acceptance-right { left: auto; right: var(--acceptance-right, 12px); }
 /* L14 (K2): açık pencere kabul panelinin şeridini boş bırakır (kabul.js acceptanceReserve). */
 body.acceptance-reserve:not(.phone) #desk-dialog[open]:not(.window-positioned) {
@@ -2374,10 +2362,10 @@ body.phone .phone-approval-body .flow-card-actions > .phone-check { flex: 1 1 10
 .desk-chat:not(.is-open) > .window-edge, .desk-chat.is-open > #meczup-peek { display: none; }
 #meczup-peek {
   flex: 0 1 34%; min-width: 0; min-height: 60px; display: flex; flex-direction: column; justify-content: center; gap: .1rem; line-height: 1.3;
-  padding: .3rem .9rem; border-radius: 16px; text-align: left; box-shadow: none; position: relative;
+  padding: .3rem .9rem; border-radius: 16px; text-align: left; box-shadow: none; position: relative; overflow: hidden;
 }
 #meczup-peek > strong { color: var(--gold); font-size: .78rem; }
-#meczup-peek > :is(strong, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#meczup-peek > :is(strong, span) { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #meczup-peek > span { font-size: .9rem; color: #cbd5dc; }
 .desk-chat.is-new > #meczup-peek { border-color: var(--gold); }
 .desk-chat.is-new > #meczup-peek::after { content: ''; position: absolute; top: .55rem; right: .7rem; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
@@ -2467,7 +2455,6 @@ body:not(.phone) #desk-dock > button, body:not(.phone) #desk-dock .secondary-too
 .room-about[hidden] { display: none; }
 .room-about p { margin: 0; }
 .room-about .room-does, .agent-bubble .agent-does { color: var(--text); font-size: .92rem; }
-.room-about a { color: var(--gold); }
 /* "Varsayılana döndür" yalnız pencere elle taşındıysa görünür. */
 .window-reset { display: none; }
 .window-positioned > .window-titlebar .window-reset { display: inline-block; }
@@ -2512,12 +2499,28 @@ body:not(.phone) #desk-dialog[open]:not(.window-positioned) { position: fixed; i
 .memory-tabs button[aria-selected=true] { border-color: var(--gold); color: var(--gold); }
 
 /* ADR-041: haber başına tek paylaşım kartı; her platformun kendi metni. */
-.paylasim-metinleri { display: grid; gap: .9rem; margin: .6rem 0; }
-.paylasim-metni { display: grid; gap: .35rem; }
-.paylasim-metni textarea { width: 100%; box-sizing: border-box; line-height: 1.45; }
-.paylasim-yer { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; }
+textarea.buyuyen { max-height: 60vh; resize: none; }
+.paylasim-metinleri { display: grid; gap: .8rem; margin: .3rem 0 .6rem; }
+.paylasim-metni { display: grid; gap: .3rem; min-width: 0; }
+.paylasim-metni textarea { width: 100%; max-height: none; box-sizing: border-box; padding: .8rem 1rem; font-size: 1.08rem; line-height: 1.55; overflow: hidden; }
+.studio-panel .paylasim-yer { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; margin: 0; }
+.studio-panel div.paylasim-yer { min-height: 2rem; }
 .paylasim-yer input { width: 1.25rem; height: 1.25rem; flex: none; margin: 0; }
+.paylasim-yer .paylasim-bicim { margin: 0 0 0 auto; }
 .paylasim-metni.cikti textarea { opacity: .45; }
+.paylasim-gorsel { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; }
+body:not(.phone) #desk-dialog:not(.studio-chat) .studio-panel.paylasim-panel { padding-bottom: 0; }
+.paylasim-karti .paylasim-neden { color: var(--muted); max-width: none; margin: .2rem 0 .4rem; }
+.paylasim-ayrinti > .sub { max-width: none; margin: .35rem 0; }
+.paylasim-alt { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: end; gap: .6rem 1.2rem; margin: .8rem -1.15rem 0; padding: .7rem 1.15rem .8rem; background: #17222d; border-top: 1px solid var(--line); }
+.paylasim-duzelt { flex: 1 1 20rem; }
+.paylasim-karar { flex: 0 1 auto; margin-left: auto; }
+.paylasim-duzelt, .paylasim-karar { display: flex; flex-wrap: nowrap; align-items: end; gap: .5rem; min-width: 0; }
+.paylasim-duzelt label { flex: 1 1 auto; min-width: 0; }
+.studio-panel .paylasim-alt :is(button, label, input) { margin: 0; }
+.studio-panel .paylasim-alt :is(button, input) { box-sizing: border-box; min-height: 46px; height: 46px; }
+.paylasim-alt button { white-space: nowrap; }
+.studio-panel .paylasim-alt .primary { background: linear-gradient(180deg, #f3d39e, #e3b878); color: #1b1308; border-color: #f3d39e; }
 
 /* ===== Tur 3 (13, 18b): simge, başlık ve yazma satırı =====
    Bugün / Ayarlar simgesi panelin içinde durur; panel kayarken yazı altından geçmesin diye başlık satırı üstte sabittir. */

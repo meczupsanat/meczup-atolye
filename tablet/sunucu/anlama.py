@@ -437,12 +437,19 @@ def sor(db, act):
     return f'{head}Hangisini {verb}: {listed}{fresh}'
 
 
+def vakit_sor(db, act):
+    """K2: yayın zamanı söylendi ama saati belli değil; cevabı ``cevap`` okur."""
+    _kayit(db, act['conversation'], 'share', act['message'], soz=act.get('soz', ''), state='soruldu', run=platform_metni.VAKIT,
+           adaylar=[{'run': act['run'], 'work': act['work'], 'title': act['etiket'], 'goal': act.get('hedef', ''), 'etiket': act['etiket'],
+                     'platformlar': act['extra'] or []}])
+
+
 def metin_sor(db, act, isler_):
     """B7: platform metinleri gösterildi, "böyle paylaşayım mı?" soruldu. ``isler_``: [(eylem, gösterilen platformlar)]."""
     _kayit(db, act['conversation'], 'share' if len(isler_) == 1 else 'hepsi:share', act['message'], soz=act.get('soz', ''), state='soruldu',
            run=platform_metni.METIN,
            adaylar=[{'run': a['run'], 'work': a['work'], 'title': a['etiket'], 'goal': a.get('hedef', ''), 'etiket': a['etiket'],
-                     'platformlar': plats} for a, plats in isler_])
+                     'platformlar': plats, 'vakit': a.get('vakit') or ''} for a, plats in isler_])
 
 
 _HAYIR_BASI = re.compile(r'^\s*(?:hayır|hayir|yok|olmaz)[\s,.!]+', re.I)
@@ -520,6 +527,17 @@ def cevap(db, message, conversation='meczup'):
         return None
     options = json.loads(last['adaylar'])
     whole = last['kind'].startswith('hepsi:')
+    if last['run'] in (platform_metni.METIN, platform_metni.VAKIT):  # K2: "evet ama yarın akşam 9'da", "20:30"
+        import yayin_vakti
+        when, ask, rest = yayin_vakti.oku(message, serbest=last['run'] == platform_metni.VAKIT)
+        now = {i['run']: i for i in isler(db, conversation)}
+        if (when or ask) and options[0]['run'] in now and all(
+                w in _ONAY_SOZU or w in platform_metni._BAG or w in platform_metni._BOYLE or w in ('çıksın', 'gitsin', 'peki', 'saat') or _yayin(w) == 'emir'
+                for w, _, _, _ in kelimeler(rest)):
+            vakit = when.astimezone(timezone.utc).isoformat(timespec='microseconds') if when else ''
+            acts = [{**_eylem(db, 'share', last['message'], now[o['run']], conversation, soz=last['soz'], extra=o['platformlar'] or None), 'vakit': vakit,
+                     'saat_sorulsun': ask, 'gosterilsin': last['run'] == platform_metni.METIN} for o in options if o['run'] in now]
+            return acts[0] if len(acts) == 1 else {'kind': 'toplu', 'isler': acts}
     paylas = last['run'] == platform_metni.METIN and platform_metni.paylas_mi(message)
     if last['run'] == platform_metni.METIN and not paylas and not _evet_mi(text, 'share', options):
         found = platform_metni.cevap(message, options[0]['platformlar'])
@@ -1017,8 +1035,60 @@ def niyet_kurali(db, message, conversation='meczup'):
                    'başlatıp başlatmayacağını yazma: Atölye sahibe kendisi sorar.')
 
 
+# ------------------------------------------------------------------ ADR-075: model bağlıyken ne istendiğine Meczup karar verir, işi kendisi başlatır
+
+_YAP = re.compile(r'⟦{1,2}\s*yap\s*\|([^⟧]*)(⟧{1,2}|\Z)|\[{1,2}\s*yap\s*\|([^\]\n]*)\]{1,2}', re.I)  # tarif birkaç satır olabilir, cevap yarıda kesilebilir
+_YAP_ADI = {'iş': 'launch', 'is': 'launch', 'düzelt': 'revise', 'duzelt': 'revise', 'paylaş': 'share', 'paylas': 'share', 'sil': 'delete',
+            'bitti': 'approve', 'göster': 'show', 'goster': 'show', 'ayar': 'settings'}
+ELLER = ('ELLERİN (gizli satır): Sahip senden bir iş istiyorsa ya da teklif ettiğin işe evet diyorsa işi SEN başlatırsın. Bunu sözün kalıbından değil, '
+         'konuşmanın bütününden anla: kısa, dolaylı, sinirli, yarım söylenmiş olabilir; söylediğini daha önce yapmadığın için kızıyorsa o işi '
+         'şimdi yap. Yanıtın en sonuna tek satır ekle:\n'
+         '⟦yap|iş|eser adı|ne yapılacak⟧ yeni iş başlatır. Ne yapılacağını odaların konuşmayı bilmeden anlayacağı açıklıkta yaz: konu, biçim, yer, '
+         'konuşmada kararlaştırılan her ayrıntı. Eser eserlerin_adları’ndan biriyse adını aynen yaz, yeni bir işse yeni yaz; '
+         'hangisi olduğu belli değilse sor.\n'
+         '⟦yap|düzelt|no|ne değişecek⟧ elimdeki_işler’den birini düzelttirir. ⟦yap|bitti|no|⟧ sahip onu beğenip kapattıysa. '
+         '⟦yap|göster|no|⟧ metnini görmek istiyorsa; metni Atölye ekler, sen yazma.\n'
+         '⟦yap|paylaş|no|nerede, ne zaman⟧ ve ⟦yap|sil|no|⟧ ancak istenince; bunların onayını Atölye sorar, sen ayrıca sorma.\n'
+         '⟦yap|ayar|platform|ne istediği⟧ bağlı sosyal hesabının profil ayarlarına (tanıtım, açıklama, site) bakıp öneri hazırlatır; değişikliği Bugün’de '
+         'onaylatırsın.\n'
+         'Satırı eklediğinde sahibe kendi cümlenle ne yaptığını söyle. Satırı eklemediysen hiçbir şey başlamaz; o zaman başlattığını, verdiğini, '
+         'hazırlandığını söyleme. Ne istediği gerçekten belli değilse kendi cümlenle tek soru sor; belliyse “başlatayım mı” diye sorma. '
+         'Sohbetse, dertleşiyorsa, yalnız fikrini soruyorsa satır ekleme. Satırı ve biçimini sahibe anlatma.')
+
+
+def elimdekiler(db, conversation='meczup'):
+    """Meczup'un numarasıyla söyleyebileceği işler: cevabını beklediği hepsi, ardından son birkaç iş."""
+    rows = isler(db, conversation)
+    return ([i for i in rows if i['bekliyor']] + [i for i in rows if not i['bekliyor']][:4])[:8]
+
+
+def eller_kurali(db, conversation='meczup', rows=None):
+    rows = elimdekiler(db, conversation) if rows is None else rows
+    listed = [f"{n}. {i['etiket']} (eser: {i['title']}; " + ('sahibin cevabını bekliyor' if i['bekliyor'] else 'sürüyor' if not i['hazir'] else 'bitti') + ')'
+              for n, i in enumerate(rows, 1)]
+    eserler = [r[0] for r in db.execute('SELECT title FROM works ORDER BY created DESC,rowid DESC LIMIT 30')]
+    return ELLER + '\nelimdeki_işler: ' + ('; '.join(listed) or 'yok') + '\neserlerin_adları: ' + ('; '.join(eserler) or 'yok')
+
+
+def eller_oku(answer):
+    """Modelin yanıtı → (ekrana çıkan metin, [(ne, hedef, içerik)])."""
+    found = []
+
+    def take(match):
+        fields = [f.strip() for f in (match.group(1) or match.group(3) or '').split('|')]
+        kind = _YAP_ADI.get(kucuk(fields[0]))
+        if kind != 'launch' and match.group(2) == '':
+            return ''  # yarıda kesilmiş düzeltme uygulanmaz
+        if kind and not (kind == 'launch' and not any(fields[2:])):
+            found.append((kind, fields[1] if len(fields) > 1 else '', ' | '.join(fields[2:]).strip()[:2400]))
+        return ''
+    text = re.sub(r'\n{3,}', '\n\n', _YAP.sub(take, str(answer or ''))).strip()
+    return text, found[:3]
+
+
 def modelden(answer):
     """Modelin yanıtı → (ekrana çıkan metin, niyet). Niyet yalnız sahibe sorulacak sorudur, eylem değildir."""
+    answer = _YAP.sub('', answer).strip() if isinstance(answer, str) and _YAP.search(answer) else answer  # uygulanmayan yolda da ekrana çıkmaz
     found = _NIYET.search(str(answer or ''))
     if not found:
         return answer, ''
@@ -1230,6 +1300,18 @@ def goster_mi(kalan, adli):
     if chain_keeper._UNDO.search(text) or not _GOSTER.search(text):
         return False
     return adli or bool(_gosterilecek(text))
+
+
+_KISA_GOSTER = re.compile(r'(?:(?:hadi|tamam|bana|sana|bunu|onu|şunu|sonucu|bir|de) )*(?:göster|goster|getir|oku)(?:sene|ir misin|er misin)?(?: (?:bakalım|bakalim|bana|hadi|artık|artik|şunu|onu|bunu))*[\s.!?]*')
+
+
+def kisa_goster(db, message, conversation='meczup'):
+    """Model kapalıyken yalnız "göster" / "getir": gösterilecek metin kayıtta duruyor → son gelen sonuç."""
+    if not _KISA_GOSTER.fullmatch(' '.join(kucuk(message).split())) or conversation == 'meczup' and _alinti_gosterildi(db, conversation):
+        return None
+    items = [i for i in isler(db, conversation) if i['round'] and i['hazir']]
+    item = next((i for i in items if i['bekliyor']), items[0] if items else None)
+    return _eylem(db, 'show', message, item, conversation, extra='') if item else None
 
 
 def _iste(db, message, found, kesin, pending):

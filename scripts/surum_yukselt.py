@@ -81,7 +81,7 @@ def bump(version: str, code: int | None = None, branch: str | None = None,
             '## Değişenler\n- \n'
             # Dİ-11: sürüm başına tek ölçü — S28 sahip dokunuşu karnesinden (S17 ölçümü taban).
             '- Elle adım (Dİ-11): önceki sürümde günde ortalama … otomatiğe dönebilecek dokunuş → bu sürümde …; '
-            'kalkan elle adımlar: … (kaynak: Yönetim → Sahip dokunuşu karnesi, korunan onaylar sayılmaz)\n\n'
+            'kalkan elle adımlar: … (kaynak: Çalışma araçları → Gelişim → Sahip dokunuşu karnesi, korunan onaylar sayılmaz)\n\n'
             '## Doğrulama\n- Python: \n- Tarayıcı: \n- 0.64 / 0.83 geçişi: \n'
             '- İmzasız APK (CI) ve SHA-256: \n\n## Devir\n- Sıradaki tek iş: \n',
             encoding='utf-8')

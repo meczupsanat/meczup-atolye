@@ -47,6 +47,7 @@ AG = ("import acik_veri, finance_desk, studio_automation, urllib.parse, urllib.r
       ".open(SAHTE.split('/v1beta')[0] + '/sayfa?u=' + urllib.parse.quote(url), timeout=10).read()")
 # Yerleşik özel günler kapalıdır: 30 Aralık–1 Ocak arasında Yeni Yıl kartı ilgisiz denemelere giriyordu. Deneme kendi gününü ekler.
 TAKVIMSIZ = 'import character_engine; character_engine.SPECIAL_DAYS = ()'
+KURAL = 'import meczup_dialogue; meczup_dialogue.ellerde = lambda *_: False'  # ADR-075: model bağlı değilken geçerli kelime kuralları
 TEKRARSIZ = "import meczup_sesi; meczup_sesi.tekrar = lambda *_: ''"
 # `sosyal=True`: X, Threads ve Facebook'a giden istekler taklide gider; gönderiler `gemini.yayinlar`da [(platform, metin)] birikir.
 SOSYAL = '''
@@ -56,7 +57,15 @@ def _gonder(yol, body):
     istek = urllib.request.Request(YER, json.dumps({'yol': yol, 'body': body}).encode())
     return json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(istek, timeout=10).read())
 atolye.x_request = lambda path, token, body=None: _gonder('x/' + path, body)
-dis_servisler.http = lambda method, url, token='', body=None, **_: _gonder(url, body if isinstance(body, dict) else None)
+def _http(method, url, token='', body=None, **_):
+    got = _gonder(url, body if isinstance(body, dict) else None)
+    if isinstance(got, dict) and got.get('izin_yok'):
+        raise dis_servisler.ConnectionRequired('Servis izni reddetti (HTTP 403).')
+    return got
+dis_servisler.http = _http
+import social_accounts, social_posts
+social_posts.api_json = lambda url, token='', body=None, form=False: _gonder(url, body)
+social_accounts.meta_izinleri = lambda token: ' '.join(_gonder('izinler', None).get('izinler', []))
 import community_sync
 _asil = community_sync._api_json
 community_sync._api_json = lambda url, token='', *a, **k: _gonder('gundem/' + url, None) if 'trends/by/woeid' in url or 'chart=mostPopular' in url \
@@ -170,9 +179,12 @@ class FakeGemini:
     `haber`: (haber başlığı → gideceği yerler, ör. ['is', 'paylasim']; boşsa elenir): Araştırmacı'nın taraması.
     `platform`: (platform, istem → o platformun metni, {'soz': …, 'metin': …} ya da {'uymuyor': neden}); verilmezse her biri ayrı bir metin alır.
     `denetim`: (istem → {platform: neden}): Meczup'un yayından önceki okumasında kalan metinler; verilmezse hepsi geçer.
+    `ret`: (platforma giden yol → HTTP kodu ya da 0): platform gönderiyi kabul etmesin diye.
+    `gorsel`: (istem → sahibin eklediği görselin tarifi): işe verilen görsel sözle anlatılırken.
     `yer`: (istem → {'yer_nedeni': …, 'konu_turu': …}): Meczup yerini kendi seçerken yazdığı neden ve konunun türü.
     `tepki`: (model → (kaç saniye sonra, HTTP kodu)): modelin kendisi geç kalsın ya da hata versin diye.
     `niyet`: (sahibin sözü → 'iş' / 'düzelt' / … ya da ''): sohbette niyet sorulunca modelin vereceği karar.
+    `anlar`: model açık iş emrini görünce gizli satırla işi başlatır (False: yalnız `sohbet`in dediği).
     `dusunce`: modelin cevaptan önce harcadığı düşünme tokenı; gerçekte olduğu gibi çıktı sınırına (`maxOutputTokens`) dahildir ve
     sınıra sığmayan cevap yarıda kesilir (`MAX_TOKENS`). Verilmezse sınır uygulanmaz."""
 
@@ -180,6 +192,10 @@ class FakeGemini:
         self.calls, self.delay, self.status, self.lock = [], None, None, threading.Lock()
         self.tepki, self.modeller, self.dusunce = None, MODELS, None
         self.niyet = self.metin = self.din = self.sohbet = self.haber = self.platform = self.denetim = None
+        self.gorsel, self.ret, self.anlar = None, None, True
+        self.profil, self.profil_izni, self.hesap_onerisi = {}, True, None  # platformdaki ayarlar · yazma izni · fn(istem) → {ayar: (yeni, neden)}
+        self.altyazi = None  # fn(istem) → [(başlangıç ms, bitiş ms, söz)]
+        self.gonderiler, self.izinler = [], []  # `sosyal=True`: [(yol, gövde)]; Meta'nın verdiği izinler
         self.yayinlar, self.yer, self.cizim = [], None, ''  # `cizim`: "ÇİZİM TARİFİ" istemine verilecek JSON
         outer = self
 
@@ -202,6 +218,8 @@ class FakeGemini:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])) or b'{}')
                 if self.path == '/sosyal':
+                    if outer.ret and outer.ret(body['yol']):  # platform gönderiyi geri çevirir
+                        return self._send(outer.ret(body['yol']), b'{}')
                     return self._send(200, json.dumps(outer._sosyal(body['yol'], body['body'] or {})).encode())
                 prompt = '\n'.join(p.get('text', '') for c in body.get('contents', []) for p in c.get('parts', []))
                 model, action = self.path.split('/')[-1].split(':', 1)
@@ -211,6 +229,7 @@ class FakeGemini:
                     return self._send(429, b'{}')  # faturalama denetimi: ücretsiz anahtarın projesinde Pro yoktur
                 with outer.lock:
                     outer.calls.append({'model': model, 'prompt': prompt,
+                                        'gorsel': sum('inlineData' in p for c in body.get('contents', []) for p in c.get('parts', [])),
                                         'dusunme': (body.get('generationConfig') or {}).get('thinkingConfig'),
                                         'ucretsiz': self.headers.get('x-goog-api-key') == FREE_KEY})
                 if outer.delay:
@@ -225,7 +244,8 @@ class FakeGemini:
                 if outer.haber and 'Bulgular:' in prompt:
                     found = [(int(n), outer.haber(t)) for n, t in re.findall(r'^(\d+)\. Başlık: (.+?) \|', prompt, re.M)]
                     text = json.dumps({'items': [{'no': n, 'alaka': 8 if to else 1, 'keep': bool(to), 'rooms': ['Tasarı'], 'hedef': to,
-                                                  'eser': '', 'note': 'Gündemde konuşuluyor.'} for n, to in found]}, ensure_ascii=False)
+                                                  'eser': '', 'note': 'Gündemde konuşuluyor.',
+                                                  'oneri': 'Bu yöntem Atölye’de denensin.' if 'gelisim' in to else ''} for n, to in found]}, ensure_ascii=False)
                 elif outer.haber and '"social_copy"' in prompt:
                     text = json.dumps({'social_copy': 'Bugün bunu konuşuyoruz.', 'tasari_frame': 'Kısa düşünce.', 'kurgu_angle': 'Metin.'}, ensure_ascii=False)
                 elif outer.haber and '"option_a"' in prompt:
@@ -241,6 +261,12 @@ class FakeGemini:
                                            **(outer.yer(prompt) if outer.yer else {})}, ensure_ascii=False)
                     else:
                         text = json.dumps(own_text, ensure_ascii=False)
+                if outer.gorsel and prompt.startswith('GÖRSEL TARİFİ'):
+                    text = outer.gorsel(prompt)
+                if prompt.startswith('HESAP AYARI'):
+                    text = json.dumps({'ayarlar': [{'ayar': k, 'yeni': y, 'neden': n} for k, (y, n) in (outer.hesap_onerisi(prompt) if outer.hesap_onerisi else {}).items()]}, ensure_ascii=False)
+                if prompt.startswith('ALTYAZI'):  # ADR-082: döküm, çeviri, düzeltme
+                    text = json.dumps({'cues': [{'start_ms': a, 'end_ms': b, 'text': t} for a, b, t in (outer.altyazi(prompt) if outer.altyazi else [])]}, ensure_ascii=False)
                 if prompt.startswith('ÇİZİM TARİFİ'):
                     text = outer.cizim
                 if prompt.startswith('PAYLAŞIM DENETİMİ'):
@@ -251,19 +277,30 @@ class FakeGemini:
                 own = outer.metin(prompt) if outer.metin and _text(prompt) in text else ''
                 if own:
                     text = text.replace(_text(prompt), own)
-                heard = outer.sohbet and "Sen Meczup'sun" in prompt and re.search(r'"yeni_mesaj":(".*?(?<!\\\\)")', prompt)
+                heard = outer.sohbet and "Sen Meczup'sun" in prompt and re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt)
                 text = (outer.sohbet(json.loads(heard.group(1))) if heard else '') or text
-                said = outer.niyet and '⟦istek|' in prompt and re.search(r'"yeni_mesaj":(".*?(?<!\\\\)")', prompt)
+                said = outer.niyet and ('⟦istek|' in prompt or 'ELLERİN (gizli satır)' in prompt) and re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt)
                 wish = outer.niyet(json.loads(said.group(1))) if said else ''
-                if wish:
+                yeni = re.search(r'"yeni_mesaj":\s?(".*?(?<!\\\\)")', prompt) if 'ELLERİN (gizli satır)' in prompt and outer.anlar and not wish and not re.search('[İi]ş (?:başlatma|açma)[,.]', prompt) and '⟦yap' not in text else None
+                if yeni:  # anlayan model: açık iş emrini satıra döker
+                    import meczup_intent
+                    soz = json.loads(yeni.group(1))
+                    emir = next((s for s in (soz, *soz.splitlines()) if meczup_intent.classify(s)['kind'] == 'instruction'), '')
+                    if emir:
+                        text = f'⟦yap|iş||{emir}⟧'
+                if wish and 'ELLERİN (gizli satır)' in prompt:  # ADR-075: kararı işe çeviren satır
+                    soz = json.loads(said.group(1))
+                    text += f'\n⟦yap|iş||{soz}⟧' if wish == 'iş' else '\n⟦yap|' + {'teşekkür': 'bitti'}.get(wish, wish) + f'|1|{soz if wish == "düzelt" else ""}⟧'
+                elif wish:
                     text += f'\n⟦istek|{wish}⟧'
                 finish = 'STOP'
-                if outer.dusunce is not None:
-                    left = max(0, ((body.get('generationConfig') or {}).get('maxOutputTokens') or 65536) - outer.dusunce) * 4  # 4 harf ~ 1 token
+                dusunce = outer.dusunce(prompt) if callable(outer.dusunce) else outer.dusunce
+                if dusunce is not None:
+                    left = max(0, ((body.get('generationConfig') or {}).get('maxOutputTokens') or 65536) - dusunce) * 4  # 4 harf ~ 1 token
                     text, finish = text[:left], 'MAX_TOKENS' if len(text) > left else 'STOP'
                 data = json.dumps({'candidates': [{'content': {'parts': [{'text': text}]}, 'finishReason': finish}],
                                    'usageMetadata': {'promptTokenCount': len(prompt) // 4,
-                                                     'candidatesTokenCount': len(text) // 4, 'thoughtsTokenCount': outer.dusunce or 0,
+                                                     'candidatesTokenCount': len(text) // 4, 'thoughtsTokenCount': dusunce or 0,
                                                      'totalTokenCount': (len(prompt) + len(text)) // 4}})
                 self._send(200, (f'data: {data}\n\n' if action.startswith('stream') else data).encode())
 
@@ -276,10 +313,36 @@ class FakeGemini:
         if path.startswith('gundem/'):
             return {'data': [{'trend_name': t} for t in GUNDEM.get('X', [])]} if 'woeid' in path else {
                 'items': [{'id': f'v{n}', 'snippet': {'title': t}} for n, t in enumerate(GUNDEM.get('YouTube', []))]}
+        if path == 'izinler':
+            return {'izinler': self.izinler}
+        if body:
+            with self.lock:
+                self.gonderiler.append((path, body))
+        if 'brandingSettings' in path or '/2/users/me' in path or 'about' in path or 'biography' in path or body and re.search(r'v24.0/\d+$', path):  # ADR-083: profil ayarı
+            return self._profil(path, body)
+        if '?fields=images' in path:
+            return {'images': [{'source': 'https://scontent.fbcdn.net/gorsel.jpg'}]}
+        if 'instagram_business_account' in path:
+            return {'instagram_business_account': {'id': '42', 'username': 'meczupsanat'}}
+        if 'status_code' in path:
+            return {'status_code': 'FINISHED'}
+        if path.endswith('/media_publish'):
+            with self.lock:
+                self.yayinlar.append(('Instagram', next((b.get('caption', '') for p, b in reversed(self.gonderiler) if p.endswith('/media')), '')))
         if path == 'x/tweets' or path.endswith(('/threads', '/feed')):
             with self.lock:
                 self.yayinlar.append(('X' if path[:2] == 'x/' else 'Threads' if path.endswith('/threads') else 'Facebook', body.get('text') or body.get('message')))
         return {'data': {'id': '42', 'username': 'meczupsanat'}, 'id': '42', 'access_token': 'sayfa'}
+
+    def _profil(self, path, body):
+        if body:
+            if self.profil_izni is False:
+                return {'izin_yok': True}
+            self.profil.update(((body.get('brandingSettings') or {}).get('channel')) or body)
+            return {'success': True}
+        if 'brandingSettings' in path:
+            return {'items': [{'id': 'UC1', 'brandingSettings': {'channel': dict(self.profil)}}]}
+        return {'data': dict(self.profil)} if '/2/users/me' in path else dict(self.profil)
 
     def close(self):
         self.server.shutdown()
@@ -309,11 +372,12 @@ class Atolye:
     `delay`: açılışın ilk çağrısından itibaren geçerli bekletme (sonradan ``a.gemini.delay``).
     `tekrar=True`: Meczup kendi son metinlerini tekrarlayan yazıyı geçirmez. Taklit model her habere aynı cümleyi yazdığı için yalnız
     bunu sınayan denemede açılır (`test_t3_tekrar`).
+    `kural=True`: ne istendiğine model değil, yedekteki kelime kuralları karar verir (ADR-075).
     `kod`: başka bir sürümün `sunucu` klasörü (`eski_kod`): eski veriyi o sürümün kendisi yazsın diye."""
 
-    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None, tekrar=False):
+    def __init__(self, key=True, data=None, ag=False, kod=None, sosyal=False, delay=None, tekrar=False, kural=False):
         self.kod = Path(kod or SERVER)
-        self.extra = ['\n'.join([TAKVIMSIZ] + [AG] * ag + [SOSYAL] * sosyal + [TEKRARSIZ] * (sosyal and not tekrar and not kod))]
+        self.extra = ['\n'.join([TAKVIMSIZ] + [KURAL] * (kural and not kod) + [AG] * ag + [SOSYAL] * sosyal + [TEKRARSIZ] * (sosyal and not tekrar and not kod))]
         self.delay = delay
         self.key, self.temp = key, None if data else tempfile.TemporaryDirectory()
         self.data = Path(data or Path(self.temp.name) / 'Meczup')
@@ -393,11 +457,11 @@ class Atolye:
     def ucretli_anahtar(self):
         return self.api('/api/gemini-oturum', {'slot': 'paid', 'key': PAID_KEY, 'remember': False})
 
-    def hesap(self, *providers):
+    def hesap(self, *providers, sayfa=''):
         """Sahibin sosyal hesap bağlaması (ekrandaki aynı işlem); `sosyal=True` ile gönderiler taklide gider."""
         for provider in providers:
             out = self.api('/api/sosyal-hesaplar', {'action': 'save', 'provider': provider, 'account_id': '42', 'label': '@meczupsanat',
-                                                    'access_token': 'deneme', 'expires_in': 90 * 86400})
+                                                    'access_token': 'deneme', 'expires_in': 90 * 86400, **({'page_id': sayfa} if sayfa else {})})
             assert 'hata' not in out, out
 
     def oku(self, sql, *args):
@@ -405,6 +469,15 @@ class Atolye:
         db = sqlite3.connect((self.data / 'atolye.sqlite3').as_uri() + '?mode=ro', uri=True, timeout=20)
         try:
             return db.execute(sql, args).fetchall()
+        finally:
+            db.close()
+
+    def yaz(self, sql, *args):
+        """Yalnız saat ve ayar gibi, ekranda beklemeyi gerektirecek değişiklik için."""
+        db = sqlite3.connect(self.data / 'atolye.sqlite3', timeout=20)
+        try:
+            with db:
+                db.execute(sql, args)
         finally:
             db.close()
 

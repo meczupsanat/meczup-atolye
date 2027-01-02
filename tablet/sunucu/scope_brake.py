@@ -108,6 +108,20 @@ def ayir(text):
     return re.sub(r'\n{3,}', '\n\n', _MARKED.sub('', raw)).strip(), '\n'.join(ideas)
 
 
+_ICINDE = re.compile(r'[ \t]*\**[ \t]*' + re.escape(MARKER[:-1]) + r'[ \t]*\**[ \t]*:[ \t]*\**[ \t]*([^\n]*)', re.I)
+
+
+def sohbete(text):
+    """ADR-073: işaretli öneri kutuya düştü, cevabın içinde bir daha yazılmaz. Cevabın asıl sözü öneriyse (sahip Atölye'ye ne
+    ekleneceğini sormuştur) öneri kalır, yalnız işareti düşer."""
+    raw = str(text or '')
+    if not _ICINDE.search(raw):
+        return text
+    left = re.sub(r'\n{3,}', '\n\n', re.sub(r'(?m)^[ \t]*[-*•][ \t]*$\n?', '', _ICINDE.sub('', raw))).strip()
+    ideas = sum(len(m.group(1)) for m in _ICINDE.finditer(raw))
+    return left if len(left) > ideas else _ICINDE.sub(lambda m: (' ' if m.group(0)[:1] in ' \t' and m.start() and raw[m.start() - 1] != '\n' else '') + m.group(1), raw).strip()
+
+
 def _fingerprint(idea):
     words = re.findall(r'[a-z0-9]{3,}', _fold(idea))
     return hashlib.sha256(' '.join(words[:24]).encode()).hexdigest()[:32]
@@ -142,6 +156,26 @@ def capture_answers(db, answers, *, source, work='', room=''):
             capture(db, item.get('text', ''), source=source, work=work, room=room, agent=item.get('agent', ''))
 
 
+def eskileri_kapat(db):
+    """30 Aralık: 0.87-test.2'ye kadar Araştırmacı "haber başlığı — oda yorumu" yazısını öneri diye kutuya koyuyordu.
+    Karar verilmemiş olanlar bir kez kapanır; `decided` alanındaki işaret kutudan geri getirmeyi sağlar."""
+    import room_files
+    if not _ready(db):
+        return 0
+    oda = re.compile(' — (?:' + '|'.join(map(re.escape, room_files.ROOM_NAMES.values())) + '): ')
+    ids = []
+    for row in db.execute("SELECT id, text FROM next_round_ideas WHERE source='Araştırmacı' AND state='new' AND decided=''"):
+        baslik, ayrac, gerisi = row['text'].partition(' — ')
+        if ayrac and (oda.search(row['text']) or gerisi.startswith(baslik.rstrip(' .;!?…')[:60])):
+            ids.append(row['id'])
+    db.executemany("UPDATE next_round_ideas SET state='dismissed', previous_state='new', decided=? WHERE id=?",
+                   [(ESKI + studio.stamp(), i) for i in ids])
+    return len(ids)
+
+
+ESKI = 'eski:'
+
+
 def listing(db, state=''):
     if not _ready(db):
         return {'items': [], 'counts': {}, 'labels': STATE_LABELS}
@@ -158,6 +192,7 @@ def listing(db, state=''):
         counts[r[0]] = r[1]
     for item in items:
         item['state_label'] = STATE_LABELS.get(item['state'], item['state'])
+        item['eski'] = item['state'] == 'dismissed' and item['decided'].startswith(ESKI)  # kutuda kapalı bölümde, geri alınabilir
     package = current_package(db) or {}
     return {'items': items, 'counts': counts, 'labels': STATE_LABELS, 'package': package.get('id', ''),
             'note': 'Son hal listesi yalnız senin kararınla değişir; buradaki öneriler iş başlatmaz. '

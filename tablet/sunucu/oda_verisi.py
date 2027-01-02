@@ -303,8 +303,11 @@ def _finance(db, work, sabit):
 def _tasari(db, work, sabit):
     if not _has(db, 'source_events'):
         return {}
+    import bilgi_kasasi
+    sinir = bilgi_kasasi.eski_sinir(db)  # eski sürümün zorlama gerekçeyle seçtiği haber odanın verisi sayılmaz
+    secilen = "NOT EXISTS(SELECT 1 FROM research_routes y WHERE y.event=e.id AND y.created<?) AND " if _has(db, 'research_routes') else "?>='' AND "
     return {'Taramada bulunanlar': [_satir(_gun(r['updated']), _dis(r['title']), r['publisher']) for r in db.execute(
-        'SELECT e.* FROM source_events e JOIN source_event_reads r ON r.event=e.id WHERE r.keep=1 ORDER BY e.updated DESC LIMIT 8')]}
+        f'SELECT e.* FROM source_events e JOIN source_event_reads r ON r.event=e.id WHERE {secilen}r.keep=1 ORDER BY e.updated DESC LIMIT 8', (sinir,))]}
 
 
 def _muzik(db, work, sabit):
@@ -582,13 +585,17 @@ def _bekleyen(db):
     import atelier_hierarchy
     import stopped_runs
     _initialize(db)
-    out = []
+    out, told = [], {str(json.loads(r[0]).get('goal') or '') for r in db.execute(
+        'SELECT p.contract FROM oda_ara_haber h JOIN personal_runs p ON p.id=h.run ORDER BY h.created DESC LIMIT 20')}
     for r in db.execute("SELECT s.run,s.tries,p.error,p.work,p.contract FROM stopped_runs s JOIN personal_runs p ON p.id=s.run "
                         "JOIN hierarchy_chains c ON c.run=s.run WHERE s.state='waiting' AND p.state='blocked' AND c.state='running' "
                         'AND NOT EXISTS(SELECT 1 FROM oda_ara_haber h WHERE h.run=s.run) ORDER BY s.updated LIMIT 8'):
         closed = next((x for x in atelier_hierarchy.WAITING_REASONS if str(r['error']).startswith(x)), '')
         if closed or (r['tries'] >= 1 and stopped_runs.transient(r['error'])):
             contract = json.loads(r['contract'])
+            if contract.get('goal') in told:
+                continue  # aynı iş iki kez verildiyse haber bir kez
+            told.add(contract.get('goal'))
             out.append({'run': r['run'], 'work': r['work'], 'goal': str(contract.get('goal') or ''), 'neden': closed,
                         'odalar': [(s.get('room', ''), s.get('agent', '')) for s in contract.get('stages') or []]})
     return out
@@ -612,7 +619,7 @@ def elindeki(db, room, agent, work, goal):
     import bilgi_kasasi
     import defterler
     import kutuphane
-    out = dict(bolumler(db, room, work))
+    out = {k: v for k, v in bolumler(db, room, work).items() if k not in ('Platformda konuşulanlar', 'Bağlı hesaplar')}  # işle ilgisiz liste
     card = kutuphane.card(db, work, room, goal) or {}
     if card.get('once_ara'):
         out['Kütüphanede işe uyan dosyalar'] = [_satir(x) for x in card['once_ara']]

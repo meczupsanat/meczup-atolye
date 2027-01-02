@@ -17,6 +17,7 @@ import math
 import os
 import random
 import re
+import threading
 import time
 
 import anlama
@@ -593,6 +594,14 @@ def yap(database, root, run, position, args, agent='Ressam'):
     return _teslim_yaz(database, root, row, position, agent), ''
 
 
+_IS_NOTU = re.compile(r'(?:“[^”\n]*” )?(?:kapağı|görseli|afişi|pankartı|posteri|bannerı|kartpostalı|davetiyeyi) çizdim \(\d+×\d+, JPEG\)\.')
+
+
+def is_notu(text):
+    """Ressam'ın sahibe yazdığı teslim notu mu ("… kapağı çizdim (1280×720, JPEG). …")? Not işin metni değildir, paylaşılmaz (K1)."""
+    return bool(_IS_NOTU.match(str(text or '').strip()))
+
+
 def _teslim_yaz(database, root, row, position, agent):
     import project_center
     recipe, files = json.loads(row['tarif']), json.loads(row['asset'])
@@ -624,15 +633,29 @@ def _teslim_yaz(database, root, row, position, agent):
 
 # ------------------------------------------------------------------ paylaşım kartı
 
-def kart_iste(db, asset, title, body, platform, look, *, work='', sanat_mi=False):
-    """FFmpeg olmayan cihazda (tablet) hazırlanan SVG kart, ekranda JPEG'e çizilir; dosyanın kimliği değişmez."""
+def kart_iste(db, asset, title, body, platform, look, *, work='', sanat_mi=False, boy=1920, yalin=False):
+    """FFmpeg olmayan cihazda (tablet) hazırlanan SVG kart, ekranda JPEG'e çizilir; dosyanın kimliği değişmez. `yalin`: takipçinin göreceği
+    görsel; iç başlık ("günlük not") ve platform adı yazılmaz, yalnız söz."""
     now = studio.stamp()
-    recipe = {'kart': {'baslik': ' '.join(str(title or '').split())[:140], 'metin': ' '.join(str(body or '').split())[:420], 'ad': f"{look['ad']} · {str(platform).upper()}", 'vurgu': look['vurgu'], 'zemin': list(look['zemin'])},
-              'arsiv': not sanat_mi, 'kareler': []}
+    recipe = {'kart': {'baslik': ' '.join(str(title or '').split())[:140], 'metin': ' '.join(str(body or '').split())[:420], 'ad': f"{look['ad']} · {str(platform).upper()}", 'vurgu': look['vurgu'], 'zemin': list(look['zemin']), 'yalin': yalin},
+              'arsiv': not sanat_mi, 'boy': boy, 'kareler': []}
     db.execute("INSERT OR REPLACE INTO cizim_istek(id,tur,hedef,work,tarif,state,created,updated) VALUES(?,'kart',?,?,?,'hazirlanacak',?,?)", (asset, asset, work or '', json.dumps(recipe, ensure_ascii=False), now, now))
 
 
+_HAZIRLIK = threading.Lock()
+
+
 def hazirla(database, root):
+    """Kartı bir işçi hazırlar: üçü aynı anda arşive çıkarsa fazla görsel sahipsiz kalır."""
+    if not _HAZIRLIK.acquire(blocking=False):
+        return False
+    try:
+        return _hazirla(database, root)
+    finally:
+        _HAZIRLIK.release()
+
+
+def _hazirla(database, root):
     """Arka plan turu: sırası gelen kartın görselini bulur (ağ, kilit dışında). Kartın sahnesi bilinmiyorsa kart yazıyla kalır, model çağrılmaz."""
     with database() as db:
         row = db.execute("SELECT * FROM cizim_istek WHERE state='hazirlanacak' AND tur='kart' ORDER BY created LIMIT 1").fetchone()
@@ -646,7 +669,7 @@ def hazirla(database, root):
     photo = None
     if words and recipe['arsiv']:
         photo = _arsivden(database, root, '', words[:3], ()) if parts is None else None  # sahnesi bilinen konu için arşive çıkılmaz: kart yüzlercedir
-    recipe['kareler'] = [{'en': 1080, 'boy': 1920, 'kart': card, 'tohum': int(row['id'][:6], 16), 'gorsel': photo, 'parcalar': [] if photo else parts or [],
+    recipe['kareler'] = [{'en': 1080, 'boy': recipe.get('boy', 1920), 'kart': card, 'tohum': int(row['id'][:6], 16), 'gorsel': photo, 'parcalar': [] if photo else parts or [],
                           'palet': {**palet(card['vurgu'], koyu=True), 'ust': card['zemin'][0], 'alt': card['zemin'][1], 'yer': card['zemin'][2], 'vurgu': card['vurgu']}}]
     with database() as db:
         db.execute("UPDATE cizim_istek SET tarif=?,state='bekliyor',updated=? WHERE id=? AND state='hazirlanacak'", (json.dumps(recipe, ensure_ascii=False), studio.stamp(), row['id']))
@@ -753,9 +776,9 @@ def hata(database, identity, reason):
     return {'ok': True}
 
 
-def _surdur(db, run):
-    """Çizimi bekleyen iş hemen sürer."""
-    changed = db.execute("UPDATE personal_tool_operations SET state='pending',error='',attempt=0 WHERE run=? AND state='blocked' AND tool='cizim'", (run,)).rowcount
+def _surdur(db, run, tool='cizim'):
+    """Çizimi (ya da ekrandaki kaydı) bekleyen iş hemen sürer."""
+    changed = db.execute("UPDATE personal_tool_operations SET state='pending',error='',attempt=0 WHERE run=? AND state='blocked' AND tool=?", (run, tool)).rowcount
     if changed:
         db.execute("UPDATE personal_runs SET state='running',error='',owner='',lease_until='' WHERE id=? AND state='blocked'", (run,))
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='stopped_runs'").fetchone():

@@ -150,18 +150,24 @@ def kapsam(text, konu=()):
     return 'genel'
 
 
+def soru_mu(text):
+    """"Konunun deprem olduğuna emin misin?" ders değildir; "daha kısa yazar mısın?" istektir."""
+    low = _kat(text).strip()
+    return not re.search(r'(?<!yo)r m[iu](?:s[iu]n\w*|y[iu]z)?\W*$', low) and bool(str(text).strip().endswith('?') or re.search(r'\bm[iu](?:s[iu]n\w*|y[iu][mz]|yd[iu]\w*|d[iu]r)?\W*$', low))
+
+
 def dersler(note):
     """Sahibin düzeltmesi → ders cümleleri. "Sade yaz, emoji kullanma" iki derstir; "kısa, net olsun" birdir."""
     text = str(note or '').split('\n[Danışman')[0].strip()
     text = re.sub(r'^[^,.;:!\n]*?\bdüzelt(?:in|ir misin|sene|iver)?\b\s*(?:[,:;.–-]+\s*|$|(?=\S))', '', text, flags=re.I).strip()  # "fener yazısını düzelt, …"
     out = []
-    for sentence in re.split(r'[.;!\n]+(?=\s|$)', text):
+    for sentence in re.split(r'[.;!\n]+(?=\s|$)|(?<=\?)\s+', text):
         parts = [p.strip() for p in sentence.split(',') if p.strip()]
         if len(parts) > 1 and all(_EMIR.search(_kat(p)) or _eksi(_kat(p)) for p in parts):
             out += parts
         elif sentence.strip():
             out.append(sentence.strip())
-    return [studio.clip(t, DERS_BOYU) for t in out if len(_kat(t)) >= 4]
+    return [studio.clip(t, DERS_BOYU) for t in out if len(_kat(t)) >= 4 and not soru_mu(t)]
 
 
 # ------------------------------------------------------------------ yazmak
@@ -182,7 +188,7 @@ def _adsiz(ders, konu):
 
 def _satirlar(db, where, *args):
     return [dict(r) for r in db.execute(f"SELECT * FROM defter WHERE durum='gecerli' AND {where} "
-                                        'ORDER BY updated DESC,rowid DESC', args)]
+                                        'ORDER BY updated DESC,rowid DESC', args) if not soru_mu(r['ders'])]  # eski sürümün ders sandığı soru
 
 
 def _yaz(db, kimin, room, agent, bas, kap, work, ders, dayanak):

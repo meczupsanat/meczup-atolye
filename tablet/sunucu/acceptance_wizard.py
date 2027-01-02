@@ -703,7 +703,7 @@ def _draft(db, row, a):
     errs = _error_lines(db, json.loads(a['errors'] or '[]'))
     if errs:
         body += ['', '**Bu adım sırasında hata kaydına düşenler**', *(f'- {e}' for e in errs),
-                 '(Ayrıntılı taslak: Yönetim → Hata kaydı → Hata taslağı)']
+                 '(Ayrıntılı taslak: Çalışma araçları → Gelişim → Hata kaydı → Hata taslağı)']
     body += ['', '_Atölye kabul sihirbazından taslak. Göndermeden önce gözden geçir._']
     return {'step': s['id'], 'title': title, 'body': '\n'.join(body), 'state': a['draft'] or 'new'}
 

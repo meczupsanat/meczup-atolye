@@ -113,7 +113,7 @@ class OwnerPathBinds(unittest.TestCase):
         self.assertTrue(line.startswith('Senin yolun · Meczup planı (Pro): Yazı Atölyesi (şiir metni), '
                                         'Müzik Atölyesi (bölüm müziği)'), line)
         self.assertIn('Müzik Atölyesi, Yazı Atölyesi teslimini bekler', line)
-        self.assertIn('Açılmayan: Sosyal Medya (sen istemedin)', line)
+        self.assertNotIn('Açılmayan', line)  # ADR-073
         self.assertIn("Bölüm kapağı için Görsel ve Kurgu'yu da ekleyeyim mi?", line)
         self.assertTrue(contract['room_plan']['planner']['owner_path'])
         # L8 (Ö13): sahibin yolu iş satırında görünür; cevapta yalnız sahibe soru (oda önerisi) kalır.
@@ -138,7 +138,7 @@ class OwnerPathBinds(unittest.TestCase):
         contract = self.contract(reply['launch']['run'])
         self.assertEqual([s['room'] for s in contract['stages']], ['Kurgu'])
         line = contract['room_plan']['line']
-        self.assertIn('Açılmayan: Sosyal Medya (sen istemedin)', line)
+        self.assertNotIn('Açılmayan', line)  # ADR-073
         self.assertNotIn('Senin yolun', line)  # yalnız dışlama: odaları Meczup seçti
         self.assertNotIn('ekleyeyim mi', line)
         self.assertEqual([m for m, _ in self.calls], [PRO, HYDROGEN])
@@ -163,7 +163,7 @@ class OwnerPathBinds(unittest.TestCase):
         self.assertEqual(contract['stages'][1]['waits_for'], ['Redaktör'])
         line = contract['room_plan']['line']
         self.assertTrue(line.startswith('Senin yolun:'), line)
-        self.assertIn('Açılmayan: Sosyal Medya (sen istemedin)', line)
+        self.assertNotIn('Açılmayan', line)  # ADR-073
         # Yalnız dışlama + bütün süreç: şablondan dışlanan oda çıkar.
         reply = self.say("Eşik Bölüm 3'ü üret, Sosyal Medya açılmasın.")
         rooms = [s['room'] for s in self.contract(reply['launch']['run'])['stages']]

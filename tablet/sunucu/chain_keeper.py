@@ -211,7 +211,9 @@ def capture(db, root, run_id, round_no):
             name = str(out.get('name') or '')
             if name and not name.lower().endswith(('.md', '.txt', '.json')) and name not in files:
                 files.append(name)
-    content = texts[-1][1] if texts else ''  # L10 (K12): yayına giden metin (son odanın teslimi)
+    import cizim  # K1: çizimin teslim notu yayına giden metin sayılmaz
+    import hazir_video
+    content = next((body for _, body in reversed(texts) if not cizim.is_notu(body) and not hazir_video.is_notu(body)), '')  # L10 (K12): yayına giden metin (son odanın teslimi)
     if not texts:  # L10 (K12): yalnız dosya teslim eden iş (video, görsel) — metin yok
         text = ''
     elif len(texts) == 1:
@@ -275,6 +277,30 @@ def result_message(found):
     return text
 
 
+def is_adlari(db, turns):
+    """Sohbetteki sonuç mesajları hangi işin: {mesaj kimliği: işin adı} (ADR-070)."""
+    import hashlib
+    import anlama
+    wanted = {t for t in turns if str(t or '').startswith('bildirim:')}
+    if not wanted or not _has(db, 'chain_results'):
+        return {}
+    out = {}
+    for r in db.execute('SELECT run,round FROM chain_results ORDER BY created DESC LIMIT 120').fetchall():
+        marker = 'bildirim:' + hashlib.sha256(f"paket:{r['run']}:{r['round']}".encode()).hexdigest()[:40]
+        if marker in wanted:
+            out[marker] = anlama.is_adi(db, r['run'])
+    return out
+
+
+def degismedi(db, run_id, round_no):
+    """ADR-069: düzeltme turunun yazısı bir önceki turla aynı mı? Yalnız yazıda bakılır; dosyalı ya da seçimli sonuçta içerik değişmiş olabilir."""
+    if int(round_no or 1) < 2 or not _has(db, 'chain_results'):
+        return False
+    rows = db.execute('SELECT content,files,choices FROM chain_results WHERE run=? AND round IN (?,?)', (run_id, int(round_no) - 1, int(round_no))).fetchall()
+    plain = [' '.join(r['content'].split()) for r in rows if json.loads(r['files'] or '[]') == json.loads(r['choices'] or '[]') == []]
+    return len(plain) == 2 and bool(plain[0]) and plain[0] == plain[1]
+
+
 def decided_in_chat(db, run_id, round_no):
     """Sahip bu turun sonucuna sohbette cevap verdiyse "onaylandı" haberi ayrıca gelmez."""
     return bool(_has(db, 'chain_results') and db.execute(
@@ -295,7 +321,7 @@ _DELETE = re.compile(r'^(bunu |onu |şunu |sunu |hepsini |bu işi |bu yazıyı |
                      r'çöpe at|cope at)(iver|in|elim|ebilirsin)?( lütfen| lutfen)?[.!]*$')
 _THANKS = re.compile(r'teşekkür|tesekkur|sağ ?ol|sag ?ol|eline sağlık|eline saglik|ellerine sağlık|ellerine saglik|'
                      r'eyvallah|harika|mükemmel|mukemmel|çok güzel|cok guzel|güzel olmuş|guzel olmus|beğendim|begendim|'
-                     r'süper|super|oldu bu|tamamdır|tamamdir|onaylıyorum|onayliyorum|^onay[.!]*$|^tamam[.!]*$|^güzel[.!]*$')
+                     r'süper|super|oldu bu|tamamdır|tamamdir|onaylıyorum|onayliyorum|\bonayla(?:yalım|yalim|yabilirsin|sana)?\b|^onay[.!]*$|^tamam[.!]*$|^güzel[.!]*$')
 _UNDO = re.compile(r'geri al|geri getir|geri gelsin|silme(yi)? geri|vazgeçtim|vazgectim')
 _PLATFORMS = (('youtube', 'YouTube'), ('instagram', 'Instagram'), ('tiktok', 'TikTok'), ('threads', 'Threads'), ('facebook', 'Facebook'),
               (' x ', 'X'), ("x'", 'X'), ('twitter', 'X'))

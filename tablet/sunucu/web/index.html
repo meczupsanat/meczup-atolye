@@ -35,6 +35,7 @@
  <script src="/cinecode-player.js" defer></script>
  <script src="/flow.js" defer></script>
  <script src="/kendi-kurgu.js" defer></script>
+ <script src="/ekran-istasyonu.js" defer></script>
  <script src="/suno.js" defer></script>
  <script src="/finans.js" defer></script>
  <script src="/episode-studio.js" defer></script>
@@ -55,8 +56,7 @@
   <button class="quiet" id="open-atlas" type="button">Esin Atlası</button>
   <button class="quiet" id="open-development" type="button">Gelişim</button>
   <button class="quiet" id="open-publication" type="button">Yayın takvimi</button>
-  <button class="quiet" id="open-weekly" type="button">Haftalık plan</button>
-  <button class="quiet" id="open-bulletin" type="button">Gündem ve Fırsatlar</button>
+  <button class="quiet" id="open-opportunities" type="button">Fırsatlar</button>
   <button class="quiet" id="open-google-reports" type="button">Google raporları</button>
  </nav>
  <div class="top-status-bar" id="top-status-bar" hidden>
@@ -138,13 +138,6 @@
      </aside>
     </div>
    </section>
-   <div class="studio-sidebar">
-   <section class="panel room-resource" id="room-resource" hidden aria-labelledby="resource-title">
-    <div class="section-head"><h2 id="resource-title"></h2></div>
-    <p id="resource-status"></p>
-    <div id="resource-items"></div>
-   </section>
-   </div>
   </div>
    </div>
    <section id="desk-bottom" class="desk-chat" aria-label="Meczup çalışma alanı" hidden>
@@ -200,7 +193,6 @@
       <button class="quiet device-stop" id="device-stop" type="button">Sunucuyu durdur</button>
       <p id="device-status" role="status"></p>
      </details>
-     <button class="quiet" id="open-management" type="button">Yönetim</button>
     </section>
    </aside>
   </div>

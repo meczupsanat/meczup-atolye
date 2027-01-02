@@ -79,7 +79,7 @@ class KelimeAltyazisi(unittest.TestCase):
             self.assertTrue(all('Görsel Jürisisin' in i for i in a.istemler('Martılar')))  # yerleştirme ve düzeltme modelsizdir
 
     def test_yapistirilan_siir_kitap_sorusunu_atlatmaz(self):
-        """Kapı gevşemez: altyazı diye yapıştırılan şiir de "kitabından mı?" diye sorulur, cevaba kadar modele gitmez."""
+        """Kapı gevşemez: altyazı diye yapıştırılan şiir de "kitabından mı?" diye sorulur, cevaba kadar tamamı modele gitmez."""
         import kitap_metni
         siir = 'Rüzgâr eser iskelede\nAğlar kurur, gün uyanır\nMartılar sorar denizi\nLamba yanar pencerede\nBir kapı durur ardında'
         with Atolye() as a:
@@ -91,7 +91,8 @@ class KelimeAltyazisi(unittest.TestCase):
             a.soyle('bugün hava güzel, sence yürüyüşe çıkayım mı?')
             klipler(a)
             self.assertTrue(a.bekle(lambda: sonuclar(a), 90))
-            self.assertEqual(a.istemler('Martılar sorar'), [])
+            giden = [d for d in siir.splitlines() if a.istemler(d)]
+            self.assertLessEqual(len(giden), 2, giden)  # ADR-080: beş dizeden biri; ilki Meczup'un kendi sorusunda geçer
 
     def test_mp4te_soylenen_kelime_parlar(self):
         """FFmpeg'le üretilen videoda da altyazı vardır (önceden hiç yoktu) ve yalnız söylenen kelime parlar."""

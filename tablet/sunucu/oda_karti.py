@@ -1,7 +1,7 @@
-"""L20 (Ö25): oda ekranı ve ajan kartı ne iş yaptığını, elindeki işi ve son bulgularını söyler.
+"""L20 (Ö25): oda ekranı ve ajan kartı ne iş yaptığını, elindeki işi söyler (haber başlıkları kalktı, ADR-068).
 
 Salt okur, model çağırmaz. Kaynaklar var olan kayıtlar: ekip işleri (``ajan_isleri``), karne defteri
-(``outcome_ledger``), Araştırmacı'nın odaya verdiği bulgular (``research_routes``) ve ajanın açık becerileri.
+(``outcome_ledger``) ve ajanın açık becerileri.
 """
 import json
 import sqlite3
@@ -73,23 +73,6 @@ def _record(db, room, agent):
     return f"{done} iş onaylandı, {int(row['clean'] or 0)} tanesi düzeltmesiz."
 
 
-def _findings(db, room, limit=3):
-    out = []
-    for row in _rows(db, 'SELECT r.rooms, r.note, r.deep, e.title, e.url, e.publisher FROM research_routes r '
-                         'JOIN source_events e ON e.id=r.event ORDER BY r.created DESC LIMIT 60'):
-        try:
-            named = json.loads(row['rooms'] or '[]')
-        except ValueError:
-            continue
-        if room not in named:
-            continue
-        out.append({'title': str(row['title'] or '')[:160], 'url': row['url'] or '',
-                    'publisher': row['publisher'] or '', 'note': str(row['deep'] or row['note'] or '')[:240]})
-        if len(out) == limit:
-            break
-    return out
-
-
 def card(db, room, agent=''):
     if room not in studio.ROOMS:
         raise ValueError('Oda bulunamadı.')
@@ -105,6 +88,4 @@ def card(db, room, agent=''):
         result['skills'] = [r['name'] for r in _rows(
             db, 'SELECT DISTINCT v.name FROM agent_skill_bindings b JOIN agent_skill_versions v '
                 'ON v.sha256=b.sha256 WHERE b.enabled=1 AND b.room=? AND b.agent=? ORDER BY v.name LIMIT 6', (room, agent))]
-    else:
-        result['findings'] = _findings(db, room)
     return result

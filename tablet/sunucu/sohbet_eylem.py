@@ -95,7 +95,7 @@ PATTERNS = (
     ('series_name', r'^(?P<name>.{1,120}?) serisine bağla[.!]?$'),
     ('agenda', r'^gündeme ekle' + COLON),
     ('idea', r'^(?:sonraki tur|kutuya ekle|fikir)' + COLON),
-    ('error', r'^hata kaydı' + COLON),
+    ('error', r'^(?:hata kaydı|hata bildir(?:imi)?|github[’\']?a bildir)' + COLON),
     ('room', r'^oda (?:aç|erişimi aç)' + COLON),
     ('room_name', r'^(?P<name>.{2,40}?) odası(?:nı)? (?:aç|açılsın)[.!]?$'),
 )
@@ -236,8 +236,8 @@ def _run(db, kind, rest, *, work='', room='', agent=''):
 
     if kind == 'error':
         import error_log
-        saved = error_log.record(db, origin='web', message=rest[:400], screen='Sohbet · sahip bildirdi')
-        return 'Hata kaydına ekledim; düzeltme taslağı hazırlanıyor.', _undo_row('error', id=saved) if saved else None, ''
+        saved, said = error_log.bildir(db, rest[:400])  # ADR-072: GitHub'a kendiliğinden
+        return said, _undo_row('error', id=saved) if saved else None, ''
 
     if kind in ('room', 'room_name'):
         key = room_key(rest)
@@ -256,11 +256,12 @@ def handle(db, message, *, work='', room='', agent='', root=None, kayit=None):
     ``kayit``: yapılan ya da cevap bekleyen kayıt buraya eklenir (``remember`` ile sohbet turuna bağlanır).
 
     Kalıp sahibe öğretilmez; Meczup'un arka plandaki elidir (d2: doğal cümle aynı ele ``from_reply`` ile gelir)."""
+    kayit = [] if kayit is None else kayit
     parsed = parse(message)
     if not parsed:
-        return None
+        import eser_adi  # ADR-067: "bu eserin adını … yap"
+        return eser_adi.sohbet(db, message, work, kayit) or None
     kind, rest = parsed
-    kayit = [] if kayit is None else kayit
     if kind in ('decision', 'link', 'atlas'):  # A10: adı söylenen esere; emin değilse sorar
         import karar_yeri
         said = re.sub(r'https?://\S+', ' ', rest)
@@ -296,6 +297,7 @@ KINDS = {
     'karar': 'decision', 'not': 'note', 'kaynak': 'source', 'bağlantı': 'link', 'baglanti': 'link',
     'esin': 'atlas', 'gündem': 'agenda', 'gundem': 'agenda', 'fikir': 'idea', 'hata': 'error',
     'oda': 'room', 'seri': 'series', 'referans': 'reference', 'ödeme': 'payment', 'odeme': 'payment', 'tahsilat': 'payment', 'vade': 'payment',
+    'eser adı': 'work_name', 'eser adi': 'work_name',  # ADR-067
     'hesap': 'account',  # GEL-026-D1: sosyal hesabın kimliği (D1-2 temeli)
 }
 TAG = re.compile(r'[⟦\[]{1,2}\s*(kaydet|sor)\s*\|([^⟧\]\n]{0,2100})[⟧\]]{1,2}', re.I)
@@ -304,23 +306,25 @@ PENDING_HOURS = 12
 PROMPT_RULE = (
     'Kayıt (gizli satır): Sahibin YENİ MESAJI Atölye’ye kaydedilecek ya da Atölye’de yapılacak küçük bir iş söylüyorsa '
     '— bir eserin ya da odanın kararı (ör. “<eser>’de dublaj olmasın”), masaya not, kaynak ya da bağlantı, esin, süreli '
-    'gündem, Atölye için sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama, eser açma/güncelleme, sahne '
+    'gündem, Atölye için sonraki tur fikri, hata bildirimi, esere oda açma, seriye bağlama, eser açma/güncelleme, eserin adını değiştirme, sahne '
     'listesini düzenleme, Drive’dan esere dosya alma, sanal portföy işlemi, son üretim sonucunu bir işe bağlama, '
     'kampanyaya yapılan harcama ya da gelen gelir, birinin ödeyeceği ya da bizim ödeyeceğimiz bir tutar (vade), bir YouTube videosunu esere bağlayıp takip etme, Google raporu '
     '(Search Console, AdSense, Google Ads, Gmail gelen kutusu) getirme, başkasının beğendiği bir videosunu ya da '
     'görselini (bağlantı ya da az önce eklediği dosya) örnek göstermesi (“şunun kurgusu çok iyi”, “buna benzer olsun”; '
     'kendi videosu değil), bir sosyal hesabının kimliği ya da üslubu (“X’teki spor hesabım kısa ve esprili konuşsun”) — '
     'bunu sen yaparsın: yanıtın en sonuna her biri için ayrı bir satır ekle: ⟦kaydet|tür|eser adı|içerik⟧. Türler: '
-    'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, sahne, drive, sanal işlem, sonuç, '
+    'karar, not, kaynak, bağlantı, esin, gündem, fikir, hata, oda, seri, eser, eser adı, sahne, drive, sanal işlem, sonuç, '
     'kampanya, ödeme, video, rapor, referans, hesap. Eser '
     'adı bilinmiyorsa boş bırak; karar bir serinin tamamı içinse eser adı yerine “<seri adı> serisi”, bütün işler içinse “her yerde” yaz. İçerik sahibin sözünün kısa, açık hâlidir (bağlantıda önce https adresi; gündemde süre '
     'varsa sonda “(N gün)”; odada oda adı; seride seri adı; eserde “ad=…; tür=Video|Şarkı|Kitap|Araştırma|Diğer; '
-    'odalar=Kurgu, Müzik”; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
+    'odalar=Kurgu, Müzik”; eser adında yalnız yeni ad; sahnede “sil 3; taşı 3 son; ekle 2: tarif” gibi sıra numaralı adımlar; drive’da aranacak '
     'dosya adı; sanal işlemde “al BTC 0.01” ya da “sat ETH 2”; sonuçta bağlanacak işin ya da odanın adı; kampanyada “harcama 150 TL” ya da “gelir 300 TL”, '
     'kampanya adı biliniyorsa sonda; ödemede “Tahsilat ya da Ödeme; karşı taraf; tutar para birimi; YYYY-AA-GG” '
     '(Tahsilat: bize ödenecek; Ödeme: bizim ödeyeceğimiz; kapandıysa başına “ödendi”, tutar ya da tarih '
     'söylenmediyse boş bırak); videoda video adresi, takibi bırakmak için başına “durdur”; raporda hizmetin adı; referansta varsa önce https '
-    'adresi, ardından sahibin neyi beğendiği; hesapta “<platform ya da hesap adı>: <nasıl konuşacağı>”). '
+    'adresi, ardından sahibin neyi beğendiği; hesapta “<platform ya da hesap adı>: <nasıl konuşacağı>”; hatada neyin yanlış olduğu ve ne beklediği, sahibin '
+    'sözüyle). Sahip Atölye’nin ya da senin bir şeyi yanlış yaptığını söyleyip düzeltilmesini ya da GitHub’a bildirilmesini istiyorsa tür hatadır; bir metnin ya da '
+    'eserin düzeltilmesi hata bildirimi değildir. '
     'Sahip yalnız soruyor, '
     'tartışıyor ya da fikir yokluyorsa kaydetme. Kayıt mı değil mi emin değilsen kaydetme; ⟦sor|tür|eser adı|içerik⟧ '
     'satırı ekle ve yanıtın son cümlesi tek satırlık soru olsun (ör. “Bunu <eser> kararı olarak ekleyeyim mi?”). '
@@ -517,6 +521,11 @@ def _run_more(db, kind, rest, *, work, name='', room='', agent='', root=None):
             return NEEDS_WORK, None, 'work'
         reply, undo = vade.from_chat(db, work, rest)
         return reply, undo, ''
+    if kind == 'work_name':
+        import eser_adi
+        if not work:
+            return eser_adi.HANGI, None, 'work'
+        return *eser_adi.degistir(db, work, rest.strip(' “”"')), ''
     if kind == 'work':
         fields = _work_fields(rest)
         title = (fields.get('ad') or name or '').strip()[:110]
@@ -559,7 +568,7 @@ def _apply(database, kind, content, *, work, name='', room='', agent='', root=No
         return reply, None, '', waiting
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        if kind in ('scenes', 'work', 'campaign', 'payment'):
+        if kind in ('scenes', 'work', 'work_name', 'campaign', 'payment'):
             reply, undo, missing = _run_more(db, kind, content, work=work, name=name, room=room, agent=agent, root=root)
         else:
             reply, undo, missing = _run(db, kind, content, work=work, room=room, agent=agent)
@@ -708,6 +717,9 @@ def _undo(db, undo, root=None):
     elif kind == 'work_update':
         row = studio.work_row(db, undo['work'])
         studio.project(db, {'id': undo['work'], 'title': row['title'], 'kind': undo['work_kind'], 'rooms': undo['rooms']})
+    elif kind == 'work_name':
+        import eser_adi
+        return eser_adi.geri(db, undo)
     elif kind == 'campaign_event':
         db.execute('DELETE FROM campaign_events WHERE id=?', (undo['id'],))
     elif kind == 'account':  # GEL-026-D1: hesap kimliği eski hâline

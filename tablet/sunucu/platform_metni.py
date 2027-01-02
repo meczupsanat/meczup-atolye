@@ -29,7 +29,9 @@ BICIM = {
 }
 KURAL = ('Metinler birbirinin kopyası, kısaltılmışı ya da uzatılmışı olmasın; her biri konuya kendi yerinden girsin. '
          'Kaynakta olmayan bilgi ekleme.')
+ANKET = 'İş bir anketse X ve Threads metni: soru, altında her satırda "- seçenek" (2–4 tane, her biri en çok 25 harf); başka söz yok.\n'  # ADR-078
 ODA, AJAN = 'social', 'Sosyal Medya Koordinatörü'
+VAKIT = 'vakit'  # ``anlama_kaydi.run``: paylaşımın saati soruldu (``yayin_vakti``)
 METIN = 'metin'  # ``anlama_kaydi.run``: Meczup platform metinlerini gösterip "böyle paylaşayım mı?" diye sordu
 
 
@@ -80,7 +82,7 @@ def istem(platforms, title, text, *, digerleri=None, note='', istendi=False, def
     return ('PLATFORM METİNLERİ\n' + ('Meczup’un kendi paylaşımını yazıyorsun; her platforma ayrı bir metin.\n' + ses if ses else
                                       'Sen Meczup Atölye\'nin Sosyal Medya odasısın. Aşağıdaki iş bitti, sahibi paylaşmak istiyor. '
                                       'Her platforma o platformun diliyle ayrı bir metin yaz: doğal, abartısız, tıklama tuzağı olmayan Türkçe.\n')
-            + satirlar(platforms) + '\n' + KURAL
+            + satirlar(platforms) + '\n' + (ANKET if re.search(r'\banket|\boylama', (title + ' ' + text[:2000]).casefold()) else '') + KURAL
             + (' Bu platformları sahibi seçti, hepsine yaz.' if istendi else
                ' İşin içeriği bir platforma uymuyorsa metin yerine {"uymuyor": "kısa neden"} yaz.')
             + (f'\nSahibin düzeltmesi (uygula): {note}' if note else '') + defter
@@ -132,6 +134,7 @@ _YALNIZ = re.compile(r'yalnız|yalnızca|sadece|tek')
 _BAG = frozenset('ve ile de da ama fakat bir o bu ikisi yok hayır olmaz olmadı oraya gerek '
                  'et gerisi gerisini kalanı kalanını kalanları ötekini ötekileri ötekilerini diğerini diğerleri diğerlerini'.split())
 _OVGU = frozenset('çok güzel harika süper mükemmel iyi olmuş oldu teşekkürler teşekkür ederim sağol'.split())
+_BOYLE = frozenset('böyle boyle bu şu haliyle hâliyle şekilde sekilde aynı ayni gibi olduğu oldugu o zaman'.split())  # "tamam böyle paylaş" (K3)
 _OVGU_DUZ = frozenset(w.translate(str.maketrans('çğıöşü', 'cgiosu')) for w in _OVGU)
 _TESEKKUR = frozenset('eline ellerine sağlık saglik eyvallah bayıldım beğendim tamamdır onay'.split())
 _KENDI = ('yazı', 'iş', 'eser', 'klip', 'video', 'şarkı', 'şiir', 'kapak', 'hikâye', 'makale', 'film')
@@ -170,7 +173,7 @@ def paylas_mi(text):
     words = [w for w, _, _, _ in anlama.kelimeler(text)]
     say = lambda w: anlama._yayin(w) == 'emir' or w in ('çıksın', 'gitsin')
     return bool(words) and not str(text).strip().endswith('?') and any(map(say, words)) \
-        and all(say(w) or w in anlama._ONAY_SOZU or w in _OVGU for w in words)
+        and all(say(w) or w in anlama._ONAY_SOZU or w in _OVGU or w in _BOYLE for w in words)
 
 
 def cevap(text, shown):

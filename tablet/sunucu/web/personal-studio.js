@@ -383,24 +383,25 @@ async function showPersonalRun(identity,work){
     const editing=content.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select,[contenteditable="true"]');
     if(content.dataset.snapshot!==fingerprint&&!editing&&!content.querySelector('[data-remote-key]')){
       content.dataset.snapshot=fingerprint;content.replaceChildren();
-      content.append(element('p','Hedef · '+goalStateLabel(run.goal_state)),
-        element('p','Son durum · '+personalStateLabel(run.state)),element('p','Model kaydı · '+run.cost.external_calls+' çağrı · '+(run.cost.spent_micros/1000000)+' USD'+(run.cost.uncertain?' · belirsiz tutar var':'')));
-      if(run.error)content.append(element('p',run.error));
+      // ADR-068: ne iş, ne yapıldı, neden durdu. İç adımlar, model sayacı ve onarım düğmeleri yok.
+      const done=run.operations.filter(o=>o.state==='done'),stuck=run.operations.find(o=>o.state==='blocked');
+      const place=(stuck||run.operations.find(o=>o.state!=='done'))?.args?._stage_meta;
+      const live=run.goal_state==='running';
+      content.append(element('h3',studioSourceText(String(run.goal_title||'').split('\n')[0]).replace(/^Bağımsız öneri \([^)]*\):\s*/,'')),
+        element('p',(live?personalStateLabel(run.state==='blocked'?'durdu':run.state):goalStateLabel(run.goal_state))+
+          (place?' · '+[roomNames[place.room]||place.room,place.agent].filter(Boolean).join(' · '):'')),
+        element('p',run.operations.length?done.length+' / '+run.operations.length+' adım bitti.':'Henüz biten adım yok.','sub'));
+      if(run.error)content.append(element('p','Neden: '+run.error));
       if(run.creative_preferences_state==='changed')content.append(element('p','Eser tercihleri değişti. Bu çalışma önceki tercihlere bağlı; güncel tercihlerle düzeltme veya yeni çalışma hazırlanmalı.','studio-error'));
-      for(const operation of run.operations){
-        const row=element('section','','studio-record personal-tool-result');
-        row.append(element('strong',personalToolLabel(operation.tool)+' · '+personalStateLabel(operation.state)));
-        if(operation.error)row.append(element('p',operation.error));
-        for(const out of operation.result?.outputs||[])row.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));
-        content.append(row);
-      }
+      // Üretilen dosyalar; teslim varsa ajanların ara yazıları ayrıca dizilmez ("Sonucu incele" son hâlini açar).
+      for(const out of done.flatMap(o=>o.result?.outputs||[]).filter(o=>!run.deliveries.length||!/^(ajan|oda)-.*\.(txt|md)$/.test(o.name)))content.append(studioButton(out.name,()=>downloadWorkAsset(out.asset,out.name)));
       for(const delivery of run.deliveries)content.append(studioButton('Sonucu incele · teslim v'+delivery.version,async()=>{
         const data=await api(queryPath('/api/eser',{work:work.id}));await showCompany(work,data.assets,delivery.job);
       }));
       if(run.goal_state==='awaiting_approval')content.append(approvalResolution(work,run.goal,refresh));
-      if(['awaiting_revision','blocked'].includes(run.state))content.append(studioButton('Düzeltme kapsamını hazırla',()=>showPersonalStudio(work.id,run.goal_title,{id:identity,position:run.operations.find(o=>o.state==='blocked')?.position??run.deliveries[0]?.position??0})));
-      if(run.state==='blocked')content.append(studioButton('Engeli giderdim · kaldığı yerden dene',async()=>{
-        await api('/api/kisisel-calisma',{action:'retry',id:identity});await refresh();
+      if(run.state==='awaiting_revision')content.append(studioButton('Düzeltme kapsamını hazırla',()=>showPersonalStudio(work.id,run.goal_title,{id:identity,position:run.operations.find(o=>o.state==='blocked')?.position??run.deliveries[0]?.position??0})));
+      if(run.state==='blocked')content.append(studioButton('Yeniden dene',async()=>{
+        await api('/api/hiyerarsi-islem',{action:'stopped_retry',run:identity});await refresh();
       }));
       // S8: istasyona giden adım bilgisayarı bekler; elle uzak araç izni gerekmez.
       if(run.station){
@@ -409,8 +410,8 @@ async function showPersonalRun(identity,work){
         content.append(line,studioButton('Geri al',async()=>{await api('/api/mp4-istasyonu',{action:'undo',job:run.station.id});await refresh();}));
       }
       else if(['blocked','remote_waiting'].includes(run.state))content.append(remoteToolPanel(run,work,refresh));
-      for(const [action,label] of [['pause','Duraklat'],['resume','Sürdür'],['cancel','İptal et']]){
-        if((action==='pause'&&run.goal_state==='running')||(action==='resume'&&run.goal_state==='paused')||
+      for(const [action,label] of [['resume','Sürdür'],['cancel','İptal et']]){
+        if((action==='resume'&&run.goal_state==='paused')||
            (action==='cancel'&&['running','paused','awaiting_approval','planned'].includes(run.goal_state)))
           content.append(studioButton(label,async()=>{
             await api('/api/otonom-hedef',{work:work.id,id:run.goal,action});await refresh();
@@ -545,7 +546,7 @@ if(!isPhone){
   details.append(element('summary','Çalışma araçları'));
   const menu=element('div','','secondary-tools-menu');
   // Tur 6 (Ö4): bakılıp okunan pencereler ayar değildir; Ayarlar'dan buraya geldiler.
-  for(const id of ['open-guide','open-atlas','open-development','open-publication','open-weekly','open-bulletin','open-google-reports']){
+  for(const id of ['open-guide','open-atlas','open-development','open-publication','open-opportunities','open-google-reports']){
     const btn=byId(id);
     if(btn){
       btn.addEventListener('click',()=>{details.open=false;});
@@ -564,7 +565,7 @@ if(!isPhone){
   // L19: diğer model bağlantıları ve ses tarifesi Bağlantılar → Model → elle yap.
 }
 
-function personalStateLabel(value){return ({running:'Çalışıyor',done:'Dosya hazır',pending:'Sırada',blocked:'Engel var',awaiting_review:'İnceleme bekliyor',awaiting_revision:'Düzeltme bekliyor',completed:'Tamamlandı',remote_waiting:'Uzak araç bekleniyor',expired:'Süre doldu'})[value]||value;}
+function personalStateLabel(value){return ({running:'Çalışıyor',durdu:'Durdu',done:'Dosya hazır',pending:'Sırada',blocked:'Engel var',awaiting_review:'İnceleme bekliyor',awaiting_revision:'Düzeltme bekliyor',completed:'Tamamlandı',remote_waiting:'Uzak araç bekleniyor',expired:'Süre doldu'})[value]||value;}
 function personalToolLabel(value){return ({inventory:'Dosya denetimi',handoff:'İş devri',audio_analysis:'Ses analizi',audio_convert:'Ses dönüşümü',render_video:'Video üretimi',book_layout:'Kitap mizanpajı',ocr:'Metin çıkarma',read_source:'Kaynak inceleme',model_draft:'Ajan taslağı',agent_plan:'Meczup araç planı',publication_package:'Yayın paketi',local_transcription:'Yerel döküm',specialist_synthesis:'Uzman oda sentezi'})[value]||value;}
 function approvalResolution(work,goal,refresh){
   const note=studioControl('textarea',{required:true,maxLength:1000,placeholder:'Devam kararı ve gerekçesi'});

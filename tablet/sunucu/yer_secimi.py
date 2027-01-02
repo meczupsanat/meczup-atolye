@@ -101,6 +101,10 @@ def istem(db, platforms, *, geldigi='', now=None):
         titles = platform_gundem.basliklar(db, platform, now)
         if titles:
             lines.append(f'{platform} gündeminde şimdi: ' + ' · '.join(titles) + '. (Bilgidir; konunun burada geçmemesi yazmana engel değil.)')
+    import bicim
+    bicimler = bicim.istem(db, platforms)
+    if bicimler:
+        lines.append(bicimler)
     past = son_paylasimlar(db, now)
     if past:
         lines.append('Son paylaşımların (hep aynı yere yazmaya alışma): ' + '; '.join(f"{studio.clip(t, 80)} → {', '.join(p)}" for t, p in past) + '.')
@@ -126,7 +130,10 @@ def sec(db, data, platforms, now=None):
             data = {}
     data = data if isinstance(data, dict) else {}
     inner = data.get('metinler') if isinstance(data.get('metinler'), dict) else data
+    import bicim
+    bicimler, secenekler = bicim.hazirla(inner)
     texts, silent, left = platform_metni.ayikla(inner, platforms)
+    texts, bicimler = bicim.uygula(texts, bicimler, secenekler)
     silent.update({p: CIKMADI for p in left})
     one = lambda key, size: studio.clip(' '.join(str(data.get(key) or '').split()), size)
     tur = one('konu_turu', 40)
@@ -134,7 +141,7 @@ def sec(db, data, platforms, now=None):
         if cikarilan(db, p, tur, now) >= KAPAT:
             silent[p] = f'bu türü ({tur}) oradan {KAPAT} kez çıkardın'
             del texts[p]
-    return {'metinler': texts, 'susan': silent, 'neden': _henuz(one('yer_nedeni', 200)) if texts else '', 'tur': tur}
+    return {'metinler': texts, 'susan': silent, 'neden': _henuz(one('yer_nedeni', 200)) if texts else '', 'tur': tur, 'bicimler': bicimler}
 
 
 _BITMIS = tuple((re.compile(rf'\b{kok}(?:t[ıi]m|d[ıi]m|dum|düm|tum|tüm)\b', re.I), yeni) for kok, yeni in (
@@ -159,6 +166,42 @@ def susuldu(db, marker):
     return bool(db.execute('SELECT 1 FROM yer_sustu WHERE marker=?', (marker,)).fetchone())
 
 
+# ------------------------------------------------------------------ aynı konu (ADR-080)
+
+AYNI_GUN = timedelta(days=3)
+
+
+def acik_konular(db, now=None):
+    """Son üç günün gündem kartları: [{'kart','title','bekliyor','metinler','bekleyen'}], en yeni önce. Reddedilen konu ``ret_dersi``'nindir."""
+    since = ((now or datetime.now(timezone.utc)) - AYNI_GUN).isoformat()
+    out = {}
+    for r in db.execute(f"SELECT {ANAHTAR} AS kart,title,platform,body,format,state FROM character_posts WHERE source_kind='gundem_otomatik' AND created>=? "
+                        "AND state IN ('pending_approval','approved','meczup_approved') ORDER BY created DESC,rowid", (since,)):
+        card = out.setdefault(r['kart'], {'kart': r['kart'], 'title': r['title'], 'bekliyor': False, 'metinler': {}, 'bekleyen': {}})
+        if r['state'] == 'pending_approval':
+            card['bekliyor'], card['bekleyen'][r['platform']] = True, (r['body'], r['format'])
+        card['metinler'][r['platform']] = r['body']
+    return list(out.values())[:8]
+
+
+def ayni_istem(konular):
+    if not konular:
+        return ''
+    lines = [f"{n}. {studio.clip(k['title'], 110)} ({'sahibin onayını bekliyor' if k['bekliyor'] else 'onaylandı'}): "
+             + ' | '.join(f'{p}: {studio.clip(t, 220)}' for p, t in k['metinler'].items()) for n, k in enumerate(konular, 1)]
+    return ('\nSON KARTLARIN (aynı konuda ikinci kart açılmaz):\n' + '\n'.join(lines) + '\nBu haber onlardan biriyle aynı olayı ya da aynı konuşmayı '
+            'anlatıyorsa (etiketi, başlığı başka olsa da) "ayni_kart" olarak numarasını yaz; değilse 0. Aynıysa: onay bekleyen kartın metinlerini bu '
+            'haberdeki yeni bilgiyle birlikte baştan yaz; yeni bir bilgi yoksa ya da kart onaylanmışsa "metinler"de her yere uymuyor de.\n')
+
+
+def ayni_kart(parsed, konular):
+    try:
+        no = int(parsed.get('ayni_kart') or 0)
+    except (TypeError, ValueError):
+        return None
+    return konular[no - 1] if 1 <= no <= len(konular) else None
+
+
 # ------------------------------------------------------------------ kart
 
 ANAHTAR = "COALESCE(NULLIF(card,''),id)"  # eski sürümün paylaşımı tek başına bir karttır
@@ -166,6 +209,7 @@ ANAHTAR = "COALESCE(NULLIF(card,''),id)"  # eski sürümün paylaşımı tek ba�
 
 def kartlar(db, posts=None):
     """Onay bekleyen kartlar: [{'id','title','why','posts': [bekleyenler], 'gone': [güvenle giden platformlar], …}], en yeni önce."""
+    import bicim
     rows = [dict(r) for r in db.execute(
         f"SELECT *,{ANAHTAR} AS kart FROM character_posts WHERE {ANAHTAR} IN (SELECT {ANAHTAR} FROM character_posts WHERE state='pending_approval') "
         'ORDER BY created DESC, rowid')]
@@ -176,6 +220,7 @@ def kartlar(db, posts=None):
                 row[field] = json.loads(row.get(field) or empty)
             except ValueError:
                 row[field] = []
+        row['bicim_etiketi'] = bicim.etiket(row['platform'], row['format'], row['body'])
         card = out.setdefault(row['kart'], {'id': row['kart'], 'posts': [], 'gone': []})
         if row['state'] == 'pending_approval':
             card['posts'].append(row)
@@ -240,7 +285,7 @@ def karar(db, data, *, decide_post, model_call=None, root=None):
     if not keep:
         raise ValueError('Bütün platformları çıkardın. Hiçbir yere gitmesin istiyorsan Reddet’e bas.')
     done = [decide_post(db, {'id': p['id'], 'decision': 'approve', 'body': texts[p['id']],
-                             'scheduled_for': studio.field(data, 'scheduled_for', 40, False)}) for p in keep]
+                             'scheduled_for': studio.field(data, 'scheduled_for', 40, False)}, root=root) for p in keep]
     _cikar(db, row['kart'], [p for p in posts if p['id'] in drop], note, decide_post)
     _ogren(db, row['kart'], keep[0], decision, data)
     for p in keep:

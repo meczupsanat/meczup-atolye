@@ -615,9 +615,9 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                 db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
                 db.execute("UPDATE personal_runs SET state='blocked',owner='',lease_until='',heartbeat=?,error=? WHERE id=?",(studio.stamp(),reason,identity))
             return {'kind':'blocked','run':identity,'reason':reason}
-        if operation['tool']=='cizim':
-            import cizim  # C8: çizim açık ekranda yapılır; ekran kapalıysa iş vazgeçmeden bekler
-            result,reason=cizim.yap(database,root,run,position,args,agent)
+        if operation['tool'] in ('cizim','hazir_video'):
+            import cizim,hazir_video  # C8, ADR-082: çizim ve kayıt açık ekranda yapılır; ekran kapalıysa iş vazgeçmeden bekler
+            result,reason=(cizim if operation['tool']=='cizim' else hazir_video).yap(database,root,run,position,args,agent)
             with database() as db:
                 if result is None:
                     db.execute("UPDATE personal_tool_operations SET state='blocked',error=? WHERE run=? AND position=? AND ordinal=?",(reason,identity,position,operation['ordinal']))
@@ -666,6 +666,10 @@ def cycle(database,root,*,worker='local',stop=None,model_call=None):
                     return model_gateway.call(database,args['model'],prompt,work=run['work'],
                         subject=job['id'],expected_version=args['model_version'],maximum_approved=args['maximum_micros'])
                 if model_call is None:raise ValueError('Gemini yürütücüsü bağlı değil.')
+                if args.get('_translation_part'):  # ADR-080: çeviri metnin tamamını ister; kısaltılmışıyla çağrı harcanmaz
+                    import autonomy_policy,kitap_metni
+                    with database() as check:
+                        if not autonomy_policy.paid_gemini_ready() and kitap_metni.fazla(check,prompt):raise RuntimeError(kitap_metni.YOK_TAM)
                 return model_call(args['model'],prompt,run['work'],job['id'],args['work_budget_micros'],args['maximum_micros'])
             try:
                 answer=paid_requests.run(database,{'request_id':request_id,'run':identity,'ordinal':operation['ordinal'],

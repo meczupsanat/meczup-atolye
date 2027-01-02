@@ -1,5 +1,5 @@
 // S16 kabul sihirbazı: panelde Evet/Hayır/Not, Atölye'de gezinirken panel yerinde kalır, yeniden açılışta
-// kaldığı adımdan sürer. C5 (ADR-040): kapalıyken üst çubukta "Kabul 0/3"; açılınca harita kenara çekilir, hiçbir zaman örtülmez; Yönetim'de rapor ve onaylı hata taslağı. M7: yeni sürümün açılışında sihirbaz kendisi
+// kaldığı adımdan sürer. C5 (ADR-040): kapalıyken üst çubukta "Kabul 0/3"; açılınca harita kenara çekilir, hiçbir zaman örtülmez; Gelişim'de rapor ve onaylı hata taslağı. M7: yeni sürümün açılışında sihirbaz kendisi
 // başlar (Bugün'de "Başla" / "Şimdilik değil" yok); eski sürümden kalan deneme dokunuşu yargı istemez.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');
@@ -84,9 +84,8 @@ finally:fx.doCleanups()
   }
   await dock.getByRole('button',{name:'Evet',exact:true}).click();
   await dock.locator('.acceptance-meta').first().getByText(/^1\/3 adım/).waitFor();
-  // Panel engellemez: Atölye'de gezinirken (Ayarlar → Yönetim) yerinde kalır ve cevap verilebilir.
-  await page.locator('#open-settings').click();
-  await page.locator('#desk-settings:not([inert]) #open-management').click();
+  // Panel engellemez: Atölye'de gezinirken (Çalışma araçları → Gelişim) yerinde kalır ve cevap verilebilir.
+  await page.getByText('Çalışma araçları',{exact:true}).click();await page.locator('#open-development').click();
   await page.getByText(/^Kabul sihirbazı/).first().waitFor();
   assert.ok(await dock.isVisible());
   await dock.locator('textarea').fill('Eşik eksik görünüyor');
@@ -117,9 +116,8 @@ finally:fx.doCleanups()
   await dock.getByText(/^Yap: /).waitFor();
   await dock.getByRole('button',{name:'Duraklat'}).click();
   await page.waitForFunction(()=>document.getElementById('acceptance-dock').hidden);
-  // Yönetim → Kabul sihirbazı: rapor ve onaylı hata taslağı.
-  await page.locator('#open-settings').click();
-  await page.locator('#desk-settings:not([inert]) #open-management').click();
+  // Gelişim → Kabul sihirbazı: rapor ve onaylı hata taslağı.
+  await page.getByText('Çalışma araçları',{exact:true}).click();await page.locator('#open-development').click();
   const section=page.locator('details').filter({has:page.locator('summary',{hasText:/^Kabul sihirbazı/})});
   await section.locator('summary').click();
   await section.getByRole('button',{name:'Sürdür'}).waitFor();

@@ -3,8 +3,7 @@
 Yeni iş eski esere yalnız eserin adı geçiyorsa, "bu / devam" deniyorsa, iş eserin bir parçasıysa ("kapak hazırla")
 ya da konusu eserin adı, serisi, son konuşma veya son işiyle anlamlı bir kelime paylaşıyorsa bağlanır; tür ipucu
 olmasa da, tür aynı olsa da. Meczup'un getirdiği son paket tek başına bağlam değildir. Sohbetten eklenen dosya
-bağlamı yoksa son esere sessizce girmez, Meczup tek satırla sorar. "Adını değiştir" yalnız Atölye'nin ad verdiği
-işin satırında çıkar.
+bağlamı yoksa son esere sessizce girmez, Meczup tek satırla sorar.
 """
 import json
 import sys
@@ -128,21 +127,6 @@ class KonuTests(_Server):
                                         context_work=fresh['context_work'], new_work=fresh['new'])
         self.assertEqual((intent['kind'], intent['work'], intent['work_why']),
                          ('instruction', '', meczup_routing.NAMED_WHY))
-
-
-class AdTests(_Server):
-    def test_rename_shows_only_on_the_launch_that_named_the_work(self):
-        work = self.work('Göç üzerine kısa bir deneme')
-        with atolye.database() as db:
-            meczup_routing.mark_auto_named(db, work)
-        first = self.talk('göç üzerine kısa bir deneme yaz', work=work)
-        later = self.talk('göç denemesini kısalt', work=work)
-        with atolye.database() as db:
-            db.execute('UPDATE meczup_chat_launches SET created=? WHERE turn=?', ('2026-12-16T09:00:00+00:00', first))
-            db.execute('UPDATE meczup_chat_launches SET created=? WHERE turn=?', ('2026-12-16T09:30:00+00:00', later))
-            rows = meczup_intent.for_turns(db, [first, later])
-        self.assertTrue(rows[first].get('auto_named'))
-        self.assertFalse(rows[later].get('auto_named'))
 
 
 class DosyaTests(_Server):

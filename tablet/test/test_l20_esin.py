@@ -29,7 +29,7 @@ class EsinTests(M5Base):
     def fetch(self, url):
         self.urls.append(url)
         if url.endswith('/releases.atom'):
-            return atom(url.split('github.com/')[1][:-len('/releases.atom')], '2.0.0rc1', '1.9 sürümü')
+            return atom(url.split('github.com/')[1][:-len('/releases.atom')], '2.0.0rc1', '2.0 sürümü')
         return EMPTY
 
     def test_one_project_per_turn_and_each_waits_its_turn(self):
@@ -37,7 +37,7 @@ class EsinTests(M5Base):
         second = esin.items_for_radar(atolye.database, self.fetch, NOW + timedelta(minutes=20))
         self.assertEqual(len(self.urls), 2)
         self.assertNotEqual(*self.urls)
-        self.assertEqual(first[0]['title'], 'LangGraph 1.9 sürümü')  # ön sürüm atlanır, proje adı başlıkta
+        self.assertEqual(first[0]['title'], 'LangGraph 2.0 sürümü')  # ön sürüm atlanır, proje adı başlıkta
         self.assertTrue(second[0]['title'].startswith('Letta '))
 
     def test_after_a_full_round_it_waits_three_days(self):
@@ -60,7 +60,8 @@ class EsinTests(M5Base):
             prompts.append(prompt)
             if 'baş koordinatörü' in prompt:
                 return json.dumps({'items': [{'no': 1, 'alaka': 8, 'keep': keep, 'rooms': ['Tasarı'], 'hedef': ['gelisim'],
-                                              'note': 'Yarıda kalan işi sürdürme yöntemi.'}]}, ensure_ascii=False)
+                                              'note': 'Yarıda kalan işi sürdürme yöntemi.',
+                                              'oneri': 'Onay bekleyen işte aynı yöntem denensin.'}]}, ensure_ascii=False)
             return json.dumps({'note': 'Onay bekleyen işte aynı yöntem denenebilir.'}, ensure_ascii=False)
         character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=self.fetch, free_model_call=model, now=NOW)
         return prompts
@@ -69,7 +70,7 @@ class EsinTests(M5Base):
         prompts = self.run_radar(True)
         self.assertIn('İzlenen açık proje', prompts[0])
         data = self.fx.api('/api/esin-taramasi')
-        self.assertEqual([f['title'] for f in data['findings']], ['LangGraph 1.9 sürümü'])
+        self.assertEqual([f['title'] for f in data['findings']], ['LangGraph 2.0 sürümü'])
         self.assertEqual(data['findings'][0]['use'], 'Atölye’nin gelişimi')
         self.assertEqual(data['findings'][0]['url'], 'https://github.com/langchain-ai/langgraph/releases/tag/1')
 

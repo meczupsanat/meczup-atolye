@@ -1,6 +1,26 @@
 {
  "aciklama": "Yol haritası 23: sahibe görünen sürüm notları. Masa yeni sürümün ilk açılışında 'Bu sürümde ne değişti' penceresini bir kez gösterir. Satırlar sahibin dilinde yazılır: ne değişti, ona ne kazandırdı. Geliştirici ayrıntısı docs/surumler/<sürüm>.md içinde kalır.",
  "surumler": {
+  "0.87-test.6": [
+   "Meczup’un önüne gelen haberleri artık önce Atölye kendisi ayıklıyor; yapay zekâya yalnız emin olamadıklarını topluca soruyor.",
+   "Üç paylaşım karar beklerken yeni haberler için kota harcanmıyor.",
+   "Onayladığın ve “bu konu beni ilgilendirmiyor” diye reddettiğin kartlardan öğreniyor; nedenini yazmazsan konuyu elemiyor.",
+   "Seçilen haberler nedenleriyle saklanıyor; ilgili bir iş başlayınca oda onları, eskimişse “yeniden doğrulanmalı” notuyla görüyor.",
+   "Eski sürümlerin habere uydurduğu yorumlar artık odaların önüne kaynak diye çıkmıyor; kayıtları duruyor.",
+   "Haber başlıkları artık Bugün’de, Rutinler’de ve Fırsatlar’da dizilmiyor; sana yalnız karta, öneriye ya da fırsata dönüşeni geliyor.",
+   "Takvimdeki paylaşımın onayını geri alabiliyorsun; “kısalt”, “yarın akşam 9’a al” demen de yetiyor. Metni kaybolmuyor.",
+   "“Yarın akşam 8’de paylaş” deyince o saate koyuyor; paylaşım çıkınca ya da çıkmayınca Meczup sohbette söylüyor.",
+   "Sohbete eklediğin görseli Meczup görüyor; üzerindeki yazıyı sorabilirsin.",
+   "Model cevap vermezken yazdığın söz cevapsız kalmıyor; ücretli model yokken işler beklemeden ücretsizle yürüyor.",
+   "Bekleyen öneriler araya yeni haber girince kaybolmuyor.",
+   "İşlerin adıyla değil konusuyla aranıyor; Vikipedi ve akademik arşivlere de bakılıyor."
+  ],
+  "0.87-test.5": [
+   "İşine yaramayacak haber için artık ayrıca model çağrılmıyor: Atölye’de ne değişeceği söylenemeyen haber “gelişim” diye önüne gelmiyor.",
+   "Sonraki tur kutusuna haberin uzun yorumu değil, ne değişsin diye tek cümle düşüyor.",
+   "Eskiden kutuya dolan haber kayıtları kapatıldı; kutunun altındaki kapalı bölümden “Geri al” ile dönerler.",
+   "Öneri satırında İngilizce iç kod yerine odanın adı yazıyor."
+  ],
   "0.87-test.4": [
    "Oda değiştirirken harita artık zıplamıyor; uzun oda açıklaması kendi yerinde kayıyor.",
    "Kartları elemeni ya da onaylamayı sohbette isteyince Meczup artık bunu iş sanıp ayrıca onay kartı açmıyor; düğmeye yine sen basıyorsun.",

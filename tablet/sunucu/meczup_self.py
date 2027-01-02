@@ -269,8 +269,8 @@ def _services(db, folder, gemini):
     def github():
         import github_issues
         st = github_issues.status(folder) if folder else {}
-        return 'bağlı' if st.get('configured') or st.get('connected') else \
-            'bağlı değil · Hata kaydını GitHub\'a tek dokunuşla göndermek için'
+        return 'bağlı · sahibin sohbette bildirdiği hata kendiliğinden gider, sonucu sohbete düşer' if st.get('connected') else \
+            'bağlı değil · bildirilen hata bağlanınca kendiliğinden gider'
     out['GitHub (hata kaydı)'] = _safe(github, 'bilinmiyor')
 
     def mcp():
@@ -294,7 +294,10 @@ def _production(db):
         parts = ['tablette 2.5D sesli video (WebM) her zaman']
         parts.append('MP4: ' + ('tablette yapılır' if here else
                      ('eşli bilgisayar istasyonunda yapılır (' + ', '.join(s['name'] for s in stations)[:60] + ')'
-                      if stations else 'tablette FFmpeg yok, eşli bilgisayar da yok · bilgisayar istasyonu eşlenirse yapılır')))
+                      if stations else 'tablette FFmpeg yok, eşli bilgisayar da yok; kayıt açık ekranda yapılır')))
+        if not here and not stations:  # ADR-082
+            parts.append('hazır videoya altyazı (döküm, çeviri), dikey 9:16 kesit, müzik kesme/katman/ses düzeyi ve kayıtlar arası boşluk kapatma '
+                         'tablette yapılır; Atölye ekranı açık ve dokunulmadan kalmalı, video kendi süresi kadar sürer')
         return '; '.join(parts)
     out['Video'] = _safe(video, 'bilinmiyor')
     out['Flow sahneleri'] = ('Flow\'un API\'si yok: Atölye istemi, biçimi (yatay/dikey), süreyi ve sesi hazırlar; '
@@ -302,8 +305,14 @@ def _production(db):
     out['Müzik'] = ('Suno bağlıysa üretimi Atölye yapar (onay beklemez), sözleri sahip yazar; '
                     'miks ve kırpma Müzik Atölyesi\'nde; dağıtım (Spotify vb.) için paket hazırlanır, yükleme sahipte')
     out['Dublaj ve ses'] = 'Gemini ses üretimiyle (anahtar gerekir); dublaj yalnız açık olan seride'
-    out['Paylaşım'] = ('bağlı platformlara onaylı yayın; Instagram → Facebook Sayfası ve X → Threads aynı onayla; '
-                       'Gmail taslağı yazılır, gönderim sahibin onayıyla')
+
+    def paylasim():
+        import bicim
+        instagram = ('Instagram\'a görselli gönderi ve hikâye (görseli Atölye çizer; soru kutusu çıkartmasını sahip ekler)' if bicim.instagram_gorsel(db) else
+                     'Instagram\'a görsel için Facebook Sayfası bağlı ve Meta\'nın sayfada paylaşma izni verilmiş olmalı, şimdi yok')
+        return ('her platform kendi sözünü alır, biri ötekine kopyalanmaz; biçimi sen seçersin: X ve Threads\'te düz söz, gerçek anket, etkinlik; '
+                + instagram + '; Facebook Sayfası\'na yazı; YouTube ve TikTok\'a yalnız video. Hepsi sahibin onayıyla. Gmail taslağı yazılır, gönderim sahibin onayıyla')
+    out['Paylaşım'] = _safe(paylasim, 'bağlı platformlara onaylı yayın')
     out['Gelir ve üretim hatları'] = (
         'satılabilir dijital ürün (PDF rehber / planlayıcı): Tasarı uzun kuyruk nişi seçer, Yazı tam metni yazar, '
         'Pazarlama mağaza başlığı/etiket/açıklamasını yazar; Atölye PDF\'i ve mağaza paketini (ZIP) kendisi '
@@ -324,7 +333,7 @@ def capability_map(db, folder=None, gemini=False):
             'servisler': _safe(lambda: _services(db, folder, gemini), {}),
             'üretim_yolları': _safe(lambda: _production(db), {}),
             'iş_akışı': ('Sahip → Meczup → oda(lar) → ajan(lar); teslim ve onay aynı yoldan sahibe döner. '
-                         'İş yalnız açık emirle (“hazırla”, “yaz”, “yap”) başlar ve tek dokunuşla geri alınır.')}
+                         'İş sahip isteyince başlar ve tek dokunuşla geri alınır.')}
 
 
 # ------------------------------------------------------------------ kendi kaydı
@@ -382,7 +391,7 @@ def likely_room(message):
     return ''
 
 
-def rules(work_like=False, room='', lang='tr'):
+def rules(work_like=False, room='', lang='tr', eller=False):
     lines = [
         'Kim olduğun: Sen Meczup\'sun; aşağıdaki karakter bilgisi senin dayanağın. Sahiple aynı kişi değilsin; '
         'eserler onun, sen onları Atölye\'de yöneten sessin. Kendini "asistan" diye tanıtma.',
@@ -396,6 +405,7 @@ def rules(work_like=False, room='', lang='tr'):
         '"sen istemedikçe çalıştırmam", "takip görevi başlatayım mı" gibi şeyler söyleme; durum sorulursa '
         'buradaki satırla tek cümle söyle.',
         atolye_bilgisi.KURAL,  # Tur 5b: Bugün'de bekleyenler ve aksayanlar
+        'Üretim: Şiir, şarkı sözü, metin, görsel ya da müzik istenirse eseri sohbette kendin yazma; bu iş odaların, sen başlatırsın (ELLERİN).' if eller else
         'Üretim: Şiir, şarkı sözü, metin, görsel ya da müzik istenirse eseri sohbette kendin yazma; bu iş odaların. '
         'Açık emir zaten odaya gider; emir değilse tek satırla sor (ör. "Yazı Atölyesi\'ne vereyim mi?").',
         ceviri.meczup_language_rule(lang),  # M9-c: cevap dili arayüz diline uyar
@@ -406,10 +416,10 @@ def rules(work_like=False, room='', lang='tr'):
     return lines
 
 
-def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=(), metin=True):
+def prompt_block(db, *, folder=None, gemini=False, model='', message='', work_like=False, history=(), metin=True, eller=False):
     """Meczup isteminin "Atölye ve ben" bölümü (sözlük; istem JSON'una girer)."""
     room = likely_room(message) if work_like else ''
-    return {'kurallar': rules(work_like, room, ceviri.language(db)),
+    return {'kurallar': rules(work_like, room, ceviri.language(db), eller),
             'karakter': _safe(lambda: character(db, message, history), {'taban': [t for t, _ in CHARACTER_BASE]}),
             'atölye_yetenek_haritası': capability_map(db, folder, gemini),
             **_safe(lambda: atolye_bilgisi.istem(db, message, metin), {}),

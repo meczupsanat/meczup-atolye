@@ -3,7 +3,6 @@
 * owner_touch'ın kod gerektirmeyen önerileri (güven ver, onayı kaldır, bir adımı Meczup yapsın) Bugün'de
   "Kararını bekleyenler" altında tek dokunuş; uygulanınca özette Geri al satırı; Hayır 30 gün bekletir.
 * Kod gerektirenler (mekanizması olmayan dokunuş grubu, M2c kod aracı önerisi) Sonraki tur kutusuna düşer.
-* Bugün'ün başında "Bugünkü dokunuş N (dün M)" (Türkiye saatiyle; gezinme sayılmaz).
 """
 import sqlite3
 import unittest
@@ -49,15 +48,6 @@ class LedgerAndSweep(unittest.TestCase):
         owner_touch.record(self.db, {'touches': [{'screen': 'Bugün', **kw} for _ in range(n)]})
         self.db.execute("UPDATE owner_touches SET at=? WHERE id IN (SELECT id FROM owner_touches ORDER BY id DESC LIMIT ?)",
                         (when.isoformat(timespec='seconds'), n))
-
-    def test_daily_line_uses_turkey_day_and_skips_navigation(self):
-        self.assertEqual(owner_touch.daily_line(self.db, NOW), '')
-        self._at(NOW - timedelta(hours=1), 4, label='Onayla')              # bugün 11:00 (İstanbul)
-        self._at(NOW - timedelta(hours=1), 3, label='Müzik', nav=True)     # gezinme sayılmaz
-        self._at(datetime(2026, 12, 5, 22, 30, tzinfo=timezone.utc), 2, label='Geri al')  # İstanbul 6 Ara 01:30 → bugün
-        self._at(datetime(2026, 12, 5, 20, 30, tzinfo=timezone.utc), 5, label='Kaydet')   # İstanbul 5 Ara 23:30 → dün
-        self.assertEqual(owner_touch.daily(self.db, NOW), {'today': 6, 'yesterday': 5})
-        self.assertEqual(owner_touch.daily_line(self.db, NOW), 'Bugünkü dokunuş 6 (dün 5).')
 
     def test_preview_send_counts_as_approval_and_becomes_one_touch_on_tablet(self):
         self.assertEqual(owner_touch.classify('Gemini’ye gönder', card='baglam-onizleme'), 'onay')
@@ -203,10 +193,7 @@ class EndToEnd(unittest.TestCase):
             self.assertFalse(owner_actions.rule_on(db, 'yeniden_ucretsiz'))
             self.assertTrue(owner_actions.rule_off(db, 'yeniden_ucretsiz'))
 
-    def test_today_starts_with_touch_line_and_next_round_is_code(self):
-        self.fx.api('/api/sahip-dokunusu', {'touches': [{'label': 'Onayla', 'screen': 'Bugün'}] * 3})
-        lines = self.fx.api('/api/bugun')['brief']['lines']
-        self.assertEqual(lines[0], 'Bugünkü dokunuş 3 (dün 0).')
+    def test_next_round_is_code(self):
         with atolye.database() as db:
             scope_brake.capture(db, 'Sonraki tur önerisi: altyazıyı yapan bir kod aracı yazılsın', source='Öğrenme · test')
         lines = self.fx.api('/api/bugun')['brief']['lines']

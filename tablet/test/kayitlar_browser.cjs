@@ -1,4 +1,4 @@
-// S21 Sonraki tur kutusu + S20 otomatik hata kaydı (Yönetim'de görünür, tek dokunuşla karar).
+// S21 Sonraki tur kutusu + S20 otomatik hata kaydı (Gelişim'de görünür, tek dokunuşla karar).
 const assert=require('node:assert/strict'),path=require('node:path');
 const {spawn}=require('node:child_process'),readline=require('node:readline');const {chromium}=require('playwright');const {waitForPageState}=require('./browser_wait.cjs');
 (async()=>{
@@ -9,7 +9,9 @@ import test_workflow_operations as fixtures
 import atolye,scope_brake
 fx=fixtures.WorkflowOperationsTest('test_concurrent_retries_claim_only_one_execution');fx.setUp()
 with atolye.database() as db:
- scope_brake.capture(db,'Sonraki tur önerisi: Telefon ekranına sesli özet eklensin.',source='Meczup')
+ scope_brake.capture(db,'Sonraki tur önerisi: Telefon ekranına sesli özet eklensin.',source='Meczup',room='analysis',agent='Meczup')
+ scope_brake.capture(db,'Sonraki tur önerisi: Eski bir haber — Tasarı Odası: uzun yorum',source='Araştırmacı')
+ assert scope_brake.eskileri_kapat(db)==1
 signal.signal(signal.SIGTERM,lambda *_:sys.exit())
 try:
  print(json.dumps({'url':fx.address,'token':atolye.TOKEN}),flush=True)
@@ -26,24 +28,31 @@ finally:fx.doCleanups()
   await page.addInitScript(token=>sessionStorage.setItem('meczup-code',token),info.token);await page.goto(info.url);
   await page.waitForFunction(()=>document.getElementById('connection').textContent==='Bağlı');
   // S20: yakalanmamış bir ekran hatası kendiliğinden kaydedilir (yazılan içerik değil, adımlar).
-  await page.locator('#open-settings').click();
-  await page.locator('#desk-settings:not([inert]) #open-management').click();
+  await page.getByText('Çalışma araçları',{exact:true}).click();await page.locator('#open-development').click();
   await page.getByText(/^Sonraki tur · özellik önerileri/).waitFor();
   await page.evaluate(()=>setTimeout(()=>{throw new TypeError('Deneme hatası "Gizli eser adı"');},0));
   await waitForPageState(page,async()=>(await api('/api/hata-kaydi')).items.length===1);
   const log=await page.evaluate(()=>api('/api/hata-kaydi'));
   const item=log.items[0];
-  assert.equal(item.origin,'web');assert.equal(item.screen,'Yönetim');
+  assert.equal(item.origin,'web');assert.equal(item.screen,'Atölye gelişimi');
   assert.ok(!/Gizli eser adı/.test(item.message),'tırnak içi içerik ayıklanır');
-  assert.ok(item.steps.some(s=>/Yönetim/.test(s)),'son adımlar kaydedilir');
+  assert.ok(item.steps.some(s=>/Gelişim/.test(s)),'son adımlar kaydedilir');
   assert.equal(pageErrors.length,1);  // yalnız bizim attığımız deneme hatası
-  // S21: kutu Yönetim'de; öneri sahibin kararıyla sonraki tura saklanır ve geri alınır.
+  // S21: kutu Gelişim'de; öneri sahibin kararıyla sonraki tura saklanır ve geri alınır.
   await page.getByText(/^Sonraki tur · özellik önerileri · 1 yeni/).click();
   const row=page.locator('.next-round-list li').filter({hasText:'Telefon ekranına sesli özet eklensin.'});
   await row.getByRole('button',{name:'Sonraki tura sakla'}).click();
   await row.getByText(/Sonraki turda · Meczup/).waitFor();
   await row.getByRole('button',{name:'Geri al'}).click();
   await row.getByText(/Yeni · Meczup/).waitFor();
+  // Satırda iç kod değil odanın adı yazar; aynı ad iki kez yazılmaz.
+  await row.getByText('Yeni · Meczup · Analiz Masası',{exact:true}).waitFor();
+  // Eski biçimli kayıt kapalı bölümde durur; sahibi "Geri al" ile geri getirebilir.
+  const old=page.locator('li').filter({hasText:'Eski bir haber'});
+  assert.equal(await old.isVisible(),false);
+  await page.locator('summary').filter({hasText:'Kapatılan eski kayıtlar · 1'}).click();
+  await old.getByRole('button',{name:'Geri al'}).click();
+  await page.locator('summary').filter({hasText:'Kapatılan eski kayıtlar'}).waitFor({state:'detached'});
   // S20 kartı / M17-c6: taslak düğmesi yok; bölüm açılınca taslak kendisi yazılır.
   await page.locator('summary').filter({hasText:/^Hata kaydı/}).click();
   await page.getByText(/^Hata kaydı · 1 yeni/).waitFor();
@@ -67,7 +76,7 @@ finally:fx.doCleanups()
   assert.ok(touch.categories.duzeltme>=1,'Geri al → düzeltme');
   assert.ok(touch.categories.gezinme>=1,'özet açma → gezinme');
   assert.ok(touch.categories.elle>=1 || touch.categories.onay>=1 || touch.categories.diger>=1);
-  await page.evaluate(()=>showManagement());  // M3b-5b: oda karnesi rapor, Yönetim'de
+  await page.evaluate(()=>showDevelopmentAudit());  // M3b-5b: oda karnesi rapor, Gelişim'de
   const card=page.locator('details.scorecard-section');
   await card.locator('summary').first().click();
   await card.locator('.scorecard-touch-line').filter({hasText:/^Sahip dokunuşu: \d+/}).waitFor();

@@ -5,10 +5,10 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 import atolye
+import ayiklama
 import sahte_model
 import character_engine
 import deneme_duzeni
-import platform_gundem
 import social_accounts
 import test_workflow_operations as fixtures
 import trust_system
@@ -37,7 +37,7 @@ class Meczup:
         self.sozler, self.tur = dict(sozler), tur or {}
 
     def konu(self, prompt):
-        return next((k for k in self.sozler if k in prompt.split('Son paylaşımların')[0]), None)
+        return next((k for k in self.sozler if k in prompt.split('SON KARTLARIN')[0].split('Son paylaşımların')[0]), None)
 
     def platform(self, platform, prompt):
         found = self.sozler.get(self.konu(prompt), {}).get(platform)
@@ -48,11 +48,11 @@ class Meczup:
         return {'yer_nedeni': f"{' ve '.join(self.sozler.get(konu, {}))}: sözüm oradakilere.", 'konu_turu': self.tur.get(konu, 'gündem')}
 
 
-def bagla(a, sozler, tur=None):
+def bagla(a, sozler, tur=None, hesap=('x', 'threads', 'instagram', 'youtube', 'tiktok')):
     meczup = Meczup(sozler, tur)
     a.gemini.haber = lambda _: ['paylasim']
     a.gemini.platform, a.gemini.yer = meczup.platform, meczup.yer
-    a.hesap('x', 'threads')
+    a.hesap(*hesap)
 
 
 def tara(a, *titles):
@@ -73,6 +73,30 @@ class Sohbetten(unittest.TestCase):
     def setUp(self):
         self.addCleanup(deneme_duzeni.HABERLER.clear)
         self.addCleanup(deneme_duzeni.GUNDEM.clear)
+
+    def test_ayni_konunun_ikinci_haberi_ilk_kartta_toplanir(self):
+        """ADR-080: etiketi başka, konusu aynı iki gündem tek karttır; yeni bilgi bekleyen kartın metnine girer. Aynı konu mu, Meczup karar verir."""
+        ilk, ikinci, baska = '#FilistinİçinGalatadayız', 'FİLİSTİN KANIYOR', 'Kütüphaneler gece de açık kalsın tartışması büyüyor'
+        soz = {ilk: {'X': 'Köprünün üstü bu sabah insan doluydu.', 'Threads': 'Galata’da yan yana durduk. Siz nereden izlediniz?'},
+               ikinci: {'X': 'Köprünün üstü bu sabah insan doluydu; akşama meydan da doldu.'}, baska: {'X': 'Gece açık olan tek yer neden hep çay ocağı?'}}
+        konu = lambda p: next((t for t in (baska, ikinci, ilk) if 'Kaynak başlık: ' + t in p), None)
+        with Atolye(ag=True, sosyal=True) as a:
+            a.gemini.haber = lambda _: ['paylasim']
+            a.gemini.platform = lambda yer, p: {'soz': yer + ' sözü', 'metin': soz[konu(p)][yer]} if yer in soz.get(konu(p), {}) else {'uymuyor': yer + ' için sözüm yok'}
+            a.gemini.yer = lambda p: {'yer_nedeni': 'Sözüm oradakilere.', 'konu_turu': 'gündem', 'ayni_kart': 1 if konu(p) == ikinci and ilk in p else 0}
+            a.hesap('x', 'threads')
+            tara(a, ilk)
+            self.assertTrue(a.bekle(lambda: acik(a, ilk), 30))
+            tara(a, ikinci)
+            self.assertTrue(a.bekle(lambda: acik(a, ikinci), 30))
+            self.assertIsNone(acik(a, ilk), 'aynı konuda iki kart açık')
+            kart = acik(a, ikinci)
+            self.assertEqual({p['platform']: p['body'] for p in kart['posts']}, {'X': soz[ikinci]['X'], 'Threads': soz[ilk]['Threads']})
+            self.assertIn('aynı konu', kart['why'])
+            self.assertEqual(a.oku("SELECT COUNT(*) FROM character_posts WHERE state='rejected'"), [(0,)])  # ret sayılmaz
+            tara(a, baska)
+            self.assertTrue(a.bekle(lambda: acik(a, baska), 30))
+            self.assertTrue(acik(a, ikinci))
 
     def test_haber_basina_tek_kart_yerini_meczup_secer(self):
         with Atolye(ag=True, sosyal=True) as a:
@@ -140,7 +164,7 @@ class KartDuzeni(unittest.TestCase):
         self.addCleanup(self.fx.doCleanups)
         with atolye.database() as db:
             db.execute('UPDATE character_special_days SET enabled=0')
-            for provider in ('x', 'threads'):
+            for provider in ('x', 'threads', 'instagram', 'youtube', 'tiktok'):
                 social_accounts.save_account(db, atolye.DB.parent, provider=provider, account_id='42', label='@meczupsanat',
                                              access_token='deneme', expires_in=90 * 86400)
         self.asked = []
@@ -311,8 +335,13 @@ class Kart(KartDuzeni):
 
         def dolu(_):
             raise RuntimeError('Gemini HTTP 429')
-        character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=lambda _u: b'<rss/>', free_model_call=dolu, now=NOW, root=atolye.asset_root())
-        self.assertEqual([i['title'] for i in platform_gundem.items_for_radar(atolye.database, NOW)], ['Sahaf Festivali'])
+
+        def getir(url):  # etiketin ne olduğu haberde yazıyor
+            return ('<rss><channel><item><title>Sahaf Festivali açıldı</title><link>https://example.org/s</link></item></channel></rss>'
+                    if 'bing.com' in url else '<rss/>').encode()
+        character_engine.tasari_radar_cycle(atolye.database, force=True, fetcher=getir, free_model_call=dolu, now=NOW, root=atolye.asset_root())
+        with atolye.database() as db:
+            self.assertEqual([i['title'] for i in ayiklama.bekleyenler(db)], ['Sahaf Festivali'])
 
 
 if __name__ == '__main__':

@@ -32,6 +32,8 @@ Haricî platformlar / modeller
 | `tablet/sunucu/durable_files.py`, `backup_archive.py`, `archive_crypto.py`, `yedekle.py` | Yerel depolama, ZIP, manifest, kriptografik özel yedek | Boş hedefte restore |
 | `tablet/sunucu/kurgu_audio.py`, `kurgu_media.py`, `kurgu_subtitles.py`, `kurgu_roughcut.py` | PCM ses ölçümü, sahne/altyazı, A/B/C sesli kaba kurgu | Gerçek WAV + örnek |
 | `tablet/sunucu/flow_requests.py`, `flow_sound.py`, `cinecode_studio.py`, `kendi_kurgu.py`, `mp4_station.py`, `web/kendi-kurgu.js` | Flow sahneleri, klip sesi, sahne planı, kendiliğinden kurgu ve jüri, bilgisayar istasyonu | FFmpeg'li ve FFmpeg'siz (tablet) yol |
+| `tablet/sunucu/hazir_video.py`, `mp4_station.py`, `web/ekran-istasyonu.js` | Hazır videoya altyazı ve dikey kesit; bilgisayar isteyen ses/video işini açık tablet ekranının yapması | Gerçek tarayıcı ve gerçek dosya; tablette deneme |
+| `tablet/sunucu/hesap_ayari.py`, `owner_actions.py` | Bağlı hesabın profil ayarı: okuma, nedenli öneri, onayla yazma, geri alma | Taklit platform; gerçek hesap |
 | `tablet/sunucu/episode_translation.py`, `dubbing_studio.py`, `bolum_dublaj.py` | Bölüm çevirisi, dublaj ayarı ve sesi, onaylı çeviriden kendiliğinden dublaj | Bütçe, kota, ses kimliği |
 | `tablet/sunucu/bilgi_kasasi.py`, `acik_veri.py`, `is_siniflari.py` | Klasör içeriğinin kalıcı aranabilir dizini (oda işe başlarken bakar), açık veri kapıları ve istek sınırları, benzer işlerden belirginleşen iş sınıfı | Kapsam ve kitap koruması, gerçek ağa çıkmayan test |
 | `tablet/sunucu/esin_kaynaklari.py`, `oda_karti.py`, `rutin_listesi.py` | İzlenen açık projelerin sürümleri (Araştırmacı'nın turunda, Esin Atlası'na kendiliğinden), oda ve ajan kartının bilgisi, kendiliğinden çalışan işlerin listesi | L20 (Ö25, Ö27, Ö30) |

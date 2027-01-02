@@ -26,7 +26,7 @@ Kitap metni kuralları (3 Aralık 2026 kullanıcı kararı). "Mühürlü" yalnı
 halinin belge adıydı; koruma anlamı taşımaz. Kurallar ayrıldı:
   1. Asıl nüsha (son hal) değişmez — `sealed_book_edit` her zaman sahibe gider.
   2. Yapay zekâ tam metni görür, ama kitap metni taşıyan eserlerde metin yalnız
-     ücretli (faturalı) kanaldan ya da yerel modelden gider; ücretsiz katmana gitmez
+     ücretli (faturalı) kanaldan ya da yerel modelden gider; ücretsiz katmana yalnız açık pay gider (ADR-080, `kitap_metni.kisalt`)
      (Google ücretsiz katmanda içeriği ürün geliştirmede kullanabilir).
   3. Kitap yayınlanana kadar kamuya açık metinde dize sınırı (`check_sealed_book_leak`):
      kitabın dizeleri hangi eserden çıkarsa çıksın sayılır (A11, 23 Aralık 2026).
@@ -324,7 +324,7 @@ def work_permission(db, work):
 
 
 def text_protected(db, work):
-    """Kitap metni taşıyan eser: metin yalnız ücretli ya da yerel kanaldan modele gider."""
+    """Kitap metni taşıyan eser: metnin tamamı yalnız ücretli ya da yerel kanaldan modele gider; ücretsiz modele açık pay (ADR-080)."""
     return bool(work) and bool(work_permission(db, work).get('paid_channel_only'))
 
 

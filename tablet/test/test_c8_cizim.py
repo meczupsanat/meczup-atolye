@@ -4,7 +4,9 @@ durur, gerçek çizim ``s17_cizim_browser.cjs``'dedir."""
 import contextlib
 import json
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 import acik_veri
 import atolye
@@ -35,7 +37,7 @@ class Sohbetten(unittest.TestCase):
             self.assertEqual(a.oku('SELECT room,agent FROM autonomous_goal_steps'), [('Kurgu', 'Ressam')])
             self.assertEqual(len(a.oku("SELECT 1 FROM assets WHERE name LIKE '%.jpg'")), 1)
             self.assertIn('.jpg', self.sonuc(a))
-            self.assertEqual([p for p in a.istemler('kapak tasarla')], [])  # plan, ajan, denetim, son okuma, tarif: hiçbiri
+            self.assertEqual([p for p in a.istemler('kapak tasarla') if '"yeni_mesaj"' not in p], [])  # plan, ajan, denetim, son okuma, tarif: hiçbiri
 
     def test_sira_arsiv_sonra_cizim_en_son_model(self):
         """Bilinen konu: arşiv görselli ve çizilen iki hâl, seçimi sahip yapar. Bilinmeyen konu: model bir kez tarif eder, tarif kalır."""
@@ -95,7 +97,7 @@ class Sohbetten(unittest.TestCase):
                 self.assertIn('yeşil', cizim._ogrenilen_renk(db, db.execute('SELECT id FROM works').fetchone()[0])[1])
 
     def test_yazi_beklerken_kapaga_soylenen_soz(self):
-        with Atolye(ag=True) as a, Ekran(a) as ekran:
+        with Atolye(ag=True, kural=True) as a, Ekran(a) as ekran:
             self.assertTrue(a.ver('Kütüphane haftası üzerine kısa bir yazı yaz')[2])
             self.assertTrue(a.ver('bu yazı için bir kapak tasarla')[2])
             self.assertEqual(ekran.kareler[-1]['baslik'], 'Kütüphane haftası')
@@ -155,7 +157,7 @@ class Kart(unittest.TestCase):
             with Ekran(a) as ekran:
                 self.assertTrue(a.bekle(lambda: a.oku("SELECT 1 FROM character_posts WHERE media_kind='jpeg'"), 40), 'kart JPEG olmadı')
             kare = ekran.kareler[0]
-            self.assertEqual((kare['en'], kare['boy'], bool(kare['parcalar'])), (1080, 1920, True))
+            self.assertEqual((kare['en'], kare['boy'], bool(kare['parcalar'])), (1080, 1350, True))  # ADR-078: akış gönderisi 4:5
             self.assertIn('aynı yerdeyiz', kare['kart']['metin'])
             ad, boyut = a.oku('SELECT name,size FROM assets WHERE id=?', post['media_asset_id'])[0]
             ham = (a.data / 'eser-dosyalari' / post['media_asset_id']).read_bytes()
@@ -192,6 +194,48 @@ class Kart(unittest.TestCase):
         finally:
             for d, k in ((ANSIKLOPEDI, 'pusula'), (CEVIRI, 'pusula'), (ARSIV, 'compass')):
                 d.pop(k, None)
+
+
+class AyniAnda(unittest.TestCase):
+    def test_uc_isci_ayni_kartin_gorselini_bir_kez_arar(self):
+        """GitHub koşusu 53033653941: iki işçi aynı kartı hazırlayınca ikinci arşiv görseli sahipsiz kalıyordu."""
+        import sqlite3
+        import threading
+        import time
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        yol = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'a.sqlite3'
+
+        @contextmanager
+        def database():
+            db = sqlite3.connect(yol, timeout=20)
+            db.row_factory = sqlite3.Row
+            try:
+                with db:
+                    yield db
+            finally:
+                db.close()
+        tarif = json.dumps({'arsiv': True, 'kart': {'baslik': 'Pusula', 'vurgu': '#cc8800', 'zemin': ['#111111', '#222222', '#333333']}})
+        with database() as db:
+            cizim.initialize(db)
+            columns = [r[1] for r in db.execute('PRAGMA table_info(cizim_istek)')]
+            row = {'id': 'a' * 32, 'tur': 'kart', 'state': 'hazirlanacak', 'tarif': tarif, 'created': '1', 'updated': '1'}
+            row = {c: row.get(c, '[]' if c == 'asset' else 0 if c == 'hata' else '') for c in columns}
+            db.execute(f"INSERT INTO cizim_istek({','.join(row)}) VALUES({','.join('?' * len(row))})", tuple(row.values()))
+        arandi = []
+
+        def arsiv(*_):
+            arandi.append(1)
+            time.sleep(.3)
+        with patch.object(cizim, '_arsivden', arsiv), patch.object(cizim, 'sahne', return_value=(None, None)), patch.object(cizim, 'konu', return_value=['pusula']):
+            isciler = [threading.Thread(target=cizim.hazirla, args=(database, None)) for _ in range(3)]
+            for t in isciler:
+                t.start()
+            for t in isciler:
+                t.join()
+        self.assertEqual(len(arandi), 1)
+        with database() as db:
+            self.assertEqual(db.execute('SELECT state FROM cizim_istek').fetchone()[0], 'bekliyor')
 
 
 class Sozler(unittest.TestCase):

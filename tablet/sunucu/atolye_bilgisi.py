@@ -20,6 +20,11 @@ HARF = 260    # bir metinden en çok (sorulunca iki katı)
 KURAL = ("Masan: 'bugünde_bekleyenler' sahibin Bugün sayfasında onayını bekleyen her şeydir ve hepsi senin denetiminden geçip oraya düştü: odalar hazırladı, sen "
          "okudun, sahibe sen getirdin. Sorulursa buradan söyle: ne olduğunu, ne yazdığını, neden getirdiğini. \"Göremiyorum\", \"haberim yok\", \"erişimim yok\" "
          "deme. Burada olmayan bir şeyi bekliyor gibi anlatma. Onayı sen veremezsin; karar sahibin kartındadır. "
+         "'takvimdekiler' sahibin onayladığı, yayına girmeyi bekleyen paylaşımlardır; metinleri ve saatleri elindedir, metni sahipten isteme. Sahip "
+         "\"takvimdeki … paylaşımını geri al / yarın 9'a al / kısalt\" derse Atölye yapar; sen yaptım deme. "
+         "'yaklaşan_fırsatlar' son başvurusuna bir hafta ya da daha az kalan çağrılardır; tarihini sahibe sen hatırlattın. "
+         "'atölyenin_hâli' gece yedeğinin, sürümün, yorumların, platform gündeminin, taramanın, güvenin ve telefonun şu anki kaydıdır; sorulunca buradan "
+         "söyle, 'haberim yok' deme, kayıtta olmayanı ekleme. "
          "'aksayanlar' Atölye'de o an çalışmayan işlerdir; sorulursa ya da konu oysa düz söyle, başka zaman açma.")
 
 
@@ -222,9 +227,98 @@ def sorun_cevabi(db, message):
     return text
 
 
+def _klasor(db):
+    from pathlib import Path
+    path = next((r[2] for r in db.execute('PRAGMA database_list') if r[1] == 'main'), '')
+    return Path(path).parent if path else None
+
+
+def _yorumlar(db):
+    import community_sync
+    if not _has(db, 'live_comments'):
+        return ''
+    count = lambda where, *a: db.execute('SELECT COUNT(*) FROM live_comments WHERE ' + where, a).fetchone()[0]
+    week = _once(7)
+    out = [f"son yedi günde {count('created>=?', week)} yorum geldi, {count('state=? AND updated>=?', 'replied', week)} tanesi yanıtlandı, "
+           f"{count('state=?', 'pending_approval')} yanıt sahibin onayını bekliyor"]
+    out += [f"{r['platform']}: " + (f"en son {_saat(r['checked'])} okundu" if r['ok'] else f"okunamıyor ({r['note']}, {_saat(r['checked'])})")
+            for r in community_sync.okuma_durumu(db)]
+    return '; '.join(out)
+
+
+def _once(days):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+
+
+def _gundem(db):
+    return '; '.join(f"{r['platform']}: {r['note']} ({_saat(r['checked'])})" for r in db.execute('SELECT * FROM platform_agenda_state ORDER BY platform')
+                     ) if _has(db, 'platform_agenda_state') else ''
+
+
+def _tarama(db):
+    row = db.execute('SELECT * FROM tasari_radar_state WHERE id=1').fetchone() if _has(db, 'tasari_radar_state') else None
+    if not row:
+        return ''
+    if not row['enabled']:
+        return 'kapalı'
+    day = db.execute("SELECT COUNT(*), COALESCE(SUM(meczup_verdict='routed'),0) FROM character_radar_log WHERE created>=?", (_once(1),)).fetchone()
+    return (f"en son {_saat(row['last_scanned'])}" if row['last_scanned'] else 'henüz taranmadı') + f"; son bir günde {day[0]} başlık okundu, {day[1]} tanesi odalara gitti"
+
+
+def _guven(db):
+    import trust_system
+    units = [u['label'] for u in trust_system.overview(db)['units'] if u['state'] == 'trusted']
+    return 'sormadan paylaşılanlar: ' + ', '.join(units) if units else 'hiçbir türde güven açık değil; her paylaşım sorulur'
+
+
+def _telefon(db):
+    import telefon_kapisi
+    return 'eşli' if _has(db, 'phone_session') and telefon_kapisi.telefon_esli(db) else 'eşli telefon yok'
+
+
+def atolyenin_hali(db):
+    """ADR-079 (sahip, 30 Aralık: "ondan habersiz kuş uçmamalı"): kendiliğinden çalışan işlerin şu anki kaydı, {konu: tek satır}. Ekranları
+    kalkan kayıtlar yalnız buradan duyulur. Okunamayan konu yazılmaz."""
+    import guncelleme
+    import nightly_backup
+    out = {}
+    for name, read in (('gece_yedeği', lambda: nightly_backup.status(db, _klasor(db))['line']),
+                       ('sürüm', lambda: (lambda s: f"kurulu {s['current']['version']}. {s['line']}")(guncelleme.status(db))),
+                       ('yorumlar', lambda: _yorumlar(db)), ('platform_gündemi', lambda: _gundem(db)), ('tarama', lambda: _tarama(db)),
+                       ('güven', lambda: _guven(db)), ('telefon', lambda: _telefon(db))):
+        try:
+            line = read()
+        except Exception:  # bir kaydın bozuk olması sohbeti durdurmaz
+            continue
+        if line:
+            out[name] = _kes(db, line, 400)
+    return out
+
+
+_KONU = (('gece_yedeği', r'yede[kg]'), ('sürüm', r'guncelle\w*|surum\w*'), ('yorumlar', r'yorum(?:lar\w*|u|a)?\b'), ('platform_gündemi', r'platform\w* gundem'),
+         ('tarama', r'tarama\w*|taradi\w*'), ('güven', r'guven\w*'), ('telefon', r'telefon\w*'))
+
+
+def hal_cevabi(db, message):
+    """Model yokken "yedek alındı mı?", "yorum geldi mi?" → kayıttan tek satır; başka söz ''."""
+    low = _duz(message)
+    if len(low.split()) > 6 or not re.search(r'\b(?:m[iu]|ne|nasil|kac|var|durum\w*)\b', low):
+        return ''
+    found = [name for name, words in _KONU if re.search(r'\b(?:' + words + ')', low)]
+    line = atolyenin_hali(db).get(found[0], '') if len(found) == 1 else ''
+    return line[0].upper() + line[1:].rstrip('.') + '.' if line else ''
+
+
 def istem(db, message='', metin=True):
-    """Meczup isteminin iki bölümü."""
-    return {'bugünde_bekleyenler': bekleyenler(db, message, metin), 'aksayanlar': aksayanlar(db)}
+    """Meczup isteminin bölümleri."""
+    import autonomy_policy
+    import takvim_sohbet
+    planned = takvim_sohbet.istem(db, lambda body, work: '' if not metin else KORUNUYOR if work and autonomy_policy.text_protected(db, work) else _kes(db, body, HARF))
+    import opportunities
+    calls = opportunities.yaklasan(db)
+    return {'bugünde_bekleyenler': bekleyenler(db, message, metin), **({'takvimdekiler': planned} if planned else {}), **({'yaklaşan_fırsatlar': calls} if calls else {}),
+            'atölyenin_hâli': atolyenin_hali(db), 'aksayanlar': aksayanlar(db)}
 
 
 def soruyor(message):

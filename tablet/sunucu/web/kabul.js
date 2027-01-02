@@ -3,7 +3,7 @@ let acceptanceGithub = null;  // D14(f)
 // S16 — uygulama içi kabul sihirbazı.
 // C5 (ADR-040): sahibe üç adım düşer (bağlantılar, küçük ve gerçek bir iş, ekranlara bakış); kalanını Atölye kendisi denetler.
 // Kabul haritayı örtmez: üst çubukta "Kabul 0/3" düğmesi olarak durur; dokununca harita kenara çekilir, panel yanında açılır.
-// Sürüm, cihaz, zaman ve Atölye'nin kendi kanıtı sunucuda eklenir. "Duraklat" gizler, Bugün kartı ya da Yönetim → Kabul
+// Sürüm, cihaz, zaman ve Atölye'nin kendi kanıtı sunucuda eklenir. "Duraklat" gizler, Bugün kartı ya da Gelişim → Kabul
 // sihirbazı ile kaldığı yerden sürer. Telefonda yok (tablet işi). M7: oturumu yeni sürümün ilk açılışında sunucu kendisi açar.
 
 const acceptanceUi = {state: null, checked: false, busy: false};
@@ -146,7 +146,7 @@ function acceptanceRender(finished) {
   const pause = icon('duraklat', 'Duraklat', async () => {
     await acceptanceCall({action: 'pause'});
     acceptanceHide();
-    notify('Kabul duraklatıldı; Bugün’den ya da Yönetim → Kabul sihirbazı’ndan kaldığın yerden sürer.');
+    notify('Kabul duraklatıldı; Bugün’den ya da Gelişim → Kabul sihirbazı’ndan kaldığın yerden sürer.');
     if (typeof refreshToday === 'function') refreshToday(true);
   });
   tools.append(small, side, pause);
@@ -254,7 +254,7 @@ async function acceptanceRenderEnd(dock, session) {
   await acceptanceResults(body, session);
 }
 
-// Rapor + hata taslakları (bitiş ekranında ve Yönetim bölümünde aynı).
+// Rapor + hata taslakları (bitiş ekranında ve Gelişim’deki bölümde aynı).
 async function acceptanceResults(host, session) {
   const [{markdown, progress}, {items, note}] = await Promise.all([
     api('/api/kabul', {action: 'report', session}),
@@ -328,7 +328,7 @@ function acceptanceTodayCard(item, refresh) {
   return card;
 }
 
-// ------------------------------------------------------------------ Yönetim bölümü
+// ------------------------------------------------------------------ Gelişim’deki bölüm
 
 function renderAcceptanceSection() {
   const wrap = companyDetails('Kabul sihirbazı');

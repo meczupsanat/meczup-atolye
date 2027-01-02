@@ -158,16 +158,20 @@ def request(config,prompt):
 
 def call(database,identity,prompt,*,work='',subject='',expected_version=None,requester=None,maximum_approved=None,kesik_olur=False):
     """``kesik_olur``: sohbette sınırda kesilen cevabın eldeki kısmı gösterilir; işte ve paylaşımda bitmiş sayılmaz (30)."""
+    tam_mi=lambda answer:answer
     with database() as db:
         config=configuration(db,identity)
         if expected_version is not None and config['version']!=expected_version:raise ValueError('Model ayarı değişti. Yeniden önizle.')
         import autonomy_policy
         if not autonomy_policy.gateway_allows_book_text(config):
             import kitap_metni
-            if work and autonomy_policy.text_protected(db,work):
-                raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
-            if work and kitap_metni.tasiyor(db,prompt):raise ValueError(kitap_metni.YOK_KANAL)
-            if not work:prompt=kitap_metni.gizle(db,prompt)  # C6: sohbet sürer, kitabın dizeleri istemden çıkar
+            if not kitap_metni.ucretsiz_olur(db,work):raise ValueError(autonomy_policy.BOOK_CHANNEL_MESSAGE)
+            prompt,kisa=kitap_metni.kisalt(db,prompt)  # ADR-080: kitaptan yalnız açık pay gider
+            if kisa:
+                def tam_mi(answer):
+                    if not kitap_metni.tam_istedi(answer):return answer
+                    if work:raise RuntimeError(kitap_metni.YOK_TAM)
+                    return kitap_metni.TAM_SOZ
         cap=model_usage.budget(db,work)
         if config['provider']!='local_openai' and cap==0:raise ValueError('Bu eserin kayıtlı model sınırı sıfır.')
         maximum=0 if config['provider']=='local_openai' else bound(config,prompt)
@@ -193,4 +197,4 @@ def call(database,identity,prompt,*,work='',subject='',expected_version=None,req
         if not answer.strip():raise RuntimeError('Model boş metin döndürdü; kullanım kaydını kontrol et.')
         if not kesik_olur and (response.get('stop_reason')=='max_tokens' or (response.get('incomplete_details') or {}).get('reason')=='max_output_tokens'):
             raise RuntimeError(KESIK)
-        return answer[:24000]
+        return tam_mi(answer[:24000])

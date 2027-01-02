@@ -171,14 +171,16 @@ def list_room_lessons(db,work,room,limit=8):
     """Return both current-work room lessons AND cross-work domain research expertise for this room."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'").fetchone():
         return []
+    import bilgi_kasasi
+    sinir=bilgi_kasasi.eski_sinir(db)  # eski sürümün habere uydurduğu fayda ders diye gitmez
     work_rows=[dict(r) for r in db.execute(
-        "SELECT agent,kind,note,created FROM work_lessons WHERE work=? AND room=? AND kind IN ('human_feedback','research_insight') "
+        "SELECT agent,kind,note,created FROM work_lessons WHERE work=? AND room=? AND (kind='human_feedback' OR kind='research_insight' AND created>=?) "
         "AND note NOT LIKE 'Kaynakları doğrulanan bu teslim%' ORDER BY created DESC LIMIT ?",  # kota hatası ve "onaylandı" ders değildir
-        (work,room,limit))]
+        (work,room,sinir,limit))]
     research_rows=[dict(r) for r in db.execute(
-        "SELECT agent,kind,note,created FROM work_lessons WHERE room=? AND kind='research_insight' "
+        "SELECT agent,kind,note,created FROM work_lessons WHERE room=? AND kind='research_insight' AND created>=? "
         "ORDER BY created DESC LIMIT ?",
-        (room,limit))]
+        (room,sinir,limit))]
     merged,seen=[],set()
     for row in work_rows+research_rows:
         key=(row['agent'],row['kind'],row['note'].strip()[:160])
